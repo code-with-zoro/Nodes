@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -19,7 +19,11 @@ export const mainNavItems: NavItem[] = [
 
 export const userNavItems: NavItem[] = [
   { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile' },
-  // { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' }, // Example for future use
+  { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' },
 ];
 
 export const APP_NAME = 'RadiusConnect';
+
+// Icons for settings page tabs, if needed elsewhere, otherwise keep local to page.
+// Exporting them just in case, but they are directly used in settings/page.tsx
+export { Palette, UserCog };

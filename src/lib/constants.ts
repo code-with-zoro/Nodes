@@ -1,0 +1,23 @@
+import type { LucideIcon } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings } from 'lucide-react';
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  tooltip?: string;
+}
+
+export const mainNavItems: NavItem[] = [
+  { href: '/', label: 'Feed', icon: Home, tooltip: 'Feed' },
+  { href: '/discover', label: 'Discover', icon: Users, tooltip: 'Discover Students' },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages' },
+  { href: '/connections', label: 'Connections', icon: Zap, tooltip: 'Smart Connections' },
+];
+
+export const userNavItems: NavItem[] = [
+  { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile' },
+  // { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' }, // Example for future use
+];
+
+export const APP_NAME = 'RadiusConnect';

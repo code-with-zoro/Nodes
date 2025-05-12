@@ -1,115 +1,86 @@
 
-"use client"; // This page uses client-side state for filters
+"use client"; 
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { UserProfileCard } from '@/components/profile/user-profile-card';
-import { DiscoverFilters } from '@/components/discover/discover-filters';
-import { mockUsers, mockCurrentUser } from '@/lib/mock-data';
-import type { User } from '@/types';
+import { PostCard } from '@/components/feed/post-card';
+import { mockPosts, mockCurrentUser } from '@/lib/mock-data';
+import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { z } from 'zod';
-import type { discoverFiltersSchema } from '@/components/discover/discover-filters'; // Assuming schema is exported
+import { Compass } from 'lucide-react';
 
-type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
-
-
-// Simulate fetching users based on filters. In a real app, this would be an API call.
-async function getDiscoverableUsers(filters: DiscoverFiltersValues): Promise<User[]> {
-  console.log("Filtering with:", filters);
+// Simulate fetching posts from non-friends.
+async function getDiscoverablePosts(): Promise<Post[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      let filteredUsers = mockUsers.filter(u => u.id !== mockCurrentUser.id); // Exclude current user
-
-      if (filters.searchTerm) {
-        const searchTermLower = filters.searchTerm.toLowerCase();
-        filteredUsers = filteredUsers.filter(user => 
-          user.name.toLowerCase().includes(searchTermLower) ||
-          user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
-          user.domain.toLowerCase().includes(searchTermLower) ||
-          user.stream.toLowerCase().includes(searchTermLower)
-        );
-      }
-      
-      if (filters.domain) {
-        const domainLower = filters.domain.toLowerCase();
-        filteredUsers = filteredUsers.filter(user => 
-          user.domain.toLowerCase().includes(domainLower)
-        );
-      }
-      
-      if (filters.radius) {
-         // This is a simplification. Real radius filtering needs user locations.
-         filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
-      }
-
-      resolve(filteredUsers);
+      // Filter out posts from the current user and sort by timestamp
+      const discoverPosts = mockPosts
+        .filter(post => post.userId !== mockCurrentUser.id)
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      resolve(discoverPosts);
     }, 700); // Simulate network delay
   });
 }
 
 export default function DiscoverPage() {
-  const [users, setUsers] = useState<User[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
 
-  const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
+  const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    const fetchedUsers = await getDiscoverableUsers(filters);
-    setUsers(fetchedUsers);
+    const fetchedPosts = await getDiscoverablePosts();
+    setPosts(fetchedPosts);
     setIsLoading(false);
   }, []);
 
   useEffect(() => {
-    fetchUsers(currentFilters);
-  }, [fetchUsers, currentFilters]);
-
-  const handleFilterChange = (filters: DiscoverFiltersValues) => {
-    setCurrentFilters(filters);
-  };
+    fetchPosts();
+  }, [fetchPosts]);
 
   return (
     <div className="container mx-auto">
-      <h1 className="text-3xl font-bold mb-8 text-foreground">Discover Students</h1>
-      <DiscoverFilters onFilterChange={handleFilterChange} />
+      <h1 className="text-3xl font-bold mb-8 text-foreground flex items-center">
+        <Compass className="w-8 h-8 mr-2 text-primary" />
+        Discover Posts
+      </h1>
+      
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <CardSkeleton key={i} />
+        <div className="max-w-2xl mx-auto space-y-6">
+          {[...Array(3)].map((_, i) => (
+            <PostCardSkeleton key={i} />
           ))}
         </div>
-      ) : users.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {users.map((user) => (
-            <UserProfileCard key={user.id} user={user} className="shadow-md hover:shadow-lg transition-shadow duration-300" />
+      ) : posts.length > 0 ? (
+        <div className="max-w-2xl mx-auto space-y-6">
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post} />
           ))}
         </div>
       ) : (
         <p className="text-center text-muted-foreground py-10">
-          No students found matching your criteria. Try adjusting your filters!
+          No new posts to discover at the moment.
         </p>
       )}
     </div>
   );
 }
 
-function CardSkeleton() {
+function PostCardSkeleton() {
   return (
     <div className="p-4 border rounded-lg shadow-sm bg-card">
-      <div className="flex flex-col items-center">
-        <Skeleton className="h-24 w-24 rounded-full mb-4" />
-        <Skeleton className="h-6 w-3/4 mb-2" />
-        <Skeleton className="h-4 w-1/2 mb-4" />
-      </div>
-      <div className="space-y-3">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-5/6" />
-        <div className="flex space-x-2 pt-2">
-          <Skeleton className="h-6 w-16 rounded-full" />
-          <Skeleton className="h-6 w-20 rounded-full" />
-          <Skeleton className="h-6 w-12 rounded-full" />
+      <div className="flex items-center gap-3 mb-4">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <div>
+          <Skeleton className="h-4 w-24 mb-1" />
+          <Skeleton className="h-3 w-16" />
         </div>
+      </div>
+      <Skeleton className="h-4 w-full mb-2" />
+      <Skeleton className="h-4 w-5/6 mb-4" />
+      <div className="flex justify-between">
+        <Skeleton className="h-8 w-20" />
+        <Skeleton className="h-8 w-24" />
+        <Skeleton className="h-8 w-16" />
       </div>
     </div>
   )
 }
-

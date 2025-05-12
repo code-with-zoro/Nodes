@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -10,7 +10,8 @@ export interface NavItem {
 
 export const mainNavItems: NavItem[] = [
   { href: '/', label: 'Feed', icon: Home, tooltip: 'Feed' },
-  { href: '/discover', label: 'Discover', icon: Users, tooltip: 'Discover Students' },
+  { href: '/search', label: 'Search', icon: Search, tooltip: 'Search Students' },
+  { href: '/discover', label: 'Discover', icon: Compass, tooltip: 'Discover Posts' },
   { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages' },
   { href: '/connections', label: 'Connections', icon: Zap, tooltip: 'Smart Connections' },
 ];

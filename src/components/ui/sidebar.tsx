@@ -398,7 +398,7 @@ SidebarSeparator.displayName = "SidebarSeparator"
 const SidebarContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & { asChild?: boolean }
->(({ className, asChild = false, children, ...rest }, ref) => { // Destructure children and use ...rest
+>(({ className, asChild = false, children, ...rest }, ref) => { 
   const Comp = asChild ? Slot : "div"
   return (
     <Comp
@@ -408,7 +408,7 @@ const SidebarContent = React.forwardRef<
         "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
         className
       )}
-      {...rest} // Spread ...rest
+      {...rest} 
     >
       {children}
     </Comp>
@@ -434,7 +434,7 @@ SidebarGroup.displayName = "SidebarGroup"
 const SidebarGroupLabel = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & { asChild?: boolean }
->(({ className, asChild = false, children, ...rest }, ref) => { // Destructure children and use ...rest
+>(({ className, asChild = false, children, ...rest }, ref) => { 
   const Comp = asChild ? Slot : "div"
 
   return (
@@ -446,7 +446,7 @@ const SidebarGroupLabel = React.forwardRef<
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}
-      {...rest} // Spread ...rest
+      {...rest} 
     >
       {children}
     </Comp>
@@ -457,7 +457,7 @@ SidebarGroupLabel.displayName = "SidebarGroupLabel"
 const SidebarGroupAction = React.forwardRef<
   HTMLButtonElement,
   React.ComponentProps<"button"> & { asChild?: boolean }
->(({ className, asChild = false, children, ...rest }, ref) => { // Destructure children and use ...rest
+>(({ className, asChild = false, children, ...rest }, ref) => { 
   const Comp = asChild ? Slot : "button"
 
   return (
@@ -471,7 +471,7 @@ const SidebarGroupAction = React.forwardRef<
         "group-data-[collapsible=icon]:hidden",
         className
       )}
-      {...rest} // Spread ...rest
+      {...rest} 
     >
       {children}
     </Comp>
@@ -552,23 +552,25 @@ const SidebarMenuButton = React.forwardRef<
     {
       asChild = false,
       isActive = false,
-      variant, // Variant and size are used by cva
-      size,    // Variant and size are used by cva
+      variant, 
+      size,    
       tooltip,
       className,
       children,
-      ...rest // Other props for the DOM element
+      ...rest 
     },
     ref
   ) => {
     const Comp = asChild ? Slot : "button"
     const { isMobile, state } = useSidebar()
+    const effectiveSize = size || sidebarMenuButtonVariants.defaultVariants?.size || 'default';
+
 
     const buttonElement = (
       <Comp
         ref={ref}
         data-sidebar="menu-button"
-        data-size={size} // This could be kept for data attribute styling if needed
+        data-size={effectiveSize} 
         data-active={isActive}
         className={cn(sidebarMenuButtonVariants({ variant, size, className }))}
         {...rest}
@@ -715,8 +717,8 @@ const SidebarMenuSubItem = React.forwardRef<
 SidebarMenuSubItem.displayName = "SidebarMenuSubItem"
 
 const SidebarMenuSubButton = React.forwardRef<
-  HTMLAnchorElement, // Assuming 'a' due to typical usage with href
-  React.ComponentProps<"a"> & { // Props for an anchor
+  HTMLAnchorElement, 
+  React.ComponentProps<"a"> & { 
     asChild?: boolean
     size?: "sm" | "md"
     isActive?: boolean

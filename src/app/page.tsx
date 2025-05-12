@@ -1,4 +1,4 @@
-import { CreatePostForm } from '@/components/feed/create-post-form';
+
 import { PostCard } from '@/components/feed/post-card';
 import { mockPosts } from '@/lib/mock-data';
 import type { Post } from '@/types';
@@ -18,7 +18,7 @@ export default async function FeedPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <h1 className="text-3xl font-bold mb-8 text-foreground">Feed</h1>
-      <CreatePostForm />
+      {/* CreatePostForm has been moved to its own page /create-post */}
       <div className="space-y-6">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} />
@@ -30,3 +30,4 @@ export default async function FeedPage() {
     </div>
   );
 }
+

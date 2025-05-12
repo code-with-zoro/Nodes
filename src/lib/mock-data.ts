@@ -64,44 +64,59 @@ export const mockUsers: User[] = [
   }
 ];
 
-// Assuming user1 (Alice Wonderland) is the current user for notifications.
-// And user2 (Bob The Builder) is a friend.
 export const mockCurrentUser: User = mockUsers[0];
-const friendUser = mockUsers[1]; // Bob
-const otherUser = mockUsers[2]; // Charlie
-const anotherUser = mockUsers[3]; // Diana
-const yetAnotherUser = mockUsers[4]; // Edward
+const friendUser = mockUsers[1]; 
+const otherUser = mockUsers[2]; 
+const anotherUser = mockUsers[3]; 
+const yetAnotherUser = mockUsers[4];
 
 export const mockPosts: Post[] = [
   {
     id: 'post1',
-    userId: friendUser.id, // Bob's post
+    userId: friendUser.id,
     authorName: friendUser.name,
     authorAvatarUrl: friendUser.avatarUrl,
-    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation',
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
+    postType: 'photo',
+    imageUrl: 'https://picsum.photos/seed/robot/600/400',
+    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation', // Caption for photo
+    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
     commentsCount: 3,
   },
   {
     id: 'post2',
-    userId: mockCurrentUser.id, // Alice's post
+    userId: mockCurrentUser.id,
     authorName: mockCurrentUser.name,
     authorAvatarUrl: mockCurrentUser.avatarUrl,
+    postType: 'thought',
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
-    timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(), // 5 hours ago
+    timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
     commentsCount: 8,
   },
   {
     id: 'post3',
-    userId: otherUser.id, // Charlie's post
+    userId: otherUser.id, 
     authorName: otherUser.name,
     authorAvatarUrl: otherUser.avatarUrl,
-    content: 'The pen is mightier than the sword, but a good cup of coffee helps too. #writing #creativity',
-    timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+    postType: 'idea',
+    title: 'The Power of a Good Read',
+    content: 'The pen is mightier than the sword, but a good cup of coffee helps too. #writing #creativity. Thinking of starting a book club focused on classic literature.',
+    timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     likes: 30,
     commentsCount: 5,
+  },
+  {
+    id: 'post4',
+    userId: anotherUser.id,
+    authorName: anotherUser.name,
+    authorAvatarUrl: anotherUser.avatarUrl,
+    postType: 'photo',
+    imageUrl: 'https://picsum.photos/seed/campaign/600/400',
+    content: 'Behind the scenes of our latest marketing campaign shoot! #marketing #branding',
+    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+    likes: 45,
+    commentsCount: 12,
   },
 ];
 
@@ -115,7 +130,7 @@ export const mockChats: Chat[] = [
     ],
     lastMessage: {
       content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), // 1 hour ago
+      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), 
       senderId: mockCurrentUser.id,
     },
     unreadCount: 1,
@@ -129,7 +144,7 @@ export const mockChats: Chat[] = [
     ],
     lastMessage: {
       content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
-      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), // 3 hours ago
+      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), 
       senderId: otherUser.id,
     },
     unreadCount: 0,

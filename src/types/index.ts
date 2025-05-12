@@ -16,15 +16,20 @@ export interface User {
   joinedDate: string; // ISO string
 }
 
+export type PostType = 'thought' | 'idea' | 'photo' | 'general';
+
 export interface Post {
   id: string;
   userId: string;
   authorName: string;
   authorAvatarUrl: string;
-  content: string;
+  content: string; // Used for thought text, idea description, or photo caption
   timestamp: string; // ISO string
   likes: number;
   commentsCount: number;
+  postType?: PostType; // To distinguish between thought, idea, photo etc.
+  title?: string; // Optional: For ideas or articles
+  imageUrl?: string; // Optional: For photo posts
 }
 
 export interface Message {

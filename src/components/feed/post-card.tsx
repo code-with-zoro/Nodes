@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ThumbsUp, MessageCircle, Share2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import Image from 'next/image';
 
 interface PostCardProps {
   post: Post;
@@ -30,6 +31,20 @@ export function PostCard({ post }: PostCardProps) {
         </div>
       </CardHeader>
       <CardContent className="p-4 pt-0">
+        {post.postType === 'idea' && post.title && (
+          <h2 className="text-xl font-semibold mb-2 text-foreground">{post.title}</h2>
+        )}
+        {post.postType === 'photo' && post.imageUrl && (
+          <div className="relative w-full aspect-video rounded-md overflow-hidden mb-3" data-ai-hint="user uploaded image">
+            <Image 
+              src={post.imageUrl} 
+              alt={post.title || post.content.substring(0,50) || 'User uploaded image'} 
+              fill
+              style={{ objectFit: 'cover' }}
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            />
+          </div>
+        )}
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
       </CardContent>
       <CardFooter className="p-4 pt-2 border-t flex justify-between">

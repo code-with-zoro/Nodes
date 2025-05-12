@@ -238,7 +238,7 @@ export const mockNotifications: Notification[] = [
   },
   {
     id: 'notif5',
-    actor: { id: 'system', name: 'RadiusConnect', avatarUrl: '/logo.svg' }, // System notification
+    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200' }, // System notification
     message: `Happy Anniversary! You've been with us for 1 year.`,
     timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
     isRead: true,

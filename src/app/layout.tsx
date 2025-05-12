@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'RadiusConnect',
-  description: 'Connect with students, share thoughts & ideas.',
+  title: 'Nodes',
+  description: 'A platform for students to connect, share, and discover.',
 };
 
 export default function RootLayout({

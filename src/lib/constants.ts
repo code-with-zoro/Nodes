@@ -24,9 +24,8 @@ export const userNavItems: NavItem[] = [
   { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' },
 ];
 
-export const APP_NAME = 'RadiusConnect';
+export const APP_NAME = 'Nodes';
 
 // Icons for settings page tabs, if needed elsewhere, otherwise keep local to page.
 // Exporting them just in case, but they are directly used in settings/page.tsx
 export { Palette, UserCog };
-

@@ -4,10 +4,10 @@ export function Logo(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 200 50"
-      width="120"
+      viewBox="0 0 200 50" // Kept viewBox, text will be shorter
+      width="120" // Adjusted width for "Nodes", can be fine-tuned
       height="30"
-      aria-label="RadiusConnect Logo"
+      aria-label="Nodes Logo"
       {...props}
     >
       <defs>
@@ -18,14 +18,14 @@ export function Logo(props: SVGProps<SVGSVGElement>) {
       </defs>
       <rect width="200" height="50" fill="transparent" />
       <text
-        x="10"
+        x="55" // Adjusted x for centering "Nodes"
         y="35"
         fontFamily="var(--font-geist-sans), Arial, sans-serif"
         fontSize="30"
         fontWeight="bold"
         fill="url(#grad1)"
       >
-        RadiusConnect
+        Nodes
       </text>
     </svg>
   );

@@ -4,25 +4,25 @@
 
 @layer base {
   :root {
-    --background: 204 17% 95%; /* Light Gray #ecf0f1 */
-    --foreground: 210 29% 29%; /* Dark Slate Blue #34495e */
+    --background: 220 20% 97%; /* Off-white with a hint of cool gray */
+    --foreground: 220 15% 25%; /* Dark cool gray */
     --card: 0 0% 100%; /* White */
-    --card-foreground: 210 29% 29%; /* Dark Slate Blue #34495e */
+    --card-foreground: 220 15% 25%;
     --popover: 0 0% 100%;
-    --popover-foreground: 210 29% 29%;
-    --primary: 207 70% 53%; /* Calm Blue #3498db */
+    --popover-foreground: 220 15% 25%;
+    --primary: 220 75% 55%; /* A vibrant, trustworthy blue */
     --primary-foreground: 0 0% 100%; /* White */
-    --secondary: 207 70% 90%; /* Lighter blue for secondary elements */
-    --secondary-foreground: 207 70% 40%; /* Darker blue for text on secondary */
-    --muted: 204 17% 90%; /* Slightly darker gray than background for hover/muted states */
-    --muted-foreground: 204 17% 55%; /* Medium gray for muted text */
-    --accent: 145 63% 49%; /* Vibrant Green #2ecc71 */
-    --accent-foreground: 0 0% 100%; /* White */
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 204 17% 85%;
-    --input: 204 17% 85%;
-    --ring: 207 70% 53%; /* Primary color for focus rings */
+    --secondary: 220 60% 92%; /* Lighter blue for secondary elements */
+    --secondary-foreground: 220 75% 40%; /* Darker blue for text on secondary */
+    --muted: 220 20% 92%; /* Slightly darker gray than background */
+    --muted-foreground: 220 15% 50%; /* Medium gray for muted text */
+    --accent: 30 90% 55%; /* A warm, inviting orange/amber for accents */
+    --accent-foreground: 220 15% 15%; /* Dark text on accent for contrast */
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 20% 88%;
+    --input: 220 20% 88%;
+    --ring: 220 75% 55%; /* Primary color for focus rings */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -31,36 +31,36 @@
     --radius: 0.5rem;
 
     /* Sidebar specific for light theme */
-    --sidebar-background: 0 0% 100%; /* white */
-    --sidebar-foreground: 210 29% 29%; /* #34495e */
-    --sidebar-primary: 207 70% 53%; /* #3498db */
-    --sidebar-primary-foreground: 0 0% 100%; /* white */
-    --sidebar-accent: 204 17% 92%; /* very light gray, for hover on items */
-    --sidebar-accent-foreground: 207 70% 53%; /* primary color for text on hover */
-    --sidebar-border: 204 17% 88%;
-    --sidebar-ring: 207 70% 53%;
+    --sidebar-background: 220 25% 98%; /* Very light, almost white, slightly distinct from main bg */
+    --sidebar-foreground: 220 15% 25%;
+    --sidebar-primary: 220 75% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 20% 90%; /* hover on items */
+    --sidebar-accent-foreground: 220 75% 55%; /* primary color for text on hover */
+    --sidebar-border: 220 20% 85%;
+    --sidebar-ring: 220 75% 55%;
   }
 
   .dark {
-    --background: 210 29% 15%; /* Darker version of foreground for dark mode bg */
-    --foreground: 204 17% 95%; /* Light Gray for dark mode text */
-    --card: 210 29% 20%; 
-    --card-foreground: 204 17% 95%;
-    --popover: 210 29% 20%;
-    --popover-foreground: 204 17% 95%;
-    --primary: 207 70% 53%; /* Calm Blue #3498db */
-    --primary-foreground: 0 0% 100%; /* White */
-    --secondary: 207 70% 40%; 
-    --secondary-foreground: 204 17% 95%;
-    --muted: 210 29% 25%;
-    --muted-foreground: 204 17% 70%;
-    --accent: 145 63% 49%; /* Vibrant Green #2ecc71 */
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 210 29% 30%;
-    --input: 210 29% 30%;
-    --ring: 207 70% 53%;
+    --background: 220 15% 12%; /* Very dark cool gray */
+    --foreground: 220 15% 95%; /* Light cool gray for text */
+    --card: 220 15% 18%; 
+    --card-foreground: 220 15% 95%;
+    --popover: 220 15% 18%;
+    --popover-foreground: 220 15% 95%;
+    --primary: 220 75% 60%; /* Primary blue, slightly brighter for dark mode */
+    --primary-foreground: 0 0% 100%; 
+    --secondary: 220 30% 25%; 
+    --secondary-foreground: 220 15% 90%;
+    --muted: 220 15% 22%;
+    --muted-foreground: 220 15% 65%;
+    --accent: 30 85% 60%; /* Accent orange/amber, slightly brighter for dark mode */
+    --accent-foreground: 220 15% 10%;
+    --destructive: 0 70% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 15% 28%;
+    --input: 220 15% 28%;
+    --ring: 220 75% 60%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -68,14 +68,14 @@
     --chart-5: 340 75% 55%;
 
     /* Sidebar specific for dark theme */
-    --sidebar-background: 210 29% 10%; /* Even darker for sidebar */
-    --sidebar-foreground: 204 17% 95%;
-    --sidebar-primary: 207 70% 53%;
+    --sidebar-background: 220 15% 10%; /* Even darker for sidebar */
+    --sidebar-foreground: 220 15% 95%;
+    --sidebar-primary: 220 75% 60%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 29% 25%;
-    --sidebar-accent-foreground: 207 70% 53%;
-    --sidebar-border: 210 29% 20%;
-    --sidebar-ring: 207 70% 53%;
+    --sidebar-accent: 220 15% 25%;
+    --sidebar-accent-foreground: 220 75% 60%;
+    --sidebar-border: 220 15% 20%;
+    --sidebar-ring: 220 75% 60%;
   }
 }
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,7 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Filter, RotateCcw } from "lucide-react";
 
-const discoverFiltersSchema = z.object({
+export const discoverFiltersSchema = z.object({
   searchTerm: z.string().optional(),
   domain: z.string().optional(),
   radius: z.number().min(1).max(100).optional().default(10),
@@ -55,9 +56,9 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
               name="searchTerm"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Search by Name or Interest</FormLabel>
+                  <FormLabel>Search Students</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., Alice, AI, Hiking" {...field} />
+                    <Input placeholder="e.g., Alice, AI, Computer Science, Hiking" {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -67,7 +68,7 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
               name="domain"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Domain</FormLabel>
+                  <FormLabel>Specific Domain</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Computer Science" {...field} />
                   </FormControl>
@@ -107,3 +108,4 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
     </Card>
   );
 }
+

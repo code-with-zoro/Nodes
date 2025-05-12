@@ -1,3 +1,4 @@
+
 "use client"; // This page uses client-side state for filters
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -6,9 +7,14 @@ import { DiscoverFilters } from '@/components/discover/discover-filters';
 import { mockUsers, mockCurrentUser } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { z } from 'zod';
+import type { discoverFiltersSchema } from '@/components/discover/discover-filters'; // Assuming schema is exported
+
+type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
+
 
 // Simulate fetching users based on filters. In a real app, this would be an API call.
-async function getDiscoverableUsers(filters: any): Promise<User[]> {
+async function getDiscoverableUsers(filters: DiscoverFiltersValues): Promise<User[]> {
   console.log("Filtering with:", filters);
   return new Promise((resolve) => {
     setTimeout(() => {
@@ -18,21 +24,22 @@ async function getDiscoverableUsers(filters: any): Promise<User[]> {
         const searchTermLower = filters.searchTerm.toLowerCase();
         filteredUsers = filteredUsers.filter(user => 
           user.name.toLowerCase().includes(searchTermLower) ||
-          user.interests.some(interest => interest.toLowerCase().includes(searchTermLower))
+          user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
+          user.domain.toLowerCase().includes(searchTermLower) ||
+          user.stream.toLowerCase().includes(searchTermLower)
         );
       }
+      
       if (filters.domain) {
         const domainLower = filters.domain.toLowerCase();
         filteredUsers = filteredUsers.filter(user => 
           user.domain.toLowerCase().includes(domainLower)
         );
       }
-      // Radius filter would require actual location data and calculation.
-      // For mock, we'll assume it's pre-filtered or just show all matching other criteria.
-      // If radius is provided, we can filter based on user's radiusPreference as a proxy
+      
       if (filters.radius) {
          // This is a simplification. Real radius filtering needs user locations.
-         filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius);
+         filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
       }
 
       resolve(filteredUsers);
@@ -43,9 +50,9 @@ async function getDiscoverableUsers(filters: any): Promise<User[]> {
 export default function DiscoverPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentFilters, setCurrentFilters] = useState({ radius: 10 });
+  const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
 
-  const fetchUsers = useCallback(async (filters: any) => {
+  const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
     setIsLoading(true);
     const fetchedUsers = await getDiscoverableUsers(filters);
     setUsers(fetchedUsers);
@@ -56,7 +63,7 @@ export default function DiscoverPage() {
     fetchUsers(currentFilters);
   }, [fetchUsers, currentFilters]);
 
-  const handleFilterChange = (filters: any) => {
+  const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
   };
 
@@ -105,3 +112,4 @@ function CardSkeleton() {
     </div>
   )
 }
+

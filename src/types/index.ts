@@ -1,3 +1,5 @@
+import type { LucideIcon } from 'lucide-react';
+
 export interface User {
   id: string;
   name: string;
@@ -42,4 +44,15 @@ export interface Chat {
   participants: Pick<User, 'id' | 'name' | 'avatarUrl'>[];
   lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>;
   unreadCount?: number;
+}
+
+export interface Notification {
+  id: string;
+  actor: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  message: string; // e.g., "liked your post 'My new project'", "started following you", "commented: 'Great idea!' on your post"
+  targetLink?: string; // Optional link to the post, profile, etc.
+  timestamp: string; // ISO string
+  isRead: boolean;
+  category: 'friend_activity' | 'general';
+  icon?: LucideIcon; // Optional: specific icon for notification type
 }

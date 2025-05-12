@@ -1,4 +1,5 @@
-import type { User, Post, Chat, Message } from '@/types';
+import type { User, Post, Chat, Message, Notification } from '@/types';
+import { ThumbsUp, MessageCircle, UserPlus,Gift } from 'lucide-react';
 
 export const mockUsers: User[] = [
   {
@@ -49,16 +50,34 @@ export const mockUsers: User[] = [
     location: { latitude: 34.0022, longitude: -118.1437 }, // Near Los Angeles
     joinedDate: new Date(2023, 3, 5).toISOString(),
   },
+  {
+    id: 'user5',
+    name: 'Edward Scissorhands',
+    avatarUrl: 'https://picsum.photos/seed/edward/200/200',
+    domain: 'Fine Arts',
+    stream: 'Sculpture',
+    interests: ['Topiary', 'Ice Sculpting', 'Gothic Art'],
+    radiusPreference: 8,
+    bio: 'Creating beauty with a delicate touch. Interested in collaborative art projects.',
+    location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
+    joinedDate: new Date(2023, 4, 12).toISOString(),
+  }
 ];
 
+// Assuming user1 (Alice Wonderland) is the current user for notifications.
+// And user2 (Bob The Builder) is a friend.
 export const mockCurrentUser: User = mockUsers[0];
+const friendUser = mockUsers[1]; // Bob
+const otherUser = mockUsers[2]; // Charlie
+const anotherUser = mockUsers[3]; // Diana
+const yetAnotherUser = mockUsers[4]; // Edward
 
 export const mockPosts: Post[] = [
   {
     id: 'post1',
-    userId: 'user2',
-    authorName: 'Bob The Builder',
-    authorAvatarUrl: 'https://picsum.photos/seed/bob/200/200',
+    userId: friendUser.id, // Bob's post
+    authorName: friendUser.name,
+    authorAvatarUrl: friendUser.avatarUrl,
     content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation',
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
     likes: 15,
@@ -66,9 +85,9 @@ export const mockPosts: Post[] = [
   },
   {
     id: 'post2',
-    userId: 'user1',
-    authorName: 'Alice Wonderland',
-    authorAvatarUrl: 'https://picsum.photos/seed/alice/200/200',
+    userId: mockCurrentUser.id, // Alice's post
+    authorName: mockCurrentUser.name,
+    authorAvatarUrl: mockCurrentUser.avatarUrl,
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(), // 5 hours ago
     likes: 25,
@@ -76,9 +95,9 @@ export const mockPosts: Post[] = [
   },
   {
     id: 'post3',
-    userId: 'user3',
-    authorName: 'Charlie Brown',
-    authorAvatarUrl: 'https://picsum.photos/seed/charlie/200/200',
+    userId: otherUser.id, // Charlie's post
+    authorName: otherUser.name,
+    authorAvatarUrl: otherUser.avatarUrl,
     content: 'The pen is mightier than the sword, but a good cup of coffee helps too. #writing #creativity',
     timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
     likes: 30,
@@ -89,29 +108,29 @@ export const mockPosts: Post[] = [
 export const mockChats: Chat[] = [
   {
     id: 'chat1',
-    participantIds: ['user1', 'user2'],
+    participantIds: [mockCurrentUser.id, friendUser.id],
     participants: [
-      { id: 'user1', name: 'Alice Wonderland', avatarUrl: 'https://picsum.photos/seed/alice/200/200' },
-      { id: 'user2', name: 'Bob The Builder', avatarUrl: 'https://picsum.photos/seed/bob/200/200' },
+      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl },
+      { id: friendUser.id, name: friendUser.name, avatarUrl: friendUser.avatarUrl },
     ],
     lastMessage: {
-      content: 'Hey Bob, saw your new prototype. Looks amazing!',
+      content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
       timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), // 1 hour ago
-      senderId: 'user1',
+      senderId: mockCurrentUser.id,
     },
     unreadCount: 1,
   },
   {
     id: 'chat2',
-    participantIds: ['user1', 'user3'],
+    participantIds: [mockCurrentUser.id, otherUser.id],
     participants: [
-      { id: 'user1', name: 'Alice Wonderland', avatarUrl: 'https://picsum.photos/seed/alice/200/200' },
-      { id: 'user3', name: 'Charlie Brown', avatarUrl: 'https://picsum.photos/seed/charlie/200/200' },
+      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl },
+      { id: otherUser.id, name: otherUser.name, avatarUrl: otherUser.avatarUrl },
     ],
     lastMessage: {
-      content: 'Thanks for the feedback on my poem, Alice!',
+      content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
       timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), // 3 hours ago
-      senderId: 'user3',
+      senderId: otherUser.id,
     },
     unreadCount: 0,
   },
@@ -122,19 +141,19 @@ export const mockMessages: { [chatId: string]: Message[] } = {
     {
       id: 'msg1-1',
       chatId: 'chat1',
-      senderId: 'user2',
-      senderName: 'Bob The Builder',
-      senderAvatarUrl: 'https://picsum.photos/seed/bob/200/200',
-      content: 'Thanks Alice! Appreciate it.',
+      senderId: friendUser.id,
+      senderName: friendUser.name,
+      senderAvatarUrl: friendUser.avatarUrl,
+      content: `Thanks ${mockCurrentUser.name}! Appreciate it.`,
       timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     },
     {
       id: 'msg1-2',
       chatId: 'chat1',
-      senderId: 'user1',
-      senderName: 'Alice Wonderland',
-      senderAvatarUrl: 'https://picsum.photos/seed/alice/200/200',
-      content: 'Hey Bob, saw your new prototype. Looks amazing!',
+      senderId: mockCurrentUser.id,
+      senderName: mockCurrentUser.name,
+      senderAvatarUrl: mockCurrentUser.avatarUrl,
+      content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
       timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
     },
   ],
@@ -142,20 +161,83 @@ export const mockMessages: { [chatId: string]: Message[] } = {
     {
       id: 'msg2-1',
       chatId: 'chat2',
-      senderId: 'user1',
-      senderName: 'Alice Wonderland',
-      senderAvatarUrl: 'https://picsum.photos/seed/alice/200/200',
-      content: 'Loved your latest poem, Charlie!',
+      senderId: mockCurrentUser.id,
+      senderName: mockCurrentUser.name,
+      senderAvatarUrl: mockCurrentUser.avatarUrl,
+      content: `Loved your latest poem, ${otherUser.name}!`,
       timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
     },
     {
       id: 'msg2-2',
       chatId: 'chat2',
-      senderId: 'user3',
-      senderName: 'Charlie Brown',
-      senderAvatarUrl: 'https://picsum.photos/seed/charlie/200/200',
-      content: 'Thanks for the feedback on my poem, Alice!',
+      senderId: otherUser.id,
+      senderName: otherUser.name,
+      senderAvatarUrl: otherUser.avatarUrl,
+      content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
       timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
     },
   ],
 };
+
+
+export const mockNotifications: Notification[] = [
+  {
+    id: 'notif1',
+    actor: friendUser, // Bob
+    message: `liked your post: "${mockPosts[1].content.substring(0, 30)}..."`,
+    targetLink: `/posts/${mockPosts[1].id}`,
+    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(), // 30 mins ago
+    isRead: false,
+    category: 'friend_activity',
+    icon: ThumbsUp,
+  },
+  {
+    id: 'notif2',
+    actor: otherUser, // Charlie
+    message: `started following you.`,
+    targetLink: `/profile/${otherUser.id}`,
+    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
+    isRead: true,
+    category: 'general',
+    icon: UserPlus,
+  },
+  {
+    id: 'notif3',
+    actor: friendUser, // Bob
+    message: `commented: "Great insights!" on your post: "${mockPosts[1].content.substring(0, 25)}..."`,
+    targetLink: `/posts/${mockPosts[1].id}/comments/commentXYZ`,
+    timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), // 4 hours ago
+    isRead: false,
+    category: 'friend_activity',
+    icon: MessageCircle,
+  },
+  {
+    id: 'notif4',
+    actor: anotherUser, // Diana
+    message: `liked your post: "${mockPosts[1].content.substring(0, 30)}..."`,
+    targetLink: `/posts/${mockPosts[1].id}`,
+    timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
+    isRead: true,
+    category: 'general',
+    icon: ThumbsUp,
+  },
+  {
+    id: 'notif5',
+    actor: { id: 'system', name: 'RadiusConnect', avatarUrl: '/logo.svg' }, // System notification
+    message: `Happy Anniversary! You've been with us for 1 year.`,
+    timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+    isRead: true,
+    category: 'general',
+    icon: Gift,
+  },
+   {
+    id: 'notif6',
+    actor: yetAnotherUser, // Edward
+    message: `sent you a friend request.`,
+    targetLink: `/profile/${yetAnotherUser.id}/requests`, // Example link
+    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+    isRead: false,
+    category: 'general',
+    icon: UserPlus,
+  },
+];

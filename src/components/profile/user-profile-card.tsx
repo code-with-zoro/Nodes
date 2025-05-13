@@ -1,3 +1,4 @@
+
 import type { User } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -119,3 +120,4 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
     </Card>
   );
 }
+

@@ -1,6 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -8,12 +8,23 @@ export interface NavItem {
   icon: LucideIcon;
   tooltip?: string;
   onClick?: () => void; // Optional onClick handler
+  subItems?: NavItem[]; // For sub-navigation
 }
 
 export const mainNavItems: NavItem[] = [
   { href: '/', label: 'Home', icon: Home, tooltip: 'Home Feed' },
-  { href: '/create-post', label: 'Create Post', icon: PlusSquare, tooltip: 'Create New Post' },
-  { href: '/search', label: 'Search', icon: Search, tooltip: 'Search Students' },
+  {
+    href: '#create-menu', // Parent item, not a direct link
+    label: 'Create',
+    icon: PlusSquare,
+    tooltip: 'Create Content',
+    subItems: [
+      { href: '/create-post', label: 'New Post', icon: PenSquare, tooltip: 'Share a thought, idea, or photo' },
+      { href: '/create-community', label: 'New Community', icon: Users, tooltip: 'Start a new community' },
+      { href: '/create-meetup', label: 'New Meetup', icon: CalendarPlus, tooltip: 'Organize a new meetup' },
+    ]
+  },
+  { href: '/search', label: 'Search', icon: Search, tooltip: 'Search Students, Communities, Meetups' },
   { href: '/discover', label: 'Discover', icon: Compass, tooltip: 'Discover Posts' },
   { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages' },
   { href: '/connections', label: 'My Connections', icon: Users2, tooltip: 'View Connections' },

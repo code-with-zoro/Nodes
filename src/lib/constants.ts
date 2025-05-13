@@ -1,11 +1,13 @@
+
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2 } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut } from 'lucide-react';
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
   tooltip?: string;
+  onClick?: () => void; // Optional onClick handler
 }
 
 export const mainNavItems: NavItem[] = [
@@ -18,11 +20,15 @@ export const mainNavItems: NavItem[] = [
   { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications' },
 ];
 
+// Updated to reflect account management within AppLayout AlertDialog
 export const userNavItems: NavItem[] = [
   { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile' },
-  { href: '/accounts', label: 'Accounts', icon: Users2, tooltip: 'Manage Accounts' },
-  { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' },
+  // Settings and Accounts are now handled by the account options dialog triggered from AppLayout footer
+  // { href: '/accounts', label: 'Accounts', icon: Users2, tooltip: 'Manage Accounts' },
+  // { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' },
+  // Logout is also handled by the AppLayout AlertDialog
 ];
+
 
 export const APP_NAME = 'Nodes';
 

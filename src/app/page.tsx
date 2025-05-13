@@ -1,4 +1,5 @@
 
+
 import { PostCard } from '@/components/feed/post-card';
 import { mockPosts } from '@/lib/mock-data';
 import type { Post } from '@/types';
@@ -12,12 +13,12 @@ async function getPosts(): Promise<Post[]> {
   });
 }
 
-export default async function FeedPage() {
+export default async function HomePage() {
   const posts = await getPosts();
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8 text-foreground">Feed</h1>
+      <h1 className="text-3xl font-bold mb-8 text-foreground">Home</h1>
       {/* CreatePostForm has been moved to its own page /create-post */}
       <div className="space-y-6">
         {posts.map((post) => (

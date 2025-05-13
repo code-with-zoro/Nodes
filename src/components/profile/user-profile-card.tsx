@@ -130,7 +130,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
 
   return (
     <Card className={className}>
-      <CardHeader className="flex flex-col items-center text-center">
+      <CardHeader className="flex flex-col items-center text-center p-6">
         <Avatar className="h-24 w-24 mb-4 ring-2 ring-primary ring-offset-2 ring-offset-background" data-ai-hint="person avatar">
           <AvatarImage src={user.avatarUrl} alt={user.name} />
           <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
@@ -143,7 +143,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
           Joined {formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true })}
         </p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 p-6">
         <div>
           <h4 className="font-semibold mb-1 text-sm">Bio</h4>
           <p className="text-sm text-muted-foreground line-clamp-3">{user.bio || 'No bio provided.'}</p>
@@ -193,13 +193,14 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
       </CardContent>
       {!isCurrentUserProfile && (
         <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 border-t">
-          <Button className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnected}>
+          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnected}>
             <UserPlus className="mr-2 h-4 w-4" /> {isConnected ? 'Connected' : 'Connect'}
           </Button>
-          <Button variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
+          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
           <Button 
+            size="sm"
             variant={isBlocked ? "secondary" : "destructive"} 
             className="w-full sm:flex-1" 
             onClick={handleBlockToggle}

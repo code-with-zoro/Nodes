@@ -15,8 +15,8 @@ import Link from 'next/link';
 import { mockUsers, mockComments as globalMockComments } from '@/lib/mock-data'; // Import globalMockComments
 import { CommentListItem } from './comment-list-item';
 import { CommentInput } from './comment-input';
-import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SharePostDialog } from './share-post-dialog';
 
 
 interface PostCardProps {
@@ -33,6 +33,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || []);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
 
 
   const getInitials = (name: string) => {
@@ -81,7 +82,6 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       toast({ description: "Post liked!" });
     }
     localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
-    // Note: In a real app, post.likes would be updated on the server and refetched or optimistic UI update confirmed.
   };
 
   const handleCommentSubmit = async (commentText: string) => {
@@ -91,7 +91,6 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     }
     setIsSubmittingComment(true);
     
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 700));
 
     const newComment: Comment = {
@@ -104,7 +103,6 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       timestamp: new Date().toISOString(),
     };
 
-    // Update mock data (simulating backend update)
     if (!globalMockComments[post.id]) {
       globalMockComments[post.id] = [];
     }
@@ -122,7 +120,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   };
 
   const handleCopyLink = () => {
-    const postUrl = `${window.location.origin}/post/${post.id}`; // Assuming a route like /post/[postId]
+    const postUrl = `${window.location.origin}/post/${post.id}`; 
     navigator.clipboard.writeText(postUrl)
       .then(() => {
         toast({ description: "Link copied to clipboard!" });
@@ -133,123 +131,157 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       });
   };
 
-  const handleShareWithFriends = () => {
-    toast({ description: "Sharing with friends (Feature coming soon!)" });
+  const handleOpenShareDialog = () => {
+    if (!currentUser) {
+      toast({ title: "Authentication Required", description: "Please sign in to share posts.", variant: "destructive" });
+      return;
+    }
+    setIsShareDialogOpen(true);
+  };
+  
+  const handleActualShare = (selectedFriendIds: string[], message: string) => {
+    console.log(`Sharing post ${post.id} with friends: ${selectedFriendIds.join(', ')}. Message: ${message}`);
+    toast({
+      title: "Post Shared",
+      description: `Shared with ${selectedFriendIds.length} friend(s). (Simulated)`,
+    });
   };
   
   return (
-    <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300">
-      <CardHeader className="flex flex-row items-center gap-3 p-4">
-        <Popover>
-          <PopoverTrigger asChild>
-            <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
-              <Avatar className="h-10 w-10" data-ai-hint="profile avatar">
-                <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
-                <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="font-semibold text-sm">{post.authorName}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(post.timestamp), { addSuffix: true })}
-                </p>
+    <>
+      <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300">
+        <CardHeader className="flex flex-row items-center gap-3 p-4">
+          <Popover>
+            <PopoverTrigger asChild>
+              <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
+                <Avatar className="h-10 w-10" data-ai-hint="profile avatar">
+                  <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
+                  <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-semibold text-sm">{post.authorName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDistanceToNow(new Date(post.timestamp), { addSuffix: true })}
+                  </p>
+                </div>
               </div>
-            </div>
-          </PopoverTrigger>
-          <PopoverContent className="w-80 z-50">
-            {authorDetails ? (
-              <div className="grid gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-12 w-12" data-ai-hint="profile avatar large">
-                      <AvatarImage src={authorDetails.avatarUrl} alt={authorDetails.name} />
-                      <AvatarFallback>{getInitials(authorDetails.name)}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h4 className="font-semibold">{authorDetails.name}</h4>
-                      <p className="text-sm text-muted-foreground">
-                        {authorDetails.domain} - {authorDetails.stream}
-                      </p>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 z-50">
+              {authorDetails ? (
+                <div className="grid gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-12 w-12" data-ai-hint="profile avatar large">
+                        <AvatarImage src={authorDetails.avatarUrl} alt={authorDetails.name} />
+                        <AvatarFallback>{getInitials(authorDetails.name)}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <h4 className="font-semibold">{authorDetails.name}</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {authorDetails.domain} - {authorDetails.stream}
+                        </p>
+                      </div>
                     </div>
+                    <p className="text-sm text-muted-foreground line-clamp-3">{authorDetails.bio}</p>
                   </div>
-                  <p className="text-sm text-muted-foreground line-clamp-3">{authorDetails.bio}</p>
-                </div>
-                <Button asChild className="w-full">
-                  <Link href={`/user/${authorDetails.id}`}>
-                    <UserIcon className="mr-2 h-4 w-4" /> View Profile
-                  </Link>
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">User details not available.</p>
-            )}
-          </PopoverContent>
-        </Popover>
-      </CardHeader>
-      <CardContent className="p-4 pt-0">
-        {post.postType === 'idea' && post.title && (
-          <h2 className="text-xl font-semibold mb-2 text-foreground">{post.title}</h2>
-        )}
-        {post.postType === 'photo' && post.imageUrl && (
-          <div className="relative w-full aspect-video rounded-md overflow-hidden mb-3" data-ai-hint="user uploaded image">
-            <Image 
-              src={post.imageUrl} 
-              alt={post.title || post.content.substring(0,50) || 'User uploaded image'} 
-              fill
-              style={{ objectFit: 'cover' }}
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            />
-          </div>
-        )}
-        <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
-      </CardContent>
-      <CardFooter className="p-4 pt-2 border-t flex-col items-stretch">
-        <div className="flex justify-between">
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
-            <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
-            </Button>
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
-                <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0} Comments
-                {showComments ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}
-            </Button>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-                  <Share2 className="mr-2 h-4 w-4" /> Share
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-2">
-                <div className="flex flex-col gap-1">
-                  <Button variant="ghost" size="sm" onClick={handleCopyLink} className="justify-start">
-                    <LinkIcon className="mr-2 h-4 w-4" /> Copy Link
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={handleShareWithFriends} className="justify-start">
-                    <Users className="mr-2 h-4 w-4" /> Share with Friends
+                  <Button asChild className="w-full">
+                    <Link href={`/user/${authorDetails.id}`}>
+                      <UserIcon className="mr-2 h-4 w-4" /> View Profile
+                    </Link>
                   </Button>
                 </div>
-              </PopoverContent>
-            </Popover>
-        </div>
-        {showComments && (
-          <div className="mt-4 pt-4 border-t">
-            <h4 className="text-sm font-semibold mb-2 text-foreground">Comments</h4>
-            {postComments.length > 0 ? (
-              <div className="space-y-1 max-h-60 overflow-y-auto pr-2"> {/* Added scroll for many comments */}
-                {postComments.map(comment => (
-                  <CommentListItem key={comment.id} comment={comment} />
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground text-center py-2">No comments yet. Be the first to comment!</p>
-            )}
-            <CommentInput 
-              postId={post.id} 
-              onCommentSubmit={handleCommentSubmit}
-              isSubmitting={isSubmittingComment} 
-            />
+              ) : (
+                 <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                        <Skeleton className="h-12 w-12 rounded-full" />
+                        <div>
+                            <Skeleton className="h-5 w-24 mb-1" />
+                            <Skeleton className="h-4 w-16" />
+                        </div>
+                    </div>
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-5/6" />
+                    <Skeleton className="h-9 w-full" />
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
+        </CardHeader>
+        <CardContent className="p-4 pt-0">
+          {post.postType === 'idea' && post.title && (
+            <h2 className="text-xl font-semibold mb-2 text-foreground">{post.title}</h2>
+          )}
+          {post.postType === 'photo' && post.imageUrl && (
+            <div className="relative w-full aspect-video rounded-md overflow-hidden mb-3" data-ai-hint="user uploaded image">
+              <Image 
+                src={post.imageUrl} 
+                alt={post.title || post.content.substring(0,50) || 'User uploaded image'} 
+                fill
+                style={{ objectFit: 'cover' }}
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              />
+            </div>
+          )}
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
+        </CardContent>
+        <CardFooter className="p-4 pt-2 border-t flex-col items-stretch">
+          <div className="flex justify-between">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
+              <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
+              </Button>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
+                  <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0} Comments
+                  {showComments ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}
+              </Button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
+                    <Share2 className="mr-2 h-4 w-4" /> Share
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-2">
+                  <div className="flex flex-col gap-1">
+                    <Button variant="ghost" size="sm" onClick={handleCopyLink} className="justify-start">
+                      <LinkIcon className="mr-2 h-4 w-4" /> Copy Link
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={handleOpenShareDialog} className="justify-start">
+                      <Users className="mr-2 h-4 w-4" /> Share with Friends
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
           </div>
-        )}
-      </CardFooter>
-    </Card>
+          {showComments && (
+            <div className="mt-4 pt-4 border-t">
+              <h4 className="text-sm font-semibold mb-2 text-foreground">Comments</h4>
+              {postComments.length > 0 ? (
+                <div className="space-y-1 max-h-60 overflow-y-auto pr-2">
+                  {postComments.map(comment => (
+                    <CommentListItem key={comment.id} comment={comment} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-2">No comments yet. Be the first to comment!</p>
+              )}
+              <CommentInput 
+                postId={post.id} 
+                onCommentSubmit={handleCommentSubmit}
+                isSubmitting={isSubmittingComment} 
+              />
+            </div>
+          )}
+        </CardFooter>
+      </Card>
+      {currentUser && (
+        <SharePostDialog
+          isOpen={isShareDialogOpen}
+          onOpenChange={setIsShareDialogOpen}
+          post={post}
+          currentUser={currentUser}
+          onShare={handleActualShare}
+        />
+      )}
+    </>
   );
 }
 

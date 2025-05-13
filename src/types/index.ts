@@ -93,6 +93,7 @@ export interface Community {
   memberCount: number;
   tags: string[];
   imageUrl?: string; // Optional image for the community
+  requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
 }
 
 export interface Meetup {
@@ -107,4 +108,5 @@ export interface Meetup {
   attendeeCount: number;
   imageUrl?: string;
   isOnline?: boolean;
+  requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
 }

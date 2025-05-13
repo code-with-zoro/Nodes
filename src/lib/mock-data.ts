@@ -10,7 +10,7 @@ export const mockUsers: User[] = [
     domain: 'Computer Science',
     stream: 'Software Engineering',
     interests: ['AI', 'Web Development', 'Hiking'],
-    radiusPreference: 10,
+    radiusPreference: 10, // Alice prefers things within 10km
     bio: 'Aspiring full-stack developer. Love building cool stuff and exploring nature.',
     location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
     joinedDate: new Date(2023, 0, 15).toISOString(),
@@ -23,7 +23,7 @@ export const mockUsers: User[] = [
     domain: 'Mechanical Engineering',
     stream: 'Robotics',
     interests: ['Robotics', '3D Printing', 'DIY Projects'],
-    radiusPreference: 5,
+    radiusPreference: 5, // Bob prefers things within 5km
     bio: 'Building the future, one robot at a time. Keen on collaborating on innovative projects.',
     location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
     joinedDate: new Date(2023, 1, 20).toISOString(),
@@ -36,7 +36,7 @@ export const mockUsers: User[] = [
     domain: 'Arts & Humanities',
     stream: 'Creative Writing',
     interests: ['Poetry', 'Short Stories', 'Philosophy'],
-    radiusPreference: 20,
+    radiusPreference: 20, // Charlie is open to a wider radius
     bio: 'Weaving words into worlds. Always looking for inspiration and fellow storytellers.',
     location: { latitude: 34.1522, longitude: -118.3437 }, // Near Los Angeles
     joinedDate: new Date(2023, 2, 10).toISOString(),
@@ -316,6 +316,7 @@ export const mockCommunities: Community[] = [
     memberCount: 125,
     tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
     imageUrl: 'https://picsum.photos/seed/aihub/400/200',
+    requiredRadiusForDiscovery: 15, // Discoverable if user's radius preference is >= 15km
   },
   {
     id: 'comm2',
@@ -324,6 +325,7 @@ export const mockCommunities: Community[] = [
     memberCount: 210,
     tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
     imageUrl: 'https://picsum.photos/seed/webwizards/400/200',
+    requiredRadiusForDiscovery: 5, // More local
   },
   {
     id: 'comm3',
@@ -332,6 +334,7 @@ export const mockCommunities: Community[] = [
     memberCount: 95,
     tags: ['Robotics', 'Automation', 'Mechatronics', 'Arduino', 'Raspberry Pi'],
     imageUrl: 'https://picsum.photos/seed/roboticsoc/400/200',
+    requiredRadiusForDiscovery: 10,
   },
   {
     id: 'comm4',
@@ -340,6 +343,7 @@ export const mockCommunities: Community[] = [
     memberCount: 150,
     tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
     imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
+    requiredRadiusForDiscovery: 25, // Wider reach
   },
 ];
 
@@ -356,6 +360,7 @@ export const mockMeetups: Meetup[] = [
     tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
     attendeeCount: 75,
     imageUrl: 'https://picsum.photos/seed/aimeetup/400/200',
+    requiredRadiusForDiscovery: 50, // Online, so very wide radius
   },
   {
     id: 'meetup2',
@@ -369,6 +374,7 @@ export const mockMeetups: Meetup[] = [
     tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
     attendeeCount: 40,
     imageUrl: 'https://picsum.photos/seed/gamedevmeetup/400/200',
+    requiredRadiusForDiscovery: 10, // Local event
   },
   {
     id: 'meetup3',
@@ -382,5 +388,6 @@ export const mockMeetups: Meetup[] = [
     tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
     attendeeCount: 25,
     imageUrl: 'https://picsum.photos/seed/writingmeetup/400/200',
+    requiredRadiusForDiscovery: 5, // Very local (university)
   },
 ];

@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { DiscoverFilters } from '@/components/discover/discover-filters';
-import type { User } from '@/types';
+import type { User, Community, Meetup } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
@@ -12,7 +12,7 @@ import { Search as SearchIcon, Users2 as CommunitiesIcon, Users as StudentsIcon,
 import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { mockCommunities, mockMeetups } from '@/lib/mock-data'; 
+import { mockCommunities as allMockCommunities, mockMeetups as allMockMeetups } from '@/lib/mock-data'; 
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
 
@@ -20,7 +20,7 @@ type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const { mockUsers } = await import('@/lib/mock-data');
-  console.log("Searching with filters:", filters, "Blocked IDs:", blockedUserIds);
+  // console.log("Searching users with filters:", filters, "Blocked IDs:", blockedUserIds);
   return new Promise((resolve) => {
     setTimeout(() => {
       let filteredUsers = mockUsers.filter(u => u.id !== currentUserId ); 
@@ -51,14 +51,49 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       }
 
       resolve(filteredUsers);
-    }, 700);
+    }, 300);
   });
 }
+
+async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      if (typeof userRadiusPreference === 'number') {
+        resolve(allMockCommunities.filter(community => 
+          community.requiredRadiusForDiscovery === undefined || community.requiredRadiusForDiscovery <= userRadiusPreference
+        ));
+      } else {
+        resolve(allMockCommunities); // No preference, show all
+      }
+    }, 200);
+  });
+}
+
+async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
+   return new Promise((resolve) => {
+    setTimeout(() => {
+      if (typeof userRadiusPreference === 'number') {
+        resolve(allMockMeetups.filter(meetup => 
+          meetup.requiredRadiusForDiscovery === undefined || meetup.requiredRadiusForDiscovery <= userRadiusPreference
+        ));
+      } else {
+        resolve(allMockMeetups); // No preference, show all
+      }
+    }, 200);
+  });
+}
+
 
 export default function SearchPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
+  const [communities, setCommunities] = useState<Community[]>([]);
+  const [meetups, setMeetups] = useState<Meetup[]>([]);
+
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
+  const [isLoadingMeetups, setIsLoadingMeetups] = useState(true);
+
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("students");
@@ -89,17 +124,40 @@ export default function SearchPage() {
     setIsLoadingUsers(false);
   }, [currentUser?.id, blockedIds]); 
 
+  const fetchCommunities = useCallback(async () => {
+    setIsLoadingCommunities(true);
+    const userRadius = currentUser?.radiusPreference;
+    const fetchedCommunities = await getFilteredCommunities(userRadius);
+    setCommunities(fetchedCommunities);
+    setIsLoadingCommunities(false);
+  }, [currentUser?.radiusPreference]);
+
+  const fetchMeetups = useCallback(async () => {
+    setIsLoadingMeetups(true);
+    const userRadius = currentUser?.radiusPreference;
+    const fetchedMeetups = await getFilteredMeetups(userRadius);
+    setMeetups(fetchedMeetups);
+    setIsLoadingMeetups(false);
+  }, [currentUser?.radiusPreference]);
+
+
   useEffect(() => {
     if (activeTab === "students") {
       fetchUsers(currentFilters);
+    } else if (activeTab === "communities") {
+      fetchCommunities();
+    } else if (activeTab === "meetups") {
+      fetchMeetups();
     }
-  }, [fetchUsers, currentFilters, activeTab]); 
+  }, [activeTab, fetchUsers, currentFilters, fetchCommunities, fetchMeetups]); 
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
      if (activeTab === "students") {
-      fetchUsers(filters); // Re-fetch users if students tab is active
+      fetchUsers(filters); 
     }
+    // Note: Communities and Meetups filtering is based on user's profile radius, not the DiscoverFilters radius.
+    // If DiscoverFilters radius should also apply, this logic needs adjustment.
   };
   
   useEffect(() => {
@@ -143,7 +201,7 @@ export default function SearchPage() {
             {isLoadingUsers ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
-                    <CardSkeleton key={`user-skel-${i}`} />
+                    <UserCardSkeleton key={`user-skel-${i}`} />
                 ))}
                 </div>
             ) : users.length > 0 ? (
@@ -168,9 +226,15 @@ export default function SearchPage() {
 
         <TabsContent value="communities">
           <section id="communities-section" className="mt-8">
-            {mockCommunities.length > 0 ? (
+            {isLoadingCommunities ? (
+               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[...Array(3)].map((_, i) => (
+                    <ContentCardSkeleton key={`comm-skel-${i}`} />
+                ))}
+                </div>
+            ) : communities.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {mockCommunities.map((community) => (
+                {communities.map((community) => (
                   <CommunityCard key={community.id} community={community} />
                 ))}
               </div>
@@ -178,9 +242,9 @@ export default function SearchPage() {
               <Card className="shadow-sm">
                 <CardContent className="p-10 text-center">
                   <CommunitiesIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Communities Yet</h3>
+                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Communities Found</h3>
                   <p className="text-muted-foreground">
-                    Check back later for student communities.
+                    No communities match your radius preference or there are none available.
                   </p>
                 </CardContent>
               </Card>
@@ -190,9 +254,15 @@ export default function SearchPage() {
 
         <TabsContent value="meetups">
           <section id="meetups-section" className="mt-8">
-            {mockMeetups.length > 0 ? (
+           {isLoadingMeetups ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[...Array(3)].map((_, i) => (
+                    <ContentCardSkeleton key={`meetup-skel-${i}`} />
+                ))}
+                </div>
+            ) : meetups.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {mockMeetups.map((meetup) => (
+                {meetups.map((meetup) => (
                   <MeetupCard key={meetup.id} meetup={meetup} />
                 ))}
               </div>
@@ -200,9 +270,9 @@ export default function SearchPage() {
               <Card className="shadow-sm">
                 <CardContent className="p-10 text-center">
                   <CalendarClock className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Meetups Yet</h3>
+                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Meetups Found</h3>
                   <p className="text-muted-foreground">
-                    No upcoming meetups scheduled. Check back soon!
+                    No meetups match your radius preference or there are none scheduled.
                   </p>
                 </CardContent>
               </Card>
@@ -214,7 +284,7 @@ export default function SearchPage() {
   );
 }
 
-function CardSkeleton() {
+function UserCardSkeleton() { // Renamed from CardSkeleton for clarity
   return (
     <div className="p-4 border rounded-lg shadow-sm bg-card">
       <div className="flex flex-col items-center">
@@ -231,7 +301,34 @@ function CardSkeleton() {
           <Skeleton className="h-6 w-12 rounded-full" />
         </div>
       </div>
+       <div className="flex gap-2 pt-4 border-t mt-4">
+          <Skeleton className="h-9 flex-1 rounded-md" />
+          <Skeleton className="h-9 flex-1 rounded-md" />
+          <Skeleton className="h-9 flex-1 rounded-md" />
+        </div>
     </div>
+  );
+}
+
+function ContentCardSkeleton() { // For Communities and Meetups
+  return (
+    <Card className="shadow-sm overflow-hidden rounded-xl">
+      <Skeleton className="h-32 w-full" /> 
+      <CardContent className="p-4">
+        <Skeleton className="h-6 w-3/4 mb-2" />
+        <Skeleton className="h-4 w-1/2 mb-3" />
+        <Skeleton className="h-4 w-full mb-1" />
+        <Skeleton className="h-4 w-full mb-1" />
+        <Skeleton className="h-4 w-5/6 mb-3" />
+         <div className="flex flex-wrap gap-1">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+          </div>
+      </CardContent>
+      <CardContent className="p-3 border-t">
+        <Skeleton className="h-9 w-full rounded-md" />
+      </CardContent>
+    </Card>
   );
 }
 

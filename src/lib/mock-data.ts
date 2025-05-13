@@ -1,4 +1,4 @@
-import type { User, Post, Chat, Message, Notification, Comment } from '@/types';
+import type { User, Post, Chat, Message, Notification, Comment, Community } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
 
 export const mockUsers: User[] = [
@@ -305,5 +305,40 @@ export const mockNotifications: Notification[] = [
     isRead: false,
     category: 'general',
     icon: UserPlus,
+  },
+];
+
+export const mockCommunities: Community[] = [
+  {
+    id: 'comm1',
+    name: 'AI Innovators Hub',
+    description: 'A place for students passionate about Artificial Intelligence and Machine Learning to connect, share projects, and discuss the latest advancements.',
+    memberCount: 125,
+    tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
+    imageUrl: 'https://picsum.photos/seed/aihub/400/200',
+  },
+  {
+    id: 'comm2',
+    name: 'Web Dev Wizards',
+    description: 'Join fellow web development enthusiasts to learn, collaborate on projects, and explore new frameworks and technologies.',
+    memberCount: 210,
+    tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
+    imageUrl: 'https://picsum.photos/seed/webwizards/400/200',
+  },
+  {
+    id: 'comm3',
+    name: 'Robotics & Automation Society',
+    description: 'For students interested in robotics, automation, and mechatronics. Share your builds, get help, and find teammates.',
+    memberCount: 95,
+    tags: ['Robotics', 'Automation', 'Mechatronics', 'Arduino', 'Raspberry Pi'],
+    imageUrl: 'https://picsum.photos/seed/roboticsoc/400/200',
+  },
+  {
+    id: 'comm4',
+    name: 'Creative Writers Corner',
+    description: 'A supportive community for aspiring and established student writers. Share your work, get feedback, and participate in writing challenges.',
+    memberCount: 150,
+    tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
+    imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
   },
 ];

@@ -85,3 +85,12 @@ export interface Notification {
   category: 'friend_activity' | 'general';
   icon?: LucideIcon; // Optional: specific icon for notification type
 }
+
+export interface Community {
+  id: string;
+  name: string;
+  description: string;
+  memberCount: number;
+  tags: string[];
+  imageUrl?: string; // Optional image for the community
+}

@@ -8,9 +8,11 @@ import type { User } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
-import { Search as SearchIcon, EyeOff } from 'lucide-react';
+import { Search as SearchIcon, Users2 as CommunitiesIcon, EyeOff } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
+import { mockCommunities } from '@/lib/mock-data'; // Import mock communities
+import { CommunityCard } from '@/components/community/community-card'; // Import CommunityCard
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
@@ -138,6 +140,31 @@ export default function SearchPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Niche Communities Section */}
+      <section className="mt-16">
+        <h2 className="text-3xl font-bold mb-8 text-foreground flex items-center">
+          <CommunitiesIcon className="w-8 h-8 mr-2 text-primary" />
+          Niche Communities
+        </h2>
+        {mockCommunities.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {mockCommunities.map((community) => (
+              <CommunityCard key={community.id} community={community} />
+            ))}
+          </div>
+        ) : (
+          <Card className="shadow-md">
+            <CardContent className="p-10 text-center">
+              <CommunitiesIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
+              <h3 className="text-xl font-semibold mb-2 text-foreground">No Communities Yet</h3>
+              <p className="text-muted-foreground">
+                Check back later for student communities based on interests and niches.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 }
@@ -162,3 +189,4 @@ function CardSkeleton() {
     </div>
   );
 }
+

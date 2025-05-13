@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { User } from '@/types';
@@ -12,7 +11,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
-import { mockChats, mockUsers } from '@/lib/mock-data'; // For checking existing chats
+import { mockChats, mockUsers } from '@/lib/mock-data'; 
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +28,7 @@ import { cn } from '@/lib/utils';
 interface UserProfileCardProps {
   user: User;
   className?: string;
-  isPageContext?: boolean; // To know if it's displayed on a dedicated user page
+  isPageContext?: boolean; 
 }
 
 export function UserProfileCard({ user, className, isPageContext = false }: UserProfileCardProps) {
@@ -42,7 +41,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
   const getBlockedUsers = useCallback((): string[] => {
     if (!currentUser) return [];
     const blockedKey = `blockedUsers_${currentUser.id}`;
-    return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    if (typeof window !== 'undefined') {
+        return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    }
+    return [];
   }, [currentUser]);
 
   useEffect(() => {
@@ -57,7 +59,6 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     }
   }, [currentUser, user, getBlockedUsers]);
   
-  // Listener for storage changes to update blocked status dynamically
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
@@ -65,9 +66,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         setIsBlockedByCurrentUser(updatedBlockedIds.includes(user.id));
       }
     };
-    window.addEventListener('storage', handleStorageChange);
+    if (typeof window !== 'undefined') {
+        window.addEventListener('storage', handleStorageChange);
+    }
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', handleStorageChange);
+      }
     };
   }, [currentUser, user.id]);
 
@@ -84,11 +89,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    // Simulate connection request
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. Please wait for them to accept.` });
-    // In a real app, you'd update connection status here or upon acceptance.
-    // For demo, we could optimistically update or wait for a "connection accepted" event.
-    // setIsConnectedWithCurrentUser(true); // Example of optimistic update
   };
 
   const handleMessage = () => {
@@ -103,15 +104,20 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       if (existingChat) {
         router.push(`/messages/${existingChat.id}`);
       } else {
-        // This ideally creates a new chat. For mock, we'll assume one should exist if connected.
-        // Or, find the user in mockUsers and create a new chat instance.
         const newChatId = `chat-${Date.now()}`;
+        const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
+        const targetFullUser = mockUsers.find(u => u.id === user.id);
+
+        if (!currentFullUser || !targetFullUser) {
+            toast({title: "Error", description: "User details not found for creating chat.", variant: "destructive"});
+            return;
+        }
         const newChat = {
           id: newChatId,
           participantIds: [currentUser.id, user.id],
           participants: [
-            { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
-            { id: user.id, name: user.name, avatarUrl: user.avatarUrl, email: user.email },
+            { id: currentFullUser.id, name: currentFullUser.name, avatarUrl: currentFullUser.avatarUrl, email: currentFullUser.email },
+            { id: targetFullUser.id, name: targetFullUser.name, avatarUrl: targetFullUser.avatarUrl, email: targetFullUser.email },
           ],
           lastMessage: {
             content: `Chat started with ${user.name}`,
@@ -120,7 +126,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           },
           unreadCount: 0,
         };
-        mockChats.push(newChat); // Add to mock data
+        mockChats.push(newChat); 
         router.push(`/messages/${newChatId}`);
         toast({ title: 'New Chat Started', description: `You can now message ${user.name}.`});
       }
@@ -146,8 +152,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
     const blockedKey = `blockedUsers_${currentUser.id}`;
     let blockedUsers = getBlockedUsers();
+    const currentlyBlocked = blockedUsers.includes(user.id);
 
-    if (isBlockedByCurrentUser) {
+
+    if (currentlyBlocked) {
       blockedUsers = blockedUsers.filter(id => id !== user.id);
       toast({ title: 'User Unblocked', description: `${user.name} has been unblocked.`, variant: 'default' });
     } else {
@@ -156,13 +164,19 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       }
       toast({ title: 'User Blocked', description: `${user.name} has been blocked. You will no longer see their posts or be able to interact with them.`, variant: 'destructive' });
     }
-    localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-    setIsBlockedByCurrentUser(!isBlockedByCurrentUser); // Update local state immediately
-    window.dispatchEvent(new StorageEvent('storage', { key: blockedKey, newValue: JSON.stringify(blockedUsers) })); // Notify other components
+    if (typeof window !== 'undefined') {
+        localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
+        // Dispatch a storage event to notify other components (like UserProfileCard, SearchPage, etc.)
+        window.dispatchEvent(new StorageEvent('storage', { 
+            key: blockedKey, 
+            newValue: JSON.stringify(blockedUsers),
+            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id)) // Approximate old value
+        }));
+    }
+    setIsBlockedByCurrentUser(!currentlyBlocked); 
   };
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
-    // Render a minimal card when the profile page being viewed is of a blocked user
     return (
       <Card className={cn("shadow-lg border-destructive", className)}>
         <CardHeader className="flex flex-col items-center text-center p-6 bg-destructive/10">
@@ -208,69 +222,96 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
 
   return (
-    <Card className={cn("shadow-lg", className)}>
-      <CardHeader className="flex flex-col items-center text-center p-6 bg-muted/30">
-        <Avatar className="h-24 w-24 mb-4 ring-2 ring-primary ring-offset-2 ring-offset-background" data-ai-hint="person avatar">
+    <Card className={cn("shadow-lg flex flex-col h-full", className)}>
+      <CardHeader className={cn(
+        "flex flex-col items-center text-center bg-muted/30",
+        isPageContext ? "p-6" : "p-4" 
+      )}>
+        <Avatar 
+          className={cn(
+            "mb-3 ring-2 ring-primary ring-offset-2 ring-offset-background",
+            isPageContext ? "h-24 w-24" : "h-16 w-16" // Smaller avatar for non-page context
+          )} 
+          data-ai-hint="person avatar"
+        >
           <AvatarImage src={user.avatarUrl} alt={user.name} />
           <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
         </Avatar>
-        <CardTitle className="text-2xl">{user.name}</CardTitle>
-        <CardDescription className="flex items-center gap-1 text-muted-foreground">
-          <UserCircle className="w-4 h-4" /> {user.domain} - {user.stream}
-        </CardDescription>
-        <p className="text-xs text-muted-foreground mt-1">
-          Joined {formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true })}
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4 p-6">
-        <div>
-          <h4 className="font-semibold mb-1 text-sm text-foreground">Bio</h4>
-          <p className="text-sm text-muted-foreground line-clamp-3">{user.bio || 'No bio provided.'}</p>
-        </div>
+        <CardTitle className={cn(isPageContext ? "text-2xl" : "text-lg font-semibold")}>{user.name}</CardTitle>
         
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div className="flex items-start gap-2">
-            <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-            <div>
-              <span className="font-medium">Domain:</span> {user.domain}
-            </div>
+        {isPageContext ? (
+            <>
+                <CardDescription className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <UserCircle className="w-4 h-4" /> {user.domain}{user.stream ? ` - ${user.stream}` : ''}
+                </CardDescription>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Joined {formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true })}
+                </p>
+            </>
+        ) : (
+            <CardDescription className="flex flex-col items-center gap-0.5 text-xs text-muted-foreground mt-1">
+                <span className="flex items-center gap-1"><Briefcase className="w-3 h-3" /> {user.domain}</span>
+                <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> Radius: {user.radiusPreference}km</span>
+            </CardDescription>
+        )}
+      </CardHeader>
+
+      <CardContent className={cn("flex-grow space-y-3", isPageContext ? "p-6" : "p-4 pt-2")}>
+        {(isPageContext && user.bio ) && ( // Only show bio in page context
+          <div>
+            <h4 className="font-semibold mb-1 text-sm text-foreground">Bio</h4>
+            <p className={cn("text-sm text-muted-foreground", "line-clamp-3")}>
+              {user.bio}
+            </p>
           </div>
-          <div className="flex items-start gap-2">
-            <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-            <div>
-              <span className="font-medium">Stream:</span> {user.stream}
-            </div>
-          </div>
-          {user.location && (
-            <div className="flex items-start gap-2">
-              <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-              <div>
-                 <span className="font-medium">Location:</span> Approx. {user.radiusPreference}km radius 
+        )}
+        
+        {isPageContext && ( // Detailed info only for page context
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="flex items-start gap-2">
+                <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+                <div><span className="font-medium">Domain:</span> {user.domain}</div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+                <div><span className="font-medium">Stream:</span> {user.stream}</div>
+              </div>
+              {user.location && (
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+                  <div><span className="font-medium">Location:</span> Approx. {user.radiusPreference}km radius</div>
+                </div>
+              )}
+              <div className="flex items-start gap-2">
+                <CalendarDays className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+                <div><span className="font-medium">Radius Pref:</span> {user.radiusPreference} km</div>
               </div>
             </div>
-          )}
-           <div className="flex items-start gap-2">
-            <CalendarDays className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-            <div>
-              <span className="font-medium">Radius Pref:</span> {user.radiusPreference} km
-            </div>
-          </div>
-        </div>
+        )}
 
-        <div>
-          <h4 className="font-semibold mb-2 text-sm flex items-center gap-1 text-foreground">
-            <Sparkles className="w-4 h-4 text-primary" /> Interests
-          </h4>
-          <div className="flex flex-wrap gap-2">
-            {user.interests.map((interest) => (
-              <Badge key={interest} variant="secondary" className="font-normal">{interest}</Badge>
-            ))}
-             {user.interests.length === 0 && <p className="text-xs text-muted-foreground">No interests listed.</p>}
-          </div>
-        </div>
+        {isPageContext && ( // Interests heading only for page context
+            <h4 className="font-semibold mb-2 text-sm flex items-center gap-1 text-foreground">
+                <Sparkles className="w-4 h-4 text-primary" /> Interests
+            </h4>
+        )}
+        {(isPageContext || user.interests.length > 0) && ( // Show interests if page context or if interests exist for card view
+            <div className="flex flex-wrap gap-1">
+                {user.interests.slice(0, isPageContext ? user.interests.length : 2).map((interest) => (
+                <Badge key={interest} variant="secondary" className="font-normal text-xs">{interest}</Badge>
+                ))}
+                {!isPageContext && user.interests.length > 2 && (
+                <Badge variant="outline" className="font-normal text-xs">+{user.interests.length - 2} more</Badge>
+                )}
+                {user.interests.length === 0 && isPageContext && <p className="text-xs text-muted-foreground">No interests listed.</p>}
+            </div>
+        )}
       </CardContent>
+
       {!isCurrentUserProfile && (
-        <CardFooter className="flex flex-col sm:flex-row gap-2 p-3 border-t bg-muted/20">
+        <CardFooter className={cn(
+            "flex-col sm:flex-row gap-2 border-t bg-muted/20 mt-auto", // mt-auto to push footer to bottom
+            isPageContext ? "p-3" : "p-2"
+        )}>
           <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
             <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
           </Button>
@@ -283,6 +324,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 size="sm"
                 variant={isBlockedByCurrentUser ? "secondary" : "destructive"} 
                 className="w-full sm:flex-1"
+                disabled={isCurrentUserProfile}
               >
                 {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
                 {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
@@ -317,4 +359,3 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     </Card>
   );
 }
-

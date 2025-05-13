@@ -309,51 +309,55 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
       {!isCurrentUserProfile && (
         <CardFooter className={cn(
-            "flex-col sm:flex-row gap-2 border-t bg-muted/20 mt-auto", // mt-auto to push footer to bottom
+            "flex-col sm:flex-row gap-2 border-t bg-muted/20 mt-auto", 
             isPageContext ? "p-3" : "p-2"
         )}>
           <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
             <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
           </Button>
-          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
-            <MessageSquare className="mr-2 h-4 w-4" /> Message
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button 
-                size="sm"
-                variant={isBlockedByCurrentUser ? "secondary" : "destructive"} 
-                className="w-full sm:flex-1"
-                disabled={isCurrentUserProfile}
-              >
-                {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
-                {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
+          {isPageContext && (
+            <>
+              <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
+                <MessageSquare className="mr-2 h-4 w-4" /> Message
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle className="flex items-center">
-                  <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/> 
-                  {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  {isBlockedByCurrentUser 
-                    ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
-                    : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
-                  }
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction 
-                  onClick={performBlockToggle} 
-                  className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
-                >
-                  {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button 
+                    size="sm"
+                    variant={isBlockedByCurrentUser ? "secondary" : "destructive"} 
+                    className="w-full sm:flex-1"
+                    disabled={isCurrentUserProfile}
+                  >
+                    {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
+                    {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center">
+                      <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/> 
+                      {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {isBlockedByCurrentUser 
+                        ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
+                        : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
+                      }
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction 
+                      onClick={performBlockToggle} 
+                      className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
+                    >
+                      {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
+          )}
         </CardFooter>
       )}
     </Card>

@@ -1,9 +1,13 @@
 import type { User } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { useAuth } from '@/components/auth/auth-provider';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 interface UserProfileCardProps {
   user: User;
@@ -11,10 +15,30 @@ interface UserProfileCardProps {
 }
 
 export function UserProfileCard({ user, className }: UserProfileCardProps) {
+  const { user: currentUser } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
   const getInitials = (name: string) => {
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
   };
+
+  const isCurrentUserProfile = currentUser?.id === user.id;
+
+  const handleConnect = () => {
+    toast({ title: 'Connect', description: `Connecting with ${user.name}... (Not implemented)` });
+  };
+
+  const handleMessage = () => {
+    // Example: router.push(`/messages/new?userId=${user.id}`);
+    toast({ title: 'Message', description: `Messaging ${user.name}... (Not implemented)` });
+  };
+
+  const handleBlock = () => {
+    toast({ title: 'Block User', description: `Blocking ${user.name}... (Not implemented)`, variant: 'destructive' });
+  };
+
 
   return (
     <Card className={className}>
@@ -34,7 +58,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
       <CardContent className="space-y-4">
         <div>
           <h4 className="font-semibold mb-1 text-sm">Bio</h4>
-          <p className="text-sm text-muted-foreground">{user.bio || 'No bio provided.'}</p>
+          <p className="text-sm text-muted-foreground line-clamp-3">{user.bio || 'No bio provided.'}</p>
         </div>
         
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -75,9 +99,23 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
             {user.interests.map((interest) => (
               <Badge key={interest} variant="secondary">{interest}</Badge>
             ))}
+             {user.interests.length === 0 && <p className="text-xs text-muted-foreground">No interests listed.</p>}
           </div>
         </div>
       </CardContent>
+      {!isCurrentUserProfile && (
+        <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 border-t">
+          <Button className="w-full sm:flex-1" onClick={handleConnect}>
+            <UserPlus className="mr-2 h-4 w-4" /> Connect
+          </Button>
+          <Button variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
+            <MessageSquare className="mr-2 h-4 w-4" /> Message
+          </Button>
+          <Button variant="destructive" className="w-full sm:flex-1" onClick={handleBlock}>
+            <ShieldBan className="mr-2 h-4 w-4" /> Block
+          </Button>
+        </CardFooter>
+      )}
     </Card>
   );
 }

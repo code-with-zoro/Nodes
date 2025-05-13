@@ -12,6 +12,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
+import { mockChats } from '@/lib/mock-data'; // For checking existing chats
 
 interface UserProfileCardProps {
   user: User;
@@ -23,12 +24,26 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isBlocked, setIsBlocked] = useState(false);
+  const [isConnected, setIsConnected] = useState(false); // Simulate connection status
 
   const getBlockedUsers = useCallback((): string[] => {
     if (!currentUser) return [];
     const blockedKey = `blockedUsers_${currentUser.id}`;
     return JSON.parse(localStorage.getItem(blockedKey) || '[]');
   }, [currentUser]);
+
+  // Simulate checking connection status
+  useEffect(() => {
+    if (currentUser && user) {
+      // In a real app, this would be a check against a connections list or API
+      // For mock, let's check if a chat already exists between them
+      const existingChat = mockChats.find(chat => 
+        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
+      );
+      setIsConnected(!!existingChat);
+    }
+  }, [currentUser, user]);
+
 
   useEffect(() => {
     if (currentUser && user) {
@@ -45,12 +60,39 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
   const isCurrentUserProfile = currentUser?.id === user.id;
 
   const handleConnect = () => {
-    toast({ title: 'Connect', description: `Connecting with ${user.name}... (Feature not fully implemented)` });
+    // Simulate connection request
+    toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. Please wait for them to accept.` });
+    // In a real app, you'd update connection status here or upon acceptance.
+    // For demo, we'll just show the toast.
+    // setIsConnected(true); // Optimistic UI update if request auto-connects or for simulation
   };
 
   const handleMessage = () => {
-    // Example: router.push(`/messages/new?userId=${user.id}`);
-    toast({ title: 'Message', description: `Messaging ${user.name}... (Feature not fully implemented)` });
+    if (!currentUser) {
+      toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
+      return;
+    }
+    if (isConnected) {
+      // Try to find an existing chat
+      const existingChat = mockChats.find(chat => 
+        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
+      );
+      if (existingChat) {
+        router.push(`/messages/${existingChat.id}`);
+      } else {
+        // This case should ideally not happen if isConnected is true based on existing chats,
+        // but as a fallback, or if connection doesn't mean an immediate chat object.
+        toast({ title: 'Start a new Chat', description: `Redirecting to messages to start a chat with ${user.name}... (Feature in progress)`});
+        // Potentially: router.push(`/messages/new?userId=${user.id}`);
+      }
+    } else {
+      toast({
+        title: 'Not Connected',
+        description: `You need to be connected with ${user.name} to send messages. Please send a connection request first.`,
+        variant: 'default',
+        action: <Button onClick={handleConnect}>Connect</Button>,
+      });
+    }
   };
 
   const handleBlockToggle = () => {
@@ -151,8 +193,8 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
       </CardContent>
       {!isCurrentUserProfile && (
         <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 border-t">
-          <Button className="w-full sm:flex-1" onClick={handleConnect}>
-            <UserPlus className="mr-2 h-4 w-4" /> Connect
+          <Button className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnected}>
+            <UserPlus className="mr-2 h-4 w-4" /> {isConnected ? 'Connected' : 'Connect'}
           </Button>
           <Button variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message

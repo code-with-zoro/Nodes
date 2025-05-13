@@ -5,6 +5,7 @@ export interface User {
   name: string;
   email?: string; // Optional: for user identification, login
   avatarUrl: string;
+  backgroundUrl?: string; // Optional: for profile background image
   domain: string;
   stream: string;
   interests: string[];

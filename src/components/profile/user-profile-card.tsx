@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
 import { mockChats, mockUsers } from '@/lib/mock-data'; 
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -90,13 +91,9 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    // Simulate connection logic for demo
-    setIsConnectedWithCurrentUser(true); // Optimistically set as connected
+    setIsConnectedWithCurrentUser(true); 
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
-    // In a real app, you'd send a request and update based on response.
-    // For mockChats, we could add a new chat or update a status.
-    // For simplicity, we'll just update the local state.
-    // To make it somewhat reflect in mock data (if needed for other parts of app):
+    
     const existingChat = mockChats.find(chat => 
       chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
     );
@@ -115,7 +112,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           lastMessage: {
             content: `Connection established with ${user.name}.`,
             timestamp: new Date().toISOString(),
-            senderId: currentUser.id, // Or system
+            senderId: currentUser.id, 
           },
           unreadCount: 0,
         };
@@ -136,8 +133,6 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       if (existingChat) {
         router.push(`/messages/${existingChat.id}`);
       } else {
-        // This case might happen if connection is simulated but chat object not created
-        // For robust demo, ensure handleConnect also creates a chat entry in mockChats
         const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
         const targetFullUser = mockUsers.find(u => u.id === user.id);
 
@@ -255,15 +250,26 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
 
   return (
-    <Card className={cn("shadow-lg flex flex-col h-full", className)}>
+    <Card className={cn("shadow-lg flex flex-col h-full overflow-hidden", className)}>
+      {isPageContext && user.backgroundUrl && (
+        <div className="relative w-full h-40 md:h-52" data-ai-hint="profile background banner">
+          <Image 
+            src={user.backgroundUrl} 
+            alt={`${user.name}'s background`} 
+            fill 
+            style={{objectFit: 'cover'}}
+            priority={true} // Prioritize loading for LCP on profile page
+          />
+        </div>
+      )}
       <CardHeader className={cn(
-        "flex flex-col items-center text-center bg-muted/30",
-        isPageContext ? "p-6" : "p-4" 
+        "flex flex-col items-center text-center",
+        isPageContext ? "p-6 pt-0 -mt-12 z-10" : "p-4 bg-muted/30" 
       )}>
         <Avatar 
           className={cn(
-            "mb-3 ring-2 ring-primary ring-offset-2 ring-offset-background",
-            isPageContext ? "h-24 w-24" : "h-16 w-16"
+            "ring-4 ring-background ring-offset-0",
+            isPageContext ? "h-24 w-24 mb-3" : "h-16 w-16 mb-2 ring-2 ring-primary"
           )} 
           data-ai-hint="person avatar"
         >

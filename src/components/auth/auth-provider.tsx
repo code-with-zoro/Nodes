@@ -5,36 +5,27 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import { useRouter, usePathname } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { mockCurrentUser, mockUsers } from "@/lib/mock-data"; 
+import type { User } from '@/types'; // Import the main User type
 
-// Simplified User type for dummy auth
-export interface DummyUser extends Partial<FirebaseUser> {
-  id: string; // Ensure id is always present
+// Simplified User type for dummy auth, now directly using the main User type
+export interface DummyUser extends User {
+  // Add FirebaseUser specific fields if needed, but mostly rely on User
   displayName?: string | null;
-  email?: string | null;
   photoURL?: string | null;
-  // Include fields from your User type in types/index.ts for consistency
-  name: string;
-  avatarUrl: string;
-  domain: string;
-  stream: string;
-  interests: string[];
-  radiusPreference: number;
-  bio: string;
-  location?: { latitude: number; longitude: number };
-  joinedDate: string;
 }
 
 
 interface AuthContextType {
-  user: DummyUser | null; // Currently active user
-  accounts: DummyUser[]; // List of all "logged-in" accounts
+  user: DummyUser | null; 
+  accounts: DummyUser[]; 
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   switchAccount: (userId: string) => Promise<void>;
   removeAccount: (userId: string) => Promise<void>;
-  addAccountRedirect: () => void; // For "Add Account" button
+  addAccountRedirect: () => void; 
+  updateUser: (updatedDetails: Partial<DummyUser>) => Promise<void>; // New function
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -68,13 +59,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const activeUser = storedUserList.find(u => u.id === activeUserId);
           setUser(activeUser || null);
         } else if (storedUserList.length > 0) {
-          // If no active user ID but list exists, set first as active (or handle as needed)
-          // For now, we'll let it be null, forcing login if no active ID.
           setUser(null);
         }
       } catch (e) {
         console.error("Failed to load auth state from localStorage", e);
-        // Clear potentially corrupted storage
         localStorage.removeItem("dummyUserList");
         localStorage.removeItem("activeDummyUserId");
       }
@@ -93,30 +81,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, pathname, router]);
 
-  const addOrUpdateUserInAccounts = (newUser: DummyUser): DummyUser[] => {
-    let updatedAccounts = [...accounts];
+  const addOrUpdateUserInAccounts = (newUser: DummyUser, currentAccounts: DummyUser[]): DummyUser[] => {
+    let updatedAccounts = [...currentAccounts];
     const existingUserIndex = updatedAccounts.findIndex(acc => acc.id === newUser.id || acc.email === newUser.email);
     if (existingUserIndex > -1) {
-      updatedAccounts[existingUserIndex] = newUser; // Update existing
+      updatedAccounts[existingUserIndex] = { ...updatedAccounts[existingUserIndex], ...newUser }; 
     } else {
-      updatedAccounts.push(newUser); // Add new
+      updatedAccounts.push(newUser); 
     }
     return updatedAccounts;
   };
   
   const createDummyUserFromEmail = (email: string): DummyUser => {
-    // Try to find a mock user by email first, otherwise create a generic one
     const existingMock = mockUsers.find(u => u.email?.toLowerCase() === email.toLowerCase());
     if (existingMock) {
       return { ...existingMock, photoURL: existingMock.avatarUrl, displayName: existingMock.name } as DummyUser;
     }
-    // Fallback to a generic user based on email
+    const newId = `user-${Date.now()}-${Math.random().toString(36).substring(2,7)}`;
     return {
-      id: `user-${Date.now()}-${Math.random().toString(36).substring(2,7)}`,
+      id: newId,
       name: email.split('@')[0] || "New User",
       email: email,
-      avatarUrl: `https://picsum.photos/seed/${email}/200/200`,
-      photoURL: `https://picsum.photos/seed/${email}/200/200`,
+      avatarUrl: `https://picsum.photos/seed/${newId}/200/200`,
+      backgroundUrl: `https://picsum.photos/seed/${newId}-bg/800/300`,
+      photoURL: `https://picsum.photos/seed/${newId}/200/200`,
       displayName: email.split('@')[0] || "New User",
       domain: "General",
       stream: "General",
@@ -127,28 +115,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  const updateUserInStateAndStorage = (updatedUser: DummyUser) => {
+    setUser(updatedUser);
+    const updatedAccountsList = addOrUpdateUserInAccounts(updatedUser, accounts);
+    setAccounts(updatedAccountsList);
+    saveAuthState(updatedUser, updatedAccountsList);
+  };
 
   const signInWithGoogle = async () => {
     setLoading(true);
     await new Promise(resolve => setTimeout(resolve, 700));
     
-    // Simulate a Google user - let's use one from mockUsers if not already added
     let googleUser = accounts.find(acc => acc.email === "googleuser@example.com");
     if (!googleUser) {
-        const mockGoogleUser = mockUsers.find(u => u.id === 'user4') || mockUsers[1]; // Diana or Bob as example
+        const mockGoogleUserBase = mockUsers.find(u => u.id === 'user4') || mockUsers[1]; 
         googleUser = {
-            ...mockGoogleUser,
-            id: `google-${mockGoogleUser.id}`, // Make ID unique for this "Google login"
-            email: "googleuser@example.com",
-            displayName: `${mockGoogleUser.name} (Google)`,
-            photoURL: mockGoogleUser.avatarUrl,
-        } as DummyUser;
+            ...mockGoogleUserBase, // Spread base User fields
+            id: `google-${mockGoogleUserBase.id}`, 
+            email: "googleuser@example.com", // Specific for this dummy Google login
+            displayName: `${mockGoogleUserBase.name} (Google)`, // DummyUser field
+            photoURL: mockGoogleUserBase.avatarUrl, // DummyUser field
+        };
     }
 
-    const updatedAccounts = addOrUpdateUserInAccounts(googleUser);
-    setAccounts(updatedAccounts);
-    setUser(googleUser);
-    saveAuthState(googleUser, updatedAccounts);
+    updateUserInStateAndStorage(googleUser);
     setLoading(false);
     router.push("/");
   };
@@ -159,15 +149,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     let signedInUser = accounts.find(acc => acc.email === email);
     if (!signedInUser) {
-      // If user not in current accounts list, create a new dummy user profile
       signedInUser = createDummyUserFromEmail(email);
     }
-    // If user exists, we just log them in (no password check for dummy)
     
-    const updatedAccounts = addOrUpdateUserInAccounts(signedInUser);
-    setAccounts(updatedAccounts);
-    setUser(signedInUser);
-    saveAuthState(signedInUser, updatedAccounts);
+    updateUserInStateAndStorage(signedInUser);
     setLoading(false);
     router.push("/");
   };
@@ -176,7 +161,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     await new Promise(resolve => setTimeout(resolve, 300));
     setUser(null);
-    // Keep accounts list, just clear active user
     localStorage.removeItem("activeDummyUserId");
     setLoading(false);
     router.push("/signin");
@@ -188,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (accountToSwitch) {
       setUser(accountToSwitch);
       saveAuthState(accountToSwitch, accounts);
-      router.push("/"); // Navigate to home after switching
+      router.push("/"); 
     }
     setLoading(false);
   };
@@ -199,25 +183,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccounts(updatedAccounts);
     
     let newActiveUser: DummyUser | null = null;
-    if (user && user.id === userId) { // If removing active user
+    if (user && user.id === userId) { 
       newActiveUser = updatedAccounts.length > 0 ? updatedAccounts[0] : null;
       setUser(newActiveUser);
     } else {
-      newActiveUser = user; // Active user remains the same
+      newActiveUser = user; 
     }
     saveAuthState(newActiveUser, updatedAccounts);
     setLoading(false);
-    if (!newActiveUser) { // If no active user left (e.g. last account removed)
+    if (!newActiveUser) { 
         router.push("/signin");
     }
   };
 
   const addAccountRedirect = () => {
-    // Effectively, "adding an account" means signing in again.
-    // We can clear the current active user before redirecting to force a fresh login choice,
-    // or just redirect and let the sign-in page handle it.
-    // For simplicity, just redirect. AuthProvider will handle adding to list if it's a new user.
     router.push("/signin");
+  };
+
+  const updateUserContext = async (updatedDetails: Partial<DummyUser>) => {
+    if (!user) return;
+    setLoading(true);
+    const updatedUser = { ...user, ...updatedDetails };
+    updateUserInStateAndStorage(updatedUser);
+    
+    // Also update in the global mockUsers array for consistency if this user came from there
+    const mockUserIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
+    if (mockUserIndex > -1) {
+        mockUsers[mockUserIndex] = { ...mockUsers[mockUserIndex], ...updatedUser };
+    }
+    // Notify components that mock data might have changed
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent('mockUserUpdated', { detail: updatedUser }));
+    }
+
+    setLoading(false);
   };
 
 
@@ -232,7 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
   
   return (
-      <AuthContext.Provider value={{ user, accounts, loading, signInWithGoogle, signInWithEmail, signOutUser, switchAccount, removeAccount, addAccountRedirect }}>
+      <AuthContext.Provider value={{ user, accounts, loading, signInWithGoogle, signInWithEmail, signOutUser, switchAccount, removeAccount, addAccountRedirect, updateUser: updateUserContext }}>
       {children}
       </AuthContext.Provider>
   );
@@ -247,13 +246,10 @@ export const useAuth = (): AuthContextType => {
 };
 
 // Helper function to ensure mockUser is compatible with DummyUser
-export const adaptMockUserToDummyUser = (mockUser: typeof mockCurrentUser): DummyUser => {
+export const adaptMockUserToDummyUser = (mockUser: User): DummyUser => {
   return {
     ...mockUser,
-    id: mockUser.id,
-    displayName: mockUser.name,
-    photoURL: mockUser.avatarUrl,
-    // Ensure all required fields from DummyUser are present
-    // Most should align from the mockUser structure
+    displayName: mockUser.name, // DummyUser specific
+    photoURL: mockUser.avatarUrl, // DummyUser specific
   };
 };

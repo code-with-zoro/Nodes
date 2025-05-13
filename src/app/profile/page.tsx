@@ -1,11 +1,10 @@
-
 "use client";
 
 import React, { useState } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { ProfileForm } from '@/components/profile/profile-form';
 import { UserPostsList } from '@/components/profile/user-posts-list';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -96,7 +95,7 @@ export default function ProfilePage() {
         </DropdownMenu>
       </div>
 
-      {activeSection === "view" && <UserProfileCard user={authUser} />}
+      {activeSection === "view" && <UserProfileCard user={authUser} isPageContext={true} />}
       
       {activeSection === "edit" && (
         <Card className="shadow-lg">

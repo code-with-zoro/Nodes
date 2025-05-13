@@ -4,32 +4,35 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
-import { PostCard } from '@/components/feed/post-card'; // Import PostCard
-import { mockUsers, mockPosts } from '@/lib/mock-data'; // Import mockPosts
-import type { User, Post } from '@/types'; // Import Post type
+import { PostCard } from '@/components/feed/post-card';
+import { mockUsers, mockPosts } from '@/lib/mock-data';
+import type { User, Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertTriangle, ArrowLeft, ListChecks } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ListChecks, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { useAuth } from '@/components/auth/auth-provider';
 
 async function getUserById(userId: string): Promise<User | undefined> {
   return new Promise((resolve) => {
     setTimeout(() => {
       resolve(mockUsers.find(user => user.id === userId));
-    }, 300); // Simulate network delay
+    }, 300);
   });
 }
 
-// Simulate fetching user's posts
-async function getUserPosts(userId: string): Promise<Post[]> {
+async function getUserPosts(userId: string, blockedUserIds: string[]): Promise<Post[]> {
+  // If the profile owner is in the blocked list, we shouldn't fetch their posts.
+  // However, this function is for fetching *their* posts, not for filtering *other* users' posts.
+  // The decision to show posts or not should be at a higher level if the *viewed user* is blocked.
   return new Promise((resolve) => {
     setTimeout(() => {
       const userPosts = mockPosts
         .filter(post => post.userId === userId)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(userPosts);
-    }, 500); // Simulate network delay for posts
+    }, 500);
   });
 }
 
@@ -37,12 +40,42 @@ export default function UserProfilePage() {
   const params = useParams();
   const router = useRouter();
   const userId = params.userId as string;
+  const { user: currentUser } = useAuth();
 
   const [user, setUser] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isTargetUserBlockedByCurrentUser, setIsTargetUserBlockedByCurrentUser] = useState(false);
+
+  const getBlockedUsersForCurrentUser = useCallback((): string[] => {
+    if (!currentUser) return [];
+    const blockedKey = `blockedUsers_${currentUser.id}`;
+    return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser && userId) {
+      const blockedIds = getBlockedUsersForCurrentUser();
+      setIsTargetUserBlockedByCurrentUser(blockedIds.includes(userId));
+    }
+  }, [currentUser, userId, getBlockedUsersForCurrentUser]);
+
+  // Listener for storage changes to update blocked status
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
+        const updatedBlockedIds = JSON.parse(event.newValue || '[]');
+        setIsTargetUserBlockedByCurrentUser(updatedBlockedIds.includes(userId));
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [currentUser, userId]);
+
 
   const fetchUserData = useCallback(async () => {
     if (!userId) {
@@ -69,24 +102,37 @@ export default function UserProfilePage() {
     }
   }, [userId]);
 
-  const fetchUserPosts = useCallback(async () => {
-    if (!userId) return;
+  const fetchUserPostsData = useCallback(async () => {
+    if (!userId || isTargetUserBlockedByCurrentUser) { // Don't fetch posts if user is blocked
+      setIsLoadingPosts(false);
+      setPosts([]);
+      return;
+    }
     setIsLoadingPosts(true);
     try {
-      const fetchedPosts = await getUserPosts(userId);
+      const fetchedPosts = await getUserPosts(userId, []); // Pass empty array as we're fetching THIS user's posts
       setPosts(fetchedPosts);
     } catch (e) {
-      // Not setting main error, just console logging for posts
       console.error("Failed to fetch user posts:", e);
     } finally {
       setIsLoadingPosts(false);
     }
-  }, [userId]);
+  }, [userId, isTargetUserBlockedByCurrentUser]);
 
   useEffect(() => {
     fetchUserData();
-    fetchUserPosts();
-  }, [fetchUserData, fetchUserPosts]);
+  }, [fetchUserData]);
+
+  useEffect(() => {
+    // Fetch posts only if user data is loaded and user is not blocked
+    if (user && !isTargetUserBlockedByCurrentUser) {
+      fetchUserPostsData();
+    } else if (isTargetUserBlockedByCurrentUser) {
+        setIsLoadingPosts(false); // Ensure loading state is off if posts aren't fetched
+        setPosts([]);
+    }
+  }, [user, isTargetUserBlockedByCurrentUser, fetchUserPostsData]);
+
 
   if (isLoadingUser) {
     return (
@@ -119,7 +165,6 @@ export default function UserProfilePage() {
   }
 
   if (!user) {
-    // Fallback, though usually caught by error state
     return (
       <div className="max-w-2xl mx-auto py-8 text-center">
          <Alert variant="destructive" className="mb-4 text-left">
@@ -139,34 +184,36 @@ export default function UserProfilePage() {
        <Button variant="outline" onClick={() => router.back()} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
-      <UserProfileCard user={user} />
+      <UserProfileCard user={user} isPageContext={true} />
       
-      <section className="mt-12">
-        <h2 className="text-2xl font-bold mb-6 text-foreground flex items-center">
-          <ListChecks className="w-7 h-7 mr-2 text-primary" />
-          {user.name.split(' ')[0]}'s Posts
-        </h2>
-        {isLoadingPosts ? (
-          <div className="space-y-6">
-            <PostCardSkeleton />
-            <PostCardSkeleton />
-          </div>
-        ) : posts.length > 0 ? (
-          <div className="space-y-6">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
-          </div>
-        ) : (
-          <Card className="shadow-sm">
-            <CardContent className="p-6 text-center text-muted-foreground">
-              <ListChecks className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
-              <p className="text-lg font-medium">No Posts Yet</p>
-              <p>{user.name.split(' ')[0]} hasn't shared any posts.</p>
-            </CardContent>
-          </Card>
-        )}
-      </section>
+      {!isTargetUserBlockedByCurrentUser && (
+        <section className="mt-12">
+          <h2 className="text-2xl font-bold mb-6 text-foreground flex items-center">
+            <ListChecks className="w-7 h-7 mr-2 text-primary" />
+            {user.name.split(' ')[0]}'s Posts
+          </h2>
+          {isLoadingPosts ? (
+            <div className="space-y-6">
+              <PostCardSkeleton />
+              <PostCardSkeleton />
+            </div>
+          ) : posts.length > 0 ? (
+            <div className="space-y-6">
+              {posts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          ) : (
+            <Card className="shadow-sm">
+              <CardContent className="p-6 text-center text-muted-foreground">
+                <ListChecks className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
+                <p className="text-lg font-medium">No Posts Yet</p>
+                <p>{user.name.split(' ')[0]} hasn't shared any posts.</p>
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      )}
     </div>
   );
 }

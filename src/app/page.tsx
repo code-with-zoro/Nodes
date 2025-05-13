@@ -3,22 +3,25 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts as initialMockPosts, mockCurrentUser as staticMockCurrentUser } from '@/lib/mock-data'; 
 import type { Post } from '@/types';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 
 async function getPosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
-  // Directly use the potentially mutated mockPosts from the module
   const { mockPosts } = await import('@/lib/mock-data'); 
   return new Promise((resolve) => {
     setTimeout(() => {
-      let postsToDisplay = [...mockPosts]; // Use the current state of mockPosts
+      let postsToDisplay = [...mockPosts]; 
       if (blockedUserIds && blockedUserIds.length > 0) {
         postsToDisplay = postsToDisplay.filter(post => !blockedUserIds.includes(post.userId));
       }
+      // Also filter out posts by the current user if a currentUserId is provided (though typically home feed shows own posts too)
+      // For this app, let's assume home feed can show current user's posts.
+      // if (currentUserId) {
+      //   postsToDisplay = postsToDisplay.filter(post => post.userId !== currentUserId);
+      // }
       resolve(postsToDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 100); // Reduced delay for faster updates
+    }, 100);
   });
 }
 
@@ -28,7 +31,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const fetchBlockedIds = useCallback(() => {
     if (currentUser) {
       const blockedKey = `blockedUsers_${currentUser.id}`;
       const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
@@ -38,12 +41,23 @@ export default function HomePage() {
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    fetchBlockedIds();
+  }, [fetchBlockedIds]);
+
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    const fetchedPosts = await getPosts(currentUser?.id, blockedIds);
+    // Ensure blockedIds are up-to-date before fetching
+    let currentBlockedIds = blockedIds;
+    if (currentUser) { // Re-fetch blocked IDs in case they changed right before this call
+        const blockedKey = `blockedUsers_${currentUser.id}`;
+        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    }
+
+    const fetchedPosts = await getPosts(currentUser?.id, currentBlockedIds);
     setPosts(fetchedPosts);
     setIsLoading(false);
-  }, [currentUser?.id, blockedIds]);
+  }, [currentUser?.id, blockedIds]); // Depends on blockedIds to re-fetch if they change
 
   useEffect(() => {
     fetchPosts();
@@ -52,14 +66,12 @@ export default function HomePage() {
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
-        setBlockedIds(updatedBlockedIds);
-        // fetchPosts will be re-triggered due to blockedIds dependency change
+        fetchBlockedIds(); // This will update blockedIds state, triggering fetchPosts
       }
     };
 
     const handleMockPostsUpdated = () => {
-        fetchPosts();
+        fetchPosts(); // Re-fetch posts if the mock data itself is updated (e.g., new post created)
     };
 
     window.addEventListener('storage', handleStorageChange);
@@ -69,7 +81,7 @@ export default function HomePage() {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
     };
-  }, [currentUser, fetchPosts]);
+  }, [currentUser, fetchPosts, fetchBlockedIds]);
 
 
   if (isLoading) {
@@ -91,7 +103,7 @@ export default function HomePage() {
           <PostCard key={post.id} post={post} />
         ))}
         {posts.length === 0 && (
-          <p className="text-center text-muted-foreground">No posts yet, or all posts are from users you've blocked. Be the first to share something!</p>
+          <p className="text-center text-muted-foreground py-10">No posts yet, or all posts are from users you've blocked. Be the first to share something!</p>
         )}
       </div>
     </div>

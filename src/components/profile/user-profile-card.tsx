@@ -6,13 +6,13 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
-import { mockChats } from '@/lib/mock-data'; // For checking existing chats
+import { mockChats, mockUsers } from '@/lib/mock-data'; // For checking existing chats
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,18 +24,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { cn } from '@/lib/utils';
 
 interface UserProfileCardProps {
   user: User;
   className?: string;
+  isPageContext?: boolean; // To know if it's displayed on a dedicated user page
 }
 
-export function UserProfileCard({ user, className }: UserProfileCardProps) {
+export function UserProfileCard({ user, className, isPageContext = false }: UserProfileCardProps) {
   const { user: currentUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [isBlocked, setIsBlocked] = useState(false);
-  const [isConnected, setIsConnected] = useState(false); // Simulate connection status
+  const [isBlockedByCurrentUser, setIsBlockedByCurrentUser] = useState(false);
+  const [isConnectedWithCurrentUser, setIsConnectedWithCurrentUser] = useState(false);
 
   const getBlockedUsers = useCallback((): string[] => {
     if (!currentUser) return [];
@@ -43,25 +45,32 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
     return JSON.parse(localStorage.getItem(blockedKey) || '[]');
   }, [currentUser]);
 
-  // Simulate checking connection status
-  useEffect(() => {
-    if (currentUser && user) {
-      // In a real app, this would be a check against a connections list or API
-      // For mock, let's check if a chat already exists between them
-      const existingChat = mockChats.find(chat => 
-        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
-      );
-      setIsConnected(!!existingChat);
-    }
-  }, [currentUser, user]);
-
-
   useEffect(() => {
     if (currentUser && user) {
       const blockedUsers = getBlockedUsers();
-      setIsBlocked(blockedUsers.includes(user.id));
+      setIsBlockedByCurrentUser(blockedUsers.includes(user.id));
+
+      const existingChat = mockChats.find(chat => 
+        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
+      );
+      setIsConnectedWithCurrentUser(!!existingChat);
     }
   }, [currentUser, user, getBlockedUsers]);
+  
+  // Listener for storage changes to update blocked status dynamically
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
+        const updatedBlockedIds = JSON.parse(event.newValue || '[]');
+        setIsBlockedByCurrentUser(updatedBlockedIds.includes(user.id));
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [currentUser, user.id]);
+
 
   const getInitials = (name: string) => {
     const names = name.split(' ');
@@ -71,11 +80,15 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
   const isCurrentUserProfile = currentUser?.id === user.id;
 
   const handleConnect = () => {
+    if (!currentUser) {
+        toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
+        return;
+    }
     // Simulate connection request
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. Please wait for them to accept.` });
     // In a real app, you'd update connection status here or upon acceptance.
-    // For demo, we'll just show the toast.
-    // setIsConnected(true); // Optimistic UI update if request auto-connects or for simulation
+    // For demo, we could optimistically update or wait for a "connection accepted" event.
+    // setIsConnectedWithCurrentUser(true); // Example of optimistic update
   };
 
   const handleMessage = () => {
@@ -83,25 +96,40 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
       toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
       return;
     }
-    if (isConnected) {
-      // Try to find an existing chat
+    if (isConnectedWithCurrentUser) {
       const existingChat = mockChats.find(chat => 
         chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
       );
       if (existingChat) {
         router.push(`/messages/${existingChat.id}`);
       } else {
-        // This case should ideally not happen if isConnected is true based on existing chats,
-        // but as a fallback, or if connection doesn't mean an immediate chat object.
-        toast({ title: 'Start a new Chat', description: `Redirecting to messages to start a chat with ${user.name}... (Feature in progress)`});
-        // Potentially: router.push(`/messages/new?userId=${user.id}`);
+        // This ideally creates a new chat. For mock, we'll assume one should exist if connected.
+        // Or, find the user in mockUsers and create a new chat instance.
+        const newChatId = `chat-${Date.now()}`;
+        const newChat = {
+          id: newChatId,
+          participantIds: [currentUser.id, user.id],
+          participants: [
+            { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
+            { id: user.id, name: user.name, avatarUrl: user.avatarUrl, email: user.email },
+          ],
+          lastMessage: {
+            content: `Chat started with ${user.name}`,
+            timestamp: new Date().toISOString(),
+            senderId: currentUser.id,
+          },
+          unreadCount: 0,
+        };
+        mockChats.push(newChat); // Add to mock data
+        router.push(`/messages/${newChatId}`);
+        toast({ title: 'New Chat Started', description: `You can now message ${user.name}.`});
       }
     } else {
       toast({
         title: 'Not Connected',
         description: `You need to be connected with ${user.name} to send messages. Please send a connection request first.`,
         variant: 'default',
-        action: <Button onClick={handleConnect}>Connect</Button>,
+        action: <Button onClick={handleConnect} disabled={isConnectedWithCurrentUser}>Connect</Button>,
       });
     }
   };
@@ -119,28 +147,68 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
     const blockedKey = `blockedUsers_${currentUser.id}`;
     let blockedUsers = getBlockedUsers();
 
-    if (isBlocked) {
-      // Unblock user
+    if (isBlockedByCurrentUser) {
       blockedUsers = blockedUsers.filter(id => id !== user.id);
-      localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-      setIsBlocked(false);
       toast({ title: 'User Unblocked', description: `${user.name} has been unblocked.`, variant: 'default' });
     } else {
-      // Block user
       if (!blockedUsers.includes(user.id)) {
         blockedUsers.push(user.id);
-        localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-        setIsBlocked(true);
-        toast({ title: 'User Blocked', description: `${user.name} has been blocked. You will no longer see their posts or be able to interact with them.`, variant: 'destructive' });
       }
+      toast({ title: 'User Blocked', description: `${user.name} has been blocked. You will no longer see their posts or be able to interact with them.`, variant: 'destructive' });
     }
-    // Trigger a storage event to update other components if necessary
-    window.dispatchEvent(new StorageEvent('storage', { key: blockedKey }));
+    localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
+    setIsBlockedByCurrentUser(!isBlockedByCurrentUser); // Update local state immediately
+    window.dispatchEvent(new StorageEvent('storage', { key: blockedKey, newValue: JSON.stringify(blockedUsers) })); // Notify other components
   };
+
+  if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
+    // Render a minimal card when the profile page being viewed is of a blocked user
+    return (
+      <Card className={cn("shadow-lg border-destructive", className)}>
+        <CardHeader className="flex flex-col items-center text-center p-6 bg-destructive/10">
+          <Avatar className="h-24 w-24 mb-4 ring-2 ring-destructive ring-offset-2 ring-offset-background" data-ai-hint="blocked user avatar">
+            <AvatarImage src={user.avatarUrl} alt={user.name} />
+            <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+          </Avatar>
+          <CardTitle className="text-2xl">{user.name}</CardTitle>
+          <Badge variant="destructive" className="mt-2">Blocked</Badge>
+        </CardHeader>
+        <CardContent className="p-6 text-center">
+          <EyeOff className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+          <p className="text-muted-foreground">You have blocked this user. Unblock to see their profile and posts.</p>
+        </CardContent>
+        <CardFooter className="flex justify-center p-4 border-t bg-muted/20">
+           <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button size="sm" variant="secondary" className="w-full sm:w-auto">
+                <ShieldCheck className="mr-2 h-4 w-4" /> Unblock
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center">
+                  <AlertTriangle className="mr-2 h-5 w-5 text-primary"/> Unblock User?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to unblock {user.name}? They will be able to see your profile and posts again, and you will see theirs.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={performBlockToggle}>
+                  Unblock
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardFooter>
+      </Card>
+    );
+  }
 
 
   return (
-    <Card className={className}>
+    <Card className={cn("shadow-lg", className)}>
       <CardHeader className="flex flex-col items-center text-center p-6 bg-muted/30">
         <Avatar className="h-24 w-24 mb-4 ring-2 ring-primary ring-offset-2 ring-offset-background" data-ai-hint="person avatar">
           <AvatarImage src={user.avatarUrl} alt={user.name} />
@@ -178,7 +246,6 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
               <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
               <div>
                  <span className="font-medium">Location:</span> Approx. {user.radiusPreference}km radius 
-                 {/* Actual location not shown for privacy, only radius */}
               </div>
             </div>
           )}
@@ -203,33 +270,33 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
         </div>
       </CardContent>
       {!isCurrentUserProfile && (
-        <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 p-3 border-t bg-muted/20">
-          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnected}>
-            <UserPlus className="mr-2 h-4 w-4" /> {isConnected ? 'Connected' : 'Connect'}
+        <CardFooter className="flex flex-col sm:flex-row gap-2 p-3 border-t bg-muted/20">
+          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
+            <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
           </Button>
-          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
+          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button 
                 size="sm"
-                variant={isBlocked ? "secondary" : "destructive"} 
+                variant={isBlockedByCurrentUser ? "secondary" : "destructive"} 
                 className="w-full sm:flex-1"
               >
-                {isBlocked ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
-                {isBlocked ? 'Unblock' : 'Block'}
+                {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
+                {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center">
                   <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/> 
-                  {isBlocked ? 'Unblock User?' : 'Block User?'}
+                  {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {isBlocked 
-                    ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again.`
+                  {isBlockedByCurrentUser 
+                    ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
                     : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
                   }
                 </AlertDialogDescription>
@@ -238,9 +305,9 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction 
                   onClick={performBlockToggle} 
-                  className={!isBlocked ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
+                  className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
                 >
-                  {isBlocked ? 'Unblock' : 'Block'}
+                  {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -250,3 +317,4 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
     </Card>
   );
 }
+

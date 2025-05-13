@@ -4,24 +4,24 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { DiscoverFilters } from '@/components/discover/discover-filters';
-import { mockUsers, mockCurrentUser } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
-import { Search as SearchIcon } from 'lucide-react';
-import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
+import { Search as SearchIcon, EyeOff } from 'lucide-react';
+import { useAuth } from '@/components/auth/auth-provider';
+import { Card, CardContent } from '@/components/ui/card';
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
-// Simulate fetching users based on filters. In a real app, this would be an API call.
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
-  console.log("Searching with filters:", filters);
+  const { mockUsers } = await import('@/lib/mock-data');
+  console.log("Searching with filters:", filters, "Blocked IDs:", blockedUserIds);
   return new Promise((resolve) => {
     setTimeout(() => {
-      let filteredUsers = mockUsers.filter(u => u.id !== (currentUserId || mockCurrentUser.id) ); // Exclude current user
+      let filteredUsers = mockUsers.filter(u => u.id !== currentUserId ); 
 
-      // Filter out blocked users
+      // Filter out blocked users from search results
       if (blockedUserIds && blockedUserIds.length > 0) {
         filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
       }
@@ -31,8 +31,8 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
         filteredUsers = filteredUsers.filter(user => 
           user.name.toLowerCase().includes(searchTermLower) ||
           user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
-          (user.domain && user.domain.toLowerCase().includes(searchTermLower)) || // check for undefined domain
-          (user.stream && user.stream.toLowerCase().includes(searchTermLower)) // check for undefined stream
+          (user.domain && user.domain.toLowerCase().includes(searchTermLower)) ||
+          (user.stream && user.stream.toLowerCase().includes(searchTermLower))
         );
       }
       
@@ -44,12 +44,11 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       }
       
       if (filters.radius) {
-         // This is a simplification. Real radius filtering needs user locations.
          filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
       }
 
       resolve(filteredUsers);
-    }, 700); // Simulate network delay
+    }, 700);
   });
 }
 
@@ -60,45 +59,52 @@ export default function SearchPage() {
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const fetchBlockedIds = useCallback(() => {
     if (currentUser) {
       const blockedKey = `blockedUsers_${currentUser.id}`;
       const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
       setBlockedIds(storedBlockedIds);
+    } else {
+      setBlockedIds([]);
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    fetchBlockedIds();
+  }, [fetchBlockedIds]);
+
   const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
     setIsLoading(true);
-    const fetchedUsers = await getSearchedUsers(filters, currentUser?.id, blockedIds);
+    // Ensure blockedIds are up-to-date before fetching
+    let currentBlockedIds = blockedIds;
+     if (currentUser) { // Re-fetch blocked IDs in case they changed right before this call
+        const blockedKey = `blockedUsers_${currentUser.id}`;
+        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    }
+    const fetchedUsers = await getSearchedUsers(filters, currentUser?.id, currentBlockedIds);
     setUsers(fetchedUsers);
     setIsLoading(false);
-  }, [currentUser?.id, blockedIds]);
+  }, [currentUser?.id, blockedIds]); // Depends on blockedIds
 
   useEffect(() => {
-    // Initial fetch or fetch when blockedIds change (which means currentUser has loaded)
     fetchUsers(currentFilters);
-  }, [fetchUsers, currentFilters, blockedIds]); // Added blockedIds
+  }, [fetchUsers, currentFilters]); // Removed blockedIds from here to avoid double fetch on init, fetchUsers depends on it
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
-    // Fetch users explicitly when filters change, not via useEffect on currentFilters for direct user action
-    // fetchUsers(filters); // This is now handled by useEffect on currentFilters and blockedIds
   };
   
-  // Listener for storage changes to update blocked IDs
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
-        setBlockedIds(updatedBlockedIds);
+        fetchBlockedIds(); // This will update blockedIds and trigger fetchUsers via its dependency
       }
     };
     window.addEventListener('storage', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [currentUser]);
+  }, [currentUser, fetchBlockedIds]);
 
 
   return (
@@ -117,13 +123,20 @@ export default function SearchPage() {
       ) : users.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {users.map((user) => (
+            // UserProfileCard will internally handle its display if the user is blocked by current user based on its own localStorage check
             <UserProfileCard key={user.id} user={user} className="shadow-md hover:shadow-lg transition-shadow duration-300" />
           ))}
         </div>
       ) : (
-        <p className="text-center text-muted-foreground py-10">
-          No students found matching your criteria. Try adjusting your filters!
-        </p>
+        <Card className="shadow-md">
+          <CardContent className="p-10 text-center">
+             <SearchIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
+            <h3 className="text-xl font-semibold mb-2 text-foreground">No Students Found</h3>
+            <p className="text-muted-foreground">
+              No students found matching your criteria, or they may be blocked. Try adjusting your filters!
+            </p>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

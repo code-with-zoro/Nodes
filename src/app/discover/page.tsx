@@ -3,27 +3,46 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts, mockCurrentUser as staticMockCurrentUser } from '@/lib/mock-data'; // Renamed to avoid conflict
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
-import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
+import { useAuth } from '@/components/auth/auth-provider';
 
 // Simulate fetching posts from non-friends.
 async function getDiscoverablePosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
+  const { mockPosts, mockChats, mockUsers } = await import('@/lib/mock-data');
   return new Promise((resolve) => {
     setTimeout(() => {
-      // Filter out posts from the current user and blocked users
-      let discoverPosts = mockPosts
-        .filter(post => post.userId !== (currentUserId || staticMockCurrentUser.id)); // Use currentUserId or fallback
+      let discoverPosts = [...mockPosts];
+
+      // 1. Filter out posts from the current user
+      if (currentUserId) {
+        discoverPosts = discoverPosts.filter(post => post.userId !== currentUserId);
+      }
       
+      // 2. Filter out posts from blocked users
       if (blockedUserIds && blockedUserIds.length > 0) {
         discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
+      }
+
+      // 3. Filter out posts from friends (connected users)
+      if (currentUserId) {
+        const friendIds = new Set<string>();
+        mockChats.forEach(chat => {
+          if (chat.participantIds.includes(currentUserId)) {
+            chat.participantIds.forEach(pId => {
+              if (pId !== currentUserId) {
+                friendIds.add(pId);
+              }
+            });
+          }
+        });
+        discoverPosts = discoverPosts.filter(post => !friendIds.has(post.userId));
       }
       
       discoverPosts = discoverPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(discoverPosts);
-    }, 700); // Simulate network delay
+    }, 700);
   });
 }
 
@@ -33,42 +52,48 @@ export default function DiscoverPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
-  useEffect(() => {
+  const fetchBlockedIds = useCallback(() => {
     if (currentUser) {
       const blockedKey = `blockedUsers_${currentUser.id}`;
       const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
       setBlockedIds(storedBlockedIds);
     } else {
-      // If no current user (e.g., logged out), clear blocked IDs
       setBlockedIds([]);
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    fetchBlockedIds();
+  }, [fetchBlockedIds]);
+
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    // Pass current user's ID and blocked IDs to the fetching function
-    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, blockedIds);
+    // Ensure blockedIds are up-to-date before fetching
+    let currentBlockedIds = blockedIds;
+    if (currentUser) { // Re-fetch blocked IDs in case they changed right before this call
+        const blockedKey = `blockedUsers_${currentUser.id}`;
+        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    }
+    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, currentBlockedIds);
     setPosts(fetchedPosts);
     setIsLoading(false);
-  }, [currentUser?.id, blockedIds]); // Depend on currentUser.id and blockedIds
+  }, [currentUser?.id, blockedIds]); // Depends on blockedIds
 
   useEffect(() => {
     fetchPosts();
-  }, [fetchPosts]); // fetchPosts dependency already includes currentUser.id and blockedIds
+  }, [fetchPosts]); 
 
-  // Listener for storage changes to update blocked IDs
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
-        setBlockedIds(updatedBlockedIds);
+        fetchBlockedIds(); // Update blockedIds state, which triggers fetchPosts
       }
     };
     window.addEventListener('storage', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [currentUser]);
+  }, [currentUser, fetchBlockedIds]);
 
 
   return (
@@ -92,7 +117,7 @@ export default function DiscoverPage() {
         </div>
       ) : (
         <p className="text-center text-muted-foreground py-10">
-          No new posts to discover at the moment.
+          No new posts to discover from users you aren't connected with or have blocked.
         </p>
       )}
     </div>

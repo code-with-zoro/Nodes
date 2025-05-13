@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 export interface User {
   id: string;
   name: string;
+  email?: string; // Optional: for user identification, login
   avatarUrl: string;
   domain: string;
   stream: string;
@@ -43,17 +44,28 @@ export interface Message {
   isRead?: boolean;
 }
 
+// Update Chat participant to include email potentially
+export interface ChatParticipant extends Pick<User, 'id' | 'name' | 'avatarUrl'> {
+  email?: string;
+}
+
+
 export interface Chat {
   id: string;
   participantIds: string[];
-  participants: Pick<User, 'id' | 'name' | 'avatarUrl'>[];
+  participants: ChatParticipant[];
   lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>;
   unreadCount?: number;
 }
 
+// Update Notification actor to include email potentially
+export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl'> {
+  email?: string;
+}
+
 export interface Notification {
   id: string;
-  actor: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  actor: NotificationActor;
   message: string; // e.g., "liked your post 'My new project'", "started following you", "commented: 'Great idea!' on your post"
   targetLink?: string; // Optional link to the post, profile, etc.
   timestamp: string; // ISO string

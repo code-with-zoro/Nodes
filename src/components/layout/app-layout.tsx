@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from 'react';
@@ -25,23 +24,24 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems, APP_NAME } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { mockCurrentUser } from '@/lib/mock-data'; 
-import { LogOut } from 'lucide-react';
+import { LogOut, Users } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, signOutUser } = useAuth();
   const pathname = usePathname();
-  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const router = useRouter();
+  const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
 
   if (pathname === "/signin" || pathname === "/signup") {
-    return <>{children}</>; // Don't render AppLayout on auth pages
+    return <>{children}</>; 
   }
   
   const getInitials = (name: string | null | undefined) => {
@@ -51,8 +51,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const handleLogout = () => {
     signOutUser();
-    setIsLogoutConfirmOpen(false);
+    setIsAccountOptionsOpen(false);
   };
+
+  const handleSwitchAccounts = () => {
+    router.push('/accounts');
+    setIsAccountOptionsOpen(false);
+  }
 
 
   return (
@@ -74,13 +79,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
              <SidebarNav items={userNavItems} />
              <div className="mt-auto">
               <SidebarMenuButton
-                tooltip={{ children: "Logout", className: "capitalize" }}
-                aria-label="Logout"
+                tooltip={{ children: "Account Options", className: "capitalize" }}
+                aria-label="Account Options"
                 className="justify-start w-full"
-                onClick={() => setIsLogoutConfirmOpen(true)}
+                onClick={() => setIsAccountOptionsOpen(true)}
               >
-                <LogOut className="h-5 w-5" />
-                <span className="truncate">Logout</span>
+                {/* Use a generic user icon or the avatar here potentially */}
+                <Avatar className="h-5 w-5 mr-0" data-ai-hint="user avatar small">
+                  <AvatarImage src={user?.photoURL || user?.avatarUrl} alt={user?.displayName || user?.name || 'User'} />
+                  <AvatarFallback>{getInitials(user?.displayName || user?.name)}</AvatarFallback>
+                </Avatar>
+                <span className="truncate">{user?.displayName || user?.name || "Account"}</span>
               </SidebarMenuButton>
              </div>
           </SidebarFooter>
@@ -94,8 +103,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="ml-auto">
                {user && (
                   <Avatar className="h-8 w-8" data-ai-hint="user avatar">
-                    <AvatarImage src={user.photoURL || mockCurrentUser.avatarUrl} alt={user.displayName || mockCurrentUser.name} />
-                    <AvatarFallback>{getInitials(user.displayName || mockCurrentUser.name)}</AvatarFallback>
+                    <AvatarImage src={user.photoURL || user.avatarUrl} alt={user.displayName || user.name} />
+                    <AvatarFallback>{getInitials(user.displayName || user.name)}</AvatarFallback>
                   </Avatar>
                 )}
             </div>
@@ -108,21 +117,25 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarInset>
       </SidebarProvider>
 
-      <AlertDialog open={isLogoutConfirmOpen} onOpenChange={setIsLogoutConfirmOpen}>
+      <AlertDialog open={isAccountOptionsOpen} onOpenChange={setIsAccountOptionsOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Logout</AlertDialogTitle>
+            <AlertDialogTitle>Account Options</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to log out? You will be redirected to the sign-in page.
+              What would you like to do?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleLogout}>Logout</AlertDialogAction>
+          <AlertDialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
+            <Button variant="outline" onClick={handleSwitchAccounts} className="w-full justify-start">
+              <Users className="mr-2 h-4 w-4" /> Switch or Manage Accounts
+            </Button>
+            <Button variant="destructive" onClick={handleLogout} className="w-full justify-start">
+              <LogOut className="mr-2 h-4 w-4" /> Logout
+            </Button>
+            <AlertDialogCancel className="w-full mt-2 sm:mt-2">Cancel</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
   );
 }
-

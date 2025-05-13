@@ -14,8 +14,9 @@ import { Logo } from "@/components/icons/logo";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
-import { createUserWithEmailAndPassword, updateProfile, type AuthError } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
+// Firebase specific imports removed
+// import { createUserWithEmailAndPassword, updateProfile, type AuthError } from "firebase/auth";
+// import { auth } from "@/lib/firebase/client";
 import { useRouter } from "next/navigation";
 
 const signUpSchema = z.object({
@@ -38,7 +39,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signInWithGoogle, loading: authLoading } = useAuth();
+  const { signInWithGoogle, signInWithEmail, loading: authLoading } = useAuth(); // Using signInWithEmail for dummy signup
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -56,13 +57,15 @@ export default function SignUpPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
-      await updateProfile(userCredential.user, { displayName: values.name });
-      // User will be redirected by AuthProvider after state update
-      router.push("/"); 
+      // For dummy auth, we'll use signInWithEmail as a proxy for creating an account
+      // The name from the form can be passed or handled within the dummy signInWithEmail if needed,
+      // for now, it will use the email to derive a name as per AuthProvider's dummy logic.
+      await signInWithEmail(values.email, values.password);
+      // Redirect is handled by AuthProvider
+      // router.push("/"); // No longer needed here
     } catch (e: any) {
-      const authError = e as AuthError;
-      setError(authError.message || "Failed to sign up. Please try again.");
+      // const authError = e as AuthError; // Firebase AuthError no longer relevant for dummy
+      setError(e.message || "Failed to sign up. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

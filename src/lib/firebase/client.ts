@@ -19,6 +19,8 @@ const firebaseConfig: FirebaseOptions = {
 };
 
 // Validate that all required Firebase config values are present
+// Commenting out this validation as Firebase might not be fully configured for dummy auth
+/*
 if (
   !firebaseConfig.apiKey ||
   !firebaseConfig.authDomain ||
@@ -34,11 +36,28 @@ if (
     "Firebase configuration is missing. Ensure all NEXT_PUBLIC_FIREBASE_* environment variables are set in your .env.local file."
   );
 }
-
+*/
 
 // Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
+// Conditional initialization to avoid errors if config is incomplete or during dummy auth mode
+let app;
+let auth;
+
+try {
+    app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+    auth = getAuth(app);
+} catch (error) {
+    console.warn("Firebase initialization failed. This might be expected if using dummy auth or Firebase config is not set. Error:", error);
+    // Provide dummy objects if initialization fails, so the rest of the app doesn't break if 'auth' is imported somewhere else.
+    // However, with the AuthProvider changes, direct usage of this 'auth' should be minimal.
+    app = null; 
+    auth = {
+        // Mock any auth properties/methods that might be accidentally accessed elsewhere,
+        // though ideally, all auth interactions go through useAuth().
+        currentUser: null, 
+        onAuthStateChanged: () => (() => {}), // no-op unsubscribe
+    } as any; // Cast to any to satisfy type checks if this dummy auth is used
+}
+
 
 export { app, auth };
-

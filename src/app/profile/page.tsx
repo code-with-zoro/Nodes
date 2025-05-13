@@ -16,12 +16,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User } from '@/types';
-import { ChevronDown, UserCircle, Edit3, ListChecks, Settings } from 'lucide-react';
+import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
 
-type ProfileSection = "view" | "edit" | "posts";
+type ProfileSection = "view" | "edit" | "posts" | "communities" | "meetups";
 
 export default function ProfilePage() {
   const { user: authUser, loading: authLoading } = useAuth(); // Get user from AuthProvider
@@ -31,7 +31,9 @@ export default function ProfilePage() {
   const sectionTitles: Record<ProfileSection, string> = {
     view: "My Profile",
     edit: "Edit Profile",
-    posts: "My Posts"
+    posts: "My Posts",
+    communities: "My Communities",
+    meetups: "My Meetups"
   };
 
   if (authLoading) {
@@ -77,6 +79,14 @@ export default function ProfilePage() {
               <ListChecks className="mr-2 h-4 w-4" />
               Manage My Posts
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setActiveSection("communities")} className={activeSection === 'communities' ? 'bg-muted' : ''}>
+              <Users className="mr-2 h-4 w-4" />
+              My Communities
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setActiveSection("meetups")} className={activeSection === 'meetups' ? 'bg-muted' : ''}>
+              <CalendarDays className="mr-2 h-4 w-4" />
+              My Meetups
+            </DropdownMenuItem>
              <DropdownMenuSeparator />
              <DropdownMenuItem onClick={() => router.push('/settings')}>
                 <Settings className="mr-2 h-4 w-4" />
@@ -106,6 +116,32 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent>
             <UserPostsList userId={authUser.id} />
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === "communities" && (
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>My Communities</CardTitle>
+            <CardDescription>Communities you have created or are a part of.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Placeholder for My Communities List */}
+            <p className="text-muted-foreground">Your created and joined communities will appear here. (Coming Soon)</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeSection === "meetups" && (
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>My Meetups</CardTitle>
+            <CardDescription>Meetups you have organized or are attending.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Placeholder for My Meetups List */}
+            <p className="text-muted-foreground">Your organized and rsvp'd meetups will appear here. (Coming Soon)</p>
           </CardContent>
         </Card>
       )}
@@ -148,3 +184,4 @@ function CardSkeleton() {
     </Card>
   );
 }
+

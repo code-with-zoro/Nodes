@@ -1,4 +1,4 @@
-import type { User, Post, Chat, Message, Notification, Comment, Community } from '@/types';
+import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
 
 export const mockUsers: User[] = [
@@ -271,7 +271,7 @@ export const mockNotifications: Notification[] = [
     id: 'notif3',
     actor: friendUser, 
     message: `commented: "Great insights!" on your post: "${mockPosts[1]?.content?.substring(0, 25) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}/comments/commentXYZ`, // Assuming a specific comment link structure
+    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`, 
     timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'friend_activity',
@@ -300,7 +300,7 @@ export const mockNotifications: Notification[] = [
     id: 'notif6',
     actor: yetAnotherUser, 
     message: `sent you a friend request.`,
-    targetLink: `/profile/${yetAnotherUser.id}/requests`, // Assuming a specific request link structure
+    targetLink: `/user/${yetAnotherUser.id}`, 
     timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'general',
@@ -340,5 +340,47 @@ export const mockCommunities: Community[] = [
     memberCount: 150,
     tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
     imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
+  },
+];
+
+export const mockMeetups: Meetup[] = [
+  {
+    id: 'meetup1',
+    name: 'Tech Talk: Future of AI',
+    description: 'Join us for an insightful discussion on the future trends in Artificial Intelligence and its impact on various industries. Network with experts and enthusiasts.',
+    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // A week from now
+    time: '6:00 PM - 8:00 PM',
+    location: 'Online via Zoom',
+    isOnline: true,
+    organizer: mockUsers[0], // Alice
+    tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
+    attendeeCount: 75,
+    imageUrl: 'https://picsum.photos/seed/aimeetup/400/200',
+  },
+  {
+    id: 'meetup2',
+    name: 'Indie Game Dev Showcase',
+    description: 'Local indie game developers gather to showcase their latest projects, share experiences, and collaborate. Pizza and refreshments provided!',
+    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), // Two weeks from now
+    time: '2:00 PM - 5:00 PM',
+    location: 'Community Hall, Downtown',
+    isOnline: false,
+    organizer: mockUsers[1], // Bob
+    tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
+    attendeeCount: 40,
+    imageUrl: 'https://picsum.photos/seed/gamedevmeetup/400/200',
+  },
+  {
+    id: 'meetup3',
+    name: 'Creative Writing Workshop',
+    description: 'Unlock your storytelling potential in this interactive workshop. We\'ll cover character development, plot structuring, and more. All levels welcome.',
+    date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(), // 10 days from now
+    time: '10:00 AM - 1:00 PM',
+    location: 'University Library, Room 3B',
+    isOnline: false,
+    organizer: mockUsers[2], // Charlie
+    tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
+    attendeeCount: 25,
+    imageUrl: 'https://picsum.photos/seed/writingmeetup/400/200',
   },
 ];

@@ -94,3 +94,17 @@ export interface Community {
   tags: string[];
   imageUrl?: string; // Optional image for the community
 }
+
+export interface Meetup {
+  id: string;
+  name: string;
+  description: string;
+  date: string; // ISO string
+  time: string; // e.g., "10:00 AM - 12:00 PM"
+  location: string; // Could be an address or "Online"
+  organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  tags: string[];
+  attendeeCount: number;
+  imageUrl?: string;
+  isOnline?: boolean;
+}

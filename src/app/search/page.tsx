@@ -8,11 +8,12 @@ import type { User } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
-import { Search as SearchIcon, Users2 as CommunitiesIcon, EyeOff } from 'lucide-react';
+import { Search as SearchIcon, Users2 as CommunitiesIcon, EyeOff, Users as StudentsIcon, CalendarClock } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
-import { mockCommunities } from '@/lib/mock-data'; // Import mock communities
-import { CommunityCard } from '@/components/community/community-card'; // Import CommunityCard
+import { mockCommunities, mockMeetups } from '@/lib/mock-data'; 
+import { CommunityCard } from '@/components/community/community-card'; 
+import { MeetupCard } from '@/components/meetup/meetup-card';
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
@@ -23,7 +24,6 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     setTimeout(() => {
       let filteredUsers = mockUsers.filter(u => u.id !== currentUserId ); 
 
-      // Filter out blocked users from search results
       if (blockedUserIds && blockedUserIds.length > 0) {
         filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
       }
@@ -57,7 +57,7 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 export default function SearchPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
@@ -76,21 +76,20 @@ export default function SearchPage() {
   }, [fetchBlockedIds]);
 
   const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
-    setIsLoading(true);
-    // Ensure blockedIds are up-to-date before fetching
+    setIsLoadingUsers(true);
     let currentBlockedIds = blockedIds;
-     if (currentUser) { // Re-fetch blocked IDs in case they changed right before this call
+     if (currentUser) { 
         const blockedKey = `blockedUsers_${currentUser.id}`;
         currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
     }
     const fetchedUsers = await getSearchedUsers(filters, currentUser?.id, currentBlockedIds);
     setUsers(fetchedUsers);
-    setIsLoading(false);
-  }, [currentUser?.id, blockedIds]); // Depends on blockedIds
+    setIsLoadingUsers(false);
+  }, [currentUser?.id, blockedIds]); 
 
   useEffect(() => {
     fetchUsers(currentFilters);
-  }, [fetchUsers, currentFilters]); // Removed blockedIds from here to avoid double fetch on init, fetchUsers depends on it
+  }, [fetchUsers, currentFilters]); 
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
@@ -99,7 +98,7 @@ export default function SearchPage() {
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedIds(); // This will update blockedIds and trigger fetchUsers via its dependency
+        fetchBlockedIds(); 
       }
     };
     window.addEventListener('storage', handleStorageChange);
@@ -113,38 +112,46 @@ export default function SearchPage() {
     <div className="container mx-auto">
       <h1 className="text-3xl font-bold mb-8 text-foreground flex items-center">
         <SearchIcon className="w-8 h-8 mr-2 text-primary" /> 
-        Search Students
+        Search
       </h1>
       <DiscoverFilters onFilterChange={handleFilterChange} />
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(6)].map((_, i) => (
-            <CardSkeleton key={i} />
-          ))}
-        </div>
-      ) : users.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {users.map((user) => (
-            // UserProfileCard will internally handle its display if the user is blocked by current user based on its own localStorage check
-            <UserProfileCard key={user.id} user={user} className="shadow-md hover:shadow-lg transition-shadow duration-300" />
-          ))}
-        </div>
-      ) : (
-        <Card className="shadow-md">
-          <CardContent className="p-10 text-center">
-             <SearchIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-            <h3 className="text-xl font-semibold mb-2 text-foreground">No Students Found</h3>
-            <p className="text-muted-foreground">
-              No students found matching your criteria, or they may be blocked. Try adjusting your filters!
-            </p>
-          </CardContent>
-        </Card>
-      )}
 
-      {/* Niche Communities Section */}
-      <section className="mt-16">
-        <h2 className="text-3xl font-bold mb-8 text-foreground flex items-center">
-          <CommunitiesIcon className="w-8 h-8 mr-2 text-primary" />
+      {/* Students Section */}
+      <section id="students-section" className="mt-12">
+        <h2 className="text-2xl font-bold mb-6 text-foreground flex items-center">
+            <StudentsIcon className="w-7 h-7 mr-2 text-primary" />
+            Students
+        </h2>
+        {isLoadingUsers ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(3)].map((_, i) => (
+                <CardSkeleton key={`user-skel-${i}`} />
+            ))}
+            </div>
+        ) : users.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {users.map((user) => (
+                <UserProfileCard key={user.id} user={user} className="shadow-md hover:shadow-lg transition-shadow duration-300" />
+            ))}
+            </div>
+        ) : (
+            <Card className="shadow-sm">
+            <CardContent className="p-10 text-center">
+                <SearchIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
+                <h3 className="text-xl font-semibold mb-2 text-foreground">No Students Found</h3>
+                <p className="text-muted-foreground">
+                Try adjusting your filters or search term.
+                </p>
+            </CardContent>
+            </Card>
+        )}
+      </section>
+
+
+      {/* Communities Section */}
+      <section id="communities-section" className="mt-16">
+        <h2 className="text-2xl font-bold mb-6 text-foreground flex items-center">
+          <CommunitiesIcon className="w-7 h-7 mr-2 text-primary" />
           Niche Communities
         </h2>
         {mockCommunities.length > 0 ? (
@@ -154,12 +161,37 @@ export default function SearchPage() {
             ))}
           </div>
         ) : (
-          <Card className="shadow-md">
+          <Card className="shadow-sm">
             <CardContent className="p-10 text-center">
               <CommunitiesIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
               <h3 className="text-xl font-semibold mb-2 text-foreground">No Communities Yet</h3>
               <p className="text-muted-foreground">
-                Check back later for student communities based on interests and niches.
+                Check back later for student communities.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* Meetups Section */}
+      <section id="meetups-section" className="mt-16">
+        <h2 className="text-2xl font-bold mb-6 text-foreground flex items-center">
+          <CalendarClock className="w-7 h-7 mr-2 text-primary" />
+          Upcoming Meetups
+        </h2>
+        {mockMeetups.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {mockMeetups.map((meetup) => (
+              <MeetupCard key={meetup.id} meetup={meetup} />
+            ))}
+          </div>
+        ) : (
+          <Card className="shadow-sm">
+            <CardContent className="p-10 text-center">
+              <CalendarClock className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
+              <h3 className="text-xl font-semibold mb-2 text-foreground">No Meetups Yet</h3>
+              <p className="text-muted-foreground">
+                No upcoming meetups scheduled. Check back soon!
               </p>
             </CardContent>
           </Card>
@@ -189,4 +221,3 @@ function CardSkeleton() {
     </div>
   );
 }
-

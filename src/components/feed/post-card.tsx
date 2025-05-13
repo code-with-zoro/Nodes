@@ -4,7 +4,7 @@ import type { Post, User, Comment } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp } from 'lucide-react';
+import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp, Link as LinkIcon, Users } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
@@ -120,6 +120,22 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       description: "Your comment has been added.",
     });
   };
+
+  const handleCopyLink = () => {
+    const postUrl = `${window.location.origin}/post/${post.id}`; // Assuming a route like /post/[postId]
+    navigator.clipboard.writeText(postUrl)
+      .then(() => {
+        toast({ description: "Link copied to clipboard!" });
+      })
+      .catch(err => {
+        console.error("Failed to copy link: ", err);
+        toast({ description: "Failed to copy link.", variant: "destructive" });
+      });
+  };
+
+  const handleShareWithFriends = () => {
+    toast({ description: "Sharing with friends (Feature coming soon!)" });
+  };
   
   return (
     <Card className="overflow-hidden shadow-md hover:shadow-lg transition-shadow duration-300">
@@ -195,9 +211,23 @@ export function PostCard({ post: initialPost }: PostCardProps) {
                 <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0} Comments
                 {showComments ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}
             </Button>
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-            <Share2 className="mr-2 h-4 w-4" /> Share
-            </Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
+                  <Share2 className="mr-2 h-4 w-4" /> Share
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-2">
+                <div className="flex flex-col gap-1">
+                  <Button variant="ghost" size="sm" onClick={handleCopyLink} className="justify-start">
+                    <LinkIcon className="mr-2 h-4 w-4" /> Copy Link
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={handleShareWithFriends} className="justify-start">
+                    <Users className="mr-2 h-4 w-4" /> Share with Friends
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
         </div>
         {showComments && (
           <div className="mt-4 pt-4 border-t">
@@ -222,3 +252,4 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     </Card>
   );
 }
+

@@ -1,104 +1,136 @@
+
 "use client";
 
-import React, { useState } from 'react';
-import { ConnectionSuggestionForm } from '@/components/connections/connection-suggestion-form';
-import { SuggestedProfileItem } from '@/components/connections/suggested-profile-item';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { mockCurrentUser } from '@/lib/mock-data';
-import { suggestConnections } from '@/ai/flows/suggest-connections';
-import type { SuggestConnectionsInput, SuggestConnectionsOutput } from '@/ai/flows/suggest-connections';
-import { Lightbulb, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/components/auth/auth-provider';
+import { mockUsers, mockChats } from '@/lib/mock-data';
+import type { User } from '@/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Users2, Lightbulb, Search } from 'lucide-react';
+import { ConnectedUserCard } from '@/components/connections/connected-user-card';
+import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ConnectionsPage() {
-  const [suggestions, setSuggestions] = useState<SuggestConnectionsOutput | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { user: currentUser, loading: authLoading } = useAuth();
+  const [connectedFriends, setConnectedFriends] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleSubmit = async (data: SuggestConnectionsInput) => {
-    setIsLoading(true);
-    setError(null);
-    setSuggestions(null);
-    try {
-      const result = await suggestConnections(data);
-      setSuggestions(result);
-    } catch (e) {
-      console.error("Error fetching suggestions:", e);
-      setError("Failed to fetch suggestions. Please try again.");
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    if (authLoading) {
+      setIsLoading(true);
+      return;
     }
-  };
+    if (!currentUser) {
+      setIsLoading(false);
+      setConnectedFriends([]);
+      return;
+    }
+
+    setIsLoading(true);
+    // Simulate fetching connections
+    setTimeout(() => {
+      const friendIds = new Set<string>();
+      mockChats.forEach(chat => {
+        if (chat.participantIds.includes(currentUser.id)) {
+          chat.participantIds.forEach(pId => {
+            if (pId !== currentUser.id) {
+              friendIds.add(pId);
+            }
+          });
+        }
+      });
+      const friendsDetails = mockUsers.filter(user => friendIds.has(user.id));
+      setConnectedFriends(friendsDetails);
+      setIsLoading(false);
+    }, 500);
+  }, [currentUser, authLoading]);
+
+  if (isLoading) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-10 w-40" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(3)].map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser && !authLoading) {
+     return <div className="text-center p-10">Please sign in to view your connections.</div>;
+  }
+
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8 text-foreground flex items-center gap-2">
-        <Lightbulb className="w-8 h-8 text-primary" /> Smart Connections
-      </h1>
-      
-      <Card className="mb-8 shadow-md">
-        <CardHeader>
-          <CardTitle>Find Relevant Peers</CardTitle>
-          <CardDescription>
-            Let our AI help you discover students with similar interests or complementary skills based on your profile and preferences.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ConnectionSuggestionForm 
-            currentUser={mockCurrentUser} 
-            onSubmit={handleSubmit}
-            isSubmitting={isLoading}
-          />
-        </CardContent>
-      </Card>
+    <div className="max-w-4xl mx-auto">
+      <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+        <h1 className="text-3xl font-bold text-foreground flex items-center">
+          <Users2 className="w-8 h-8 mr-2 text-primary" />
+          My Connections
+        </h1>
+        <Link href="/connections/suggest" passHref>
+          <Button variant="outline" className="w-full sm:w-auto shadow-sm">
+            <Lightbulb className="mr-2 h-4 w-4" /> Get AI Suggestions
+          </Button>
+        </Link>
+      </div>
 
-      {isLoading && (
-        <div className="space-y-6">
-          <Skeleton className="h-10 w-1/3" />
-          <Skeleton className="h-20 w-full" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Skeleton className="h-32 w-full rounded-lg" />
-            <Skeleton className="h-32 w-full rounded-lg" />
-          </div>
+      {connectedFriends.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {connectedFriends.map(friend => (
+            <ConnectedUserCard key={friend.id} user={friend} />
+          ))}
         </div>
-      )}
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {suggestions && !isLoading && (
+      ) : (
         <Card className="shadow-md">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CheckCircle2 className="w-6 h-6 text-accent" /> Suggested Connections
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-6 p-4 bg-muted/50 rounded-lg">
-              <h3 className="font-semibold mb-2 text-foreground">AI Reasoning:</h3>
-              <p className="text-sm text-muted-foreground italic">{suggestions.reasoning}</p>
+          <CardContent className="p-10 text-center">
+            <Search className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
+            <h3 className="text-xl font-semibold mb-2 text-foreground">No Connections Yet</h3>
+            <p className="text-muted-foreground mb-6">
+              You haven&apos;t connected with anyone. Find students to connect with!
+            </p>
+            <div className="flex flex-col sm:flex-row justify-center gap-3">
+                <Link href="/search" passHref>
+                    <Button><Search className="mr-2 h-4 w-4" /> Search Students</Button>
+                </Link>
+                <Link href="/connections/suggest" passHref>
+                    <Button variant="secondary"><Lightbulb className="mr-2 h-4 w-4" /> AI Suggestions</Button>
+                </Link>
             </div>
-
-            {suggestions.suggestedConnections.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {suggestions.suggestedConnections.map((nameOrId, index) => (
-                  <SuggestedProfileItem key={index} suggestedNameOrId={nameOrId} />
-                ))}
-              </div>
-            ) : (
-              <p className="text-center text-muted-foreground">
-                No specific suggestions found at this time. Try adjusting your summary or preferences.
-              </p>
-            )}
           </CardContent>
         </Card>
       )}
     </div>
   );
 }
+
+function CardSkeleton() {
+    return (
+      <Card className="shadow-sm overflow-hidden">
+        <CardHeader className="flex flex-col items-center p-4 bg-muted/30">
+          <Skeleton className="h-20 w-20 rounded-full mb-3" />
+          <Skeleton className="h-6 w-3/4 mb-1" />
+          <Skeleton className="h-4 w-1/2" />
+        </CardHeader>
+        <CardContent className="p-4 space-y-3">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+           <div className="flex flex-wrap gap-2 pt-1">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+          </div>
+        </CardContent>
+        <div className="p-4 border-t flex gap-2">
+           <Skeleton className="h-9 flex-1 rounded-md" />
+           <Skeleton className="h-9 flex-1 rounded-md" />
+        </div>
+      </Card>
+    );
+  }

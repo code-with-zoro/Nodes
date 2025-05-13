@@ -1,6 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus } from 'lucide-react';
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus, Bookmark } from 'lucide-react'; // Added Bookmark
 
 export interface NavItem {
   href: string;
@@ -46,5 +46,5 @@ export const APP_NAME = 'Nodes';
 
 // Icons for settings page tabs, if needed elsewhere, otherwise keep local to page.
 // Exporting them just in case, but they are directly used in settings/page.tsx
-export { Palette, UserCog };
+export { Palette, UserCog, Bookmark };
 

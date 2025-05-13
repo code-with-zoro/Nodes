@@ -4,7 +4,7 @@ import type { Post, User, Comment } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp, Link as LinkIcon, Users } from 'lucide-react';
+import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp, Link as LinkIcon, Users, Bookmark } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
@@ -28,6 +28,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   const { toast } = useToast();
   const [post, setPost] = useState<Post>(initialPost);
   const [isLiked, setIsLiked] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   const [currentLikes, setCurrentLikes] = useState(post.likes);
   const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
   const [showComments, setShowComments] = useState(false);
@@ -54,6 +55,10 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
       const likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
       setIsLiked(likedPosts.includes(initialPost.id));
+
+      const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
+      const savedPosts: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
+      setIsSaved(savedPosts.includes(initialPost.id));
     }
   }, [currentUser, initialPost]);
 
@@ -82,7 +87,34 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       toast({ description: "Post liked!" });
     }
     localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
+    window.dispatchEvent(new CustomEvent('likesChanged', { detail: { postId: post.id, liked: !isLiked } }));
   };
+
+  const handleSaveToggle = () => {
+    if (!currentUser) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to save posts.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
+    let savedPosts: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
+
+    if (isSaved) {
+      savedPosts = savedPosts.filter(id => id !== post.id);
+      setIsSaved(false);
+      toast({ description: "Post unsaved." });
+    } else {
+      savedPosts.push(post.id);
+      setIsSaved(true);
+      toast({ description: "Post saved!" });
+    }
+    localStorage.setItem(savedPostsStorageKey, JSON.stringify(savedPosts));
+    window.dispatchEvent(new CustomEvent('savedPostsChanged', { detail: { postId: post.id, saved: !isSaved } }));
+  };
+
 
   const handleCommentSubmit = async (commentText: string) => {
     if (!currentUser) {
@@ -225,31 +257,37 @@ export function PostCard({ post: initialPost }: PostCardProps) {
           <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
         </CardContent>
         <CardFooter className="p-4 pt-2 border-t flex-col items-stretch">
-          <div className="flex justify-between">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
-              <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
-              </Button>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
-                  <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0} Comments
-                  {showComments ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}
-              </Button>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-                    <Share2 className="mr-2 h-4 w-4" /> Share
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-2">
-                  <div className="flex flex-col gap-1">
-                    <Button variant="ghost" size="sm" onClick={handleCopyLink} className="justify-start">
-                      <LinkIcon className="mr-2 h-4 w-4" /> Copy Link
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
+                    <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes}
+                </Button>
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
+                    <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0}
+                    {showComments ? <ChevronUp className="ml-1 h-3 w-3" /> : <ChevronDown className="ml-1 h-3 w-3" />}
+                </Button>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
+                        <Share2 className="mr-2 h-4 w-4" /> Share
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={handleOpenShareDialog} className="justify-start">
-                      <Users className="mr-2 h-4 w-4" /> Share with Friends
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-2">
+                    <div className="flex flex-col gap-1">
+                        <Button variant="ghost" size="sm" onClick={handleCopyLink} className="justify-start">
+                        <LinkIcon className="mr-2 h-4 w-4" /> Copy Link
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={handleOpenShareDialog} className="justify-start">
+                        <Users className="mr-2 h-4 w-4" /> Share with Friends
+                        </Button>
+                    </div>
+                    </PopoverContent>
+                </Popover>
+            </div>
+            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={handleSaveToggle}>
+              <Bookmark className={`h-5 w-5 ${isSaved ? 'fill-primary text-primary' : ''}`} />
+              <span className="sr-only">{isSaved ? 'Unsave Post' : 'Save Post'}</span>
+            </Button>
           </div>
           {showComments && (
             <div className="mt-4 pt-4 border-t">

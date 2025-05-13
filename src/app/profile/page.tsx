@@ -1,9 +1,11 @@
+
 "use client";
 
 import React, { useState } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { ProfileForm } from '@/components/profile/profile-form';
 import { UserPostsList } from '@/components/profile/user-posts-list';
+import { SavedPostsList } from '@/components/profile/saved-posts-list'; // Import SavedPostsList
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,15 +17,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User } from '@/types';
-import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays } from 'lucide-react';
+import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark } from 'lucide-react'; // Added Bookmark
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
+import { useAuth } from '@/components/auth/auth-provider'; 
 
-type ProfileSection = "view" | "edit" | "posts" | "communities" | "meetups";
+type ProfileSection = "view" | "edit" | "posts" | "saved" | "communities" | "meetups"; // Added "saved"
 
 export default function ProfilePage() {
-  const { user: authUser, loading: authLoading } = useAuth(); // Get user from AuthProvider
+  const { user: authUser, loading: authLoading } = useAuth(); 
   const [activeSection, setActiveSection] = useState<ProfileSection>("view");
   const router = useRouter();
 
@@ -31,6 +33,7 @@ export default function ProfilePage() {
     view: "My Profile",
     edit: "Edit Profile",
     posts: "My Posts",
+    saved: "Saved Posts", // Added title for saved posts
     communities: "My Communities",
     meetups: "My Meetups"
   };
@@ -48,8 +51,6 @@ export default function ProfilePage() {
   }
 
   if (!authUser) {
-    // This case should ideally be handled by AuthProvider redirecting to /signin
-    // router.push('/signin'); // Or show a message, but AuthProvider should take precedence
     return <div className="text-center p-10">Please sign in to view your profile.</div>; 
   }
 
@@ -77,6 +78,10 @@ export default function ProfilePage() {
             <DropdownMenuItem onClick={() => setActiveSection("posts")} className={activeSection === 'posts' ? 'bg-muted' : ''}>
               <ListChecks className="mr-2 h-4 w-4" />
               Manage My Posts
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setActiveSection("saved")} className={activeSection === 'saved' ? 'bg-muted' : ''}>
+              <Bookmark className="mr-2 h-4 w-4" />
+              Saved Posts
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setActiveSection("communities")} className={activeSection === 'communities' ? 'bg-muted' : ''}>
               <Users className="mr-2 h-4 w-4" />
@@ -119,6 +124,18 @@ export default function ProfilePage() {
         </Card>
       )}
 
+      {activeSection === "saved" && ( 
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>Saved Posts</CardTitle>
+            <CardDescription>View and manage posts you have saved.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SavedPostsList userId={authUser.id} />
+          </CardContent>
+        </Card>
+      )}
+
       {activeSection === "communities" && (
         <Card className="shadow-lg">
           <CardHeader>
@@ -126,7 +143,6 @@ export default function ProfilePage() {
             <CardDescription>Communities you have created or are a part of.</CardDescription>
           </CardHeader>
           <CardContent>
-            {/* Placeholder for My Communities List */}
             <p className="text-muted-foreground">Your created and joined communities will appear here. (Coming Soon)</p>
           </CardContent>
         </Card>
@@ -139,7 +155,6 @@ export default function ProfilePage() {
             <CardDescription>Meetups you have organized or are attending.</CardDescription>
           </CardHeader>
           <CardContent>
-            {/* Placeholder for My Meetups List */}
             <p className="text-muted-foreground">Your organized and rsvp'd meetups will appear here. (Coming Soon)</p>
           </CardContent>
         </Card>

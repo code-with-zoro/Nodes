@@ -123,6 +123,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     likes: 15,
     commentsCount: mockComments['post1']?.length || 0,
     comments: mockComments['post1'] || [],
+    communityId: 'comm3', // Robotics & Automation Society
   },
   {
     id: 'post2',
@@ -135,6 +136,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     likes: 25,
     commentsCount: mockComments['post2']?.length || 0,
     comments: mockComments['post2'] || [],
+    communityId: 'comm1', // AI Innovators Hub
   },
   {
     id: 'post3',
@@ -148,6 +150,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     likes: 30,
     commentsCount: 0,
     comments: [],
+    communityId: 'comm4', // Creative Writers Corner
   },
   {
     id: 'post4',
@@ -162,6 +165,32 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     commentsCount: 0,
     comments: [],
   },
+  {
+    id: 'post5',
+    userId: friendUser.id,
+    authorName: friendUser.name,
+    authorAvatarUrl: friendUser.avatarUrl,
+    postType: 'thought',
+    content: 'Thinking about hosting a workshop on 3D printing basics. Would anyone be interested?',
+    timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    likes: 18,
+    commentsCount: 0,
+    comments: [],
+    communityId: 'comm3',
+  },
+  {
+    id: 'post6',
+    userId: mockCurrentUser.id,
+    authorName: mockCurrentUser.name,
+    authorAvatarUrl: mockCurrentUser.avatarUrl,
+    postType: 'idea',
+    title: 'New App Idea: Neighbourhood Skill Share',
+    content: 'An app to connect people in the same locality for sharing skills like gardening, cooking, tech help etc. What do you guys think?',
+    timestamp: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+    likes: 32,
+    commentsCount: 0,
+    comments: [],
+  }
 ];
 
 export function addMockPost(newPost: Post) {
@@ -199,6 +228,20 @@ export const mockChats: Chat[] = [
       senderId: otherUser.id,
     },
     unreadCount: 0,
+  },
+   {
+    id: 'chat3',
+    participantIds: [mockCurrentUser.id, anotherUser.id],
+    participants: [
+      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl, email: mockCurrentUser.email },
+      { id: anotherUser.id, name: anotherUser.name, avatarUrl: anotherUser.avatarUrl, email: anotherUser.email },
+    ],
+    lastMessage: {
+      content: `Let's discuss the marketing strategy for the new app idea.`,
+      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(), 
+      senderId: mockCurrentUser.id,
+    },
+    unreadCount: 2,
   },
 ];
 
@@ -243,6 +286,35 @@ export const mockMessages: { [chatId: string]: Message[] } = {
       timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
     },
   ],
+  chat3: [
+    {
+      id: 'msg3-1',
+      chatId: 'chat3',
+      senderId: mockCurrentUser.id,
+      senderName: mockCurrentUser.name,
+      senderAvatarUrl: mockCurrentUser.avatarUrl,
+      content: `Hey Diana, had an idea for an app and wanted to run it by you marketing-wise.`,
+      timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'msg3-2',
+      chatId: 'chat3',
+      senderId: anotherUser.id,
+      senderName: anotherUser.name,
+      senderAvatarUrl: anotherUser.avatarUrl,
+      content: `Sounds interesting, Alice! Tell me more.`,
+      timestamp: new Date(Date.now() - 5.5 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'msg3-3',
+      chatId: 'chat3',
+      senderId: mockCurrentUser.id,
+      senderName: mockCurrentUser.name,
+      senderAvatarUrl: mockCurrentUser.avatarUrl,
+      content: `Let's discuss the marketing strategy for the new app idea.`,
+      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+    },
+  ],
 };
 
 
@@ -250,8 +322,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif1',
     actor: friendUser, 
-    message: `liked your post: "${mockPosts[1]?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`,
+    message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'friend_activity',
@@ -270,8 +342,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif3',
     actor: friendUser, 
-    message: `commented: "Great insights!" on your post: "${mockPosts[1]?.content?.substring(0, 25) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`, 
+    message: `commented: "Great insights!" on your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 25) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`, 
     timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'friend_activity',
@@ -280,8 +352,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif4',
     actor: anotherUser, 
-    message: `liked your post: "${mockPosts[1]?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`,
+    message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), 
     isRead: true,
     category: 'general',
@@ -391,3 +463,4 @@ export const mockMeetups: Meetup[] = [
     requiredRadiusForDiscovery: 5, // Very local (university)
   },
 ];
+

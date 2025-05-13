@@ -43,6 +43,7 @@ export interface Post {
   title?: string; // Optional: For ideas or articles
   imageUrl?: string; // Optional: For photo posts
   isLiked?: boolean; // Optional: To track if the current user liked this post
+  communityId?: string; // Optional: If the post belongs to a community
 }
 
 export interface Message {
@@ -110,3 +111,4 @@ export interface Meetup {
   isOnline?: boolean;
   requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
 }
+

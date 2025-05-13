@@ -5,13 +5,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
 import { mockChats, mockUsers } from '@/lib/mock-data'; 
+import Link from 'next/link';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -89,7 +90,38 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. Please wait for them to accept.` });
+    // Simulate connection logic for demo
+    setIsConnectedWithCurrentUser(true); // Optimistically set as connected
+    toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
+    // In a real app, you'd send a request and update based on response.
+    // For mockChats, we could add a new chat or update a status.
+    // For simplicity, we'll just update the local state.
+    // To make it somewhat reflect in mock data (if needed for other parts of app):
+    const existingChat = mockChats.find(chat => 
+      chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
+    );
+    if(!existingChat) {
+      const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
+      const targetFullUser = mockUsers.find(u => u.id === user.id);
+      if (currentFullUser && targetFullUser) {
+        const newChatId = `chat-${Date.now()}`;
+        const newChat = {
+          id: newChatId,
+          participantIds: [currentUser.id, user.id],
+          participants: [
+            { id: currentFullUser.id, name: currentFullUser.name, avatarUrl: currentFullUser.avatarUrl, email: currentFullUser.email },
+            { id: targetFullUser.id, name: targetFullUser.name, avatarUrl: targetFullUser.avatarUrl, email: targetFullUser.email },
+          ],
+          lastMessage: {
+            content: `Connection established with ${user.name}.`,
+            timestamp: new Date().toISOString(),
+            senderId: currentUser.id, // Or system
+          },
+          unreadCount: 0,
+        };
+        mockChats.push(newChat);
+      }
+    }
   };
 
   const handleMessage = () => {
@@ -104,7 +136,8 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       if (existingChat) {
         router.push(`/messages/${existingChat.id}`);
       } else {
-        const newChatId = `chat-${Date.now()}`;
+        // This case might happen if connection is simulated but chat object not created
+        // For robust demo, ensure handleConnect also creates a chat entry in mockChats
         const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
         const targetFullUser = mockUsers.find(u => u.id === user.id);
 
@@ -112,6 +145,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
             toast({title: "Error", description: "User details not found for creating chat.", variant: "destructive"});
             return;
         }
+        const newChatId = `chat-${Date.now()}`;
         const newChat = {
           id: newChatId,
           participantIds: [currentUser.id, user.id],
@@ -135,7 +169,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         title: 'Not Connected',
         description: `You need to be connected with ${user.name} to send messages. Please send a connection request first.`,
         variant: 'default',
-        action: <Button onClick={handleConnect} disabled={isConnectedWithCurrentUser}>Connect</Button>,
+        action: <Button onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>Connect</Button>,
       });
     }
   };
@@ -166,11 +200,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     }
     if (typeof window !== 'undefined') {
         localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-        // Dispatch a storage event to notify other components (like UserProfileCard, SearchPage, etc.)
         window.dispatchEvent(new StorageEvent('storage', { 
             key: blockedKey, 
             newValue: JSON.stringify(blockedUsers),
-            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id)) // Approximate old value
+            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id)) 
         }));
     }
     setIsBlockedByCurrentUser(!currentlyBlocked); 
@@ -230,7 +263,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         <Avatar 
           className={cn(
             "mb-3 ring-2 ring-primary ring-offset-2 ring-offset-background",
-            isPageContext ? "h-24 w-24" : "h-16 w-16" // Smaller avatar for non-page context
+            isPageContext ? "h-24 w-24" : "h-16 w-16"
           )} 
           data-ai-hint="person avatar"
         >
@@ -257,7 +290,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       </CardHeader>
 
       <CardContent className={cn("flex-grow space-y-3", isPageContext ? "p-6" : "p-4 pt-2")}>
-        {(isPageContext && user.bio ) && ( // Only show bio in page context
+        {(isPageContext && user.bio ) && (
           <div>
             <h4 className="font-semibold mb-1 text-sm text-foreground">Bio</h4>
             <p className={cn("text-sm text-muted-foreground", "line-clamp-3")}>
@@ -266,7 +299,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           </div>
         )}
         
-        {isPageContext && ( // Detailed info only for page context
+        {isPageContext && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="flex items-start gap-2">
                 <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
@@ -289,12 +322,12 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
             </div>
         )}
 
-        {isPageContext && ( // Interests heading only for page context
+        {isPageContext && (
             <h4 className="font-semibold mb-2 text-sm flex items-center gap-1 text-foreground">
                 <Sparkles className="w-4 h-4 text-primary" /> Interests
             </h4>
         )}
-        {(isPageContext || user.interests.length > 0) && ( // Show interests if page context or if interests exist for card view
+        {(isPageContext || user.interests.length > 0) && (
             <div className="flex flex-wrap gap-1">
                 {user.interests.slice(0, isPageContext ? user.interests.length : 2).map((interest) => (
                 <Badge key={interest} variant="secondary" className="font-normal text-xs">{interest}</Badge>
@@ -309,15 +342,16 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
       {!isCurrentUserProfile && (
         <CardFooter className={cn(
-            "flex-col sm:flex-row gap-2 border-t bg-muted/20 mt-auto", 
-            isPageContext ? "p-3" : "p-2"
+            "gap-2 border-t bg-muted/20 mt-auto", 
+            isPageContext ? "p-3 flex-col sm:flex-row" : "p-2 flex items-center"
         )}>
-          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
-            <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
-          </Button>
-          {isPageContext && (
+          {isPageContext ? (
+            // Full profile page context buttons
             <>
-              <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
+              <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
+                <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
+              </Button>
+              <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser || !isConnectedWithCurrentUser}>
                 <MessageSquare className="mr-2 h-4 w-4" /> Message
               </Button>
               <AlertDialog>
@@ -356,6 +390,29 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+            </>
+          ) : (
+            // Card list / Suggestion context buttons
+            <>
+              <Link href={`/user/${user.id}`} passHref className="flex-1">
+                <Button variant="outline" size="sm" className="w-full">
+                  <ExternalLink className="mr-2 h-4 w-4" /> View Profile
+                </Button>
+              </Link>
+              <Button
+                size="icon"
+                variant={isConnectedWithCurrentUser ? "ghost" : "default"}
+                onClick={!isConnectedWithCurrentUser ? handleConnect : undefined}
+                disabled={isBlockedByCurrentUser || isConnectedWithCurrentUser}
+                title={isConnectedWithCurrentUser ? "Connected" : "Connect"}
+                className={cn("p-0 w-9 h-9", isConnectedWithCurrentUser ? "cursor-default" : "")}
+              >
+                {isConnectedWithCurrentUser ?
+                  <UserCheck className="h-4 w-4 text-accent" /> :
+                  <UserPlus className="h-4 w-4" />
+                }
+                <span className="sr-only">{isConnectedWithCurrentUser ? 'Connected' : 'Connect'}</span>
+              </Button>
             </>
           )}
         </CardFooter>

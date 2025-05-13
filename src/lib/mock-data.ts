@@ -1,4 +1,4 @@
-import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup } from '@/types';
+import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
 
 export const mockUsers: User[] = [
@@ -36,7 +36,7 @@ export const mockUsers: User[] = [
     email: 'charlie@example.com',
     avatarUrl: 'https://picsum.photos/seed/charlie/200/200',
     backgroundUrl: 'https://picsum.photos/seed/charlie-bg/800/300',
-    domain: 'Arts & Humanities',
+    domain: 'Arts & Humanities', // Example, could be Business for CA
     stream: 'Creative Writing',
     interests: ['Poetry', 'Short Stories', 'Philosophy'],
     radiusPreference: 20, // Charlie is open to a wider radius
@@ -50,7 +50,7 @@ export const mockUsers: User[] = [
     email: 'diana@example.com',
     avatarUrl: 'https://picsum.photos/seed/diana/200/200',
     backgroundUrl: 'https://picsum.photos/seed/diana-bg/800/300',
-    domain: 'Business',
+    domain: 'Business', // This can represent CA for mock data
     stream: 'Marketing',
     interests: ['Digital Marketing', 'Social Media Strategy', 'Branding'],
     radiusPreference: 15,
@@ -469,3 +469,91 @@ export const mockMeetups: Meetup[] = [
   },
 ];
 
+export const mockStudyQuestions: StudyQuestion[] = [
+  // CSE Questions
+  {
+    id: 'cse-q1',
+    domain: 'Computer Science',
+    questionText: 'What is the time complexity of a binary search algorithm?',
+    answerText: 'O(log n)',
+  },
+  {
+    id: 'cse-q2',
+    domain: 'Computer Science',
+    questionText: 'Explain the difference between an abstract class and an interface in Java.',
+    answerText: 'An abstract class can have implemented methods, instance variables, and constructors, while an interface can only have abstract methods (until Java 8 default methods) and static final variables. A class can extend only one abstract class but implement multiple interfaces.',
+  },
+  {
+    id: 'cse-q3',
+    domain: 'Computer Science',
+    questionText: 'What are the four main principles of Object-Oriented Programming (OOP)?',
+    answerText: 'Encapsulation, Abstraction, Inheritance, and Polymorphism.',
+  },
+  // CA (Chartered Accountancy) / Business Questions
+  {
+    id: 'ca-q1',
+    domain: 'Business', 
+    questionText: 'What is the basic accounting equation?',
+    answerText: 'Assets = Liabilities + Equity',
+  },
+  {
+    id: 'ca-q2',
+    domain: 'Business',
+    questionText: 'Explain the concept of "double-entry bookkeeping".',
+    answerText: 'Double-entry bookkeeping is a system where every financial transaction has equal and opposite effects in at least two different accounts. It is used to satisfy the accounting equation.',
+  },
+  {
+    id: 'ca-q3',
+    domain: 'Business',
+    questionText: 'What are the main financial statements?',
+    answerText: 'Balance Sheet, Income Statement (Profit and Loss Statement), Cash Flow Statement, and Statement of Changes in Equity.',
+  },
+  // Mechanical Engineering Questions
+  {
+    id: 'mech-q1',
+    domain: 'Mechanical Engineering',
+    questionText: 'What is the First Law of Thermodynamics?',
+    answerText: 'The First Law of Thermodynamics, also known as the Law of Conservation of Energy, states that energy cannot be created or destroyed in an isolated system. It can only be transformed from one form to another.',
+  },
+  {
+    id: 'mech-q2',
+    domain: 'Mechanical Engineering',
+    questionText: 'Define "stress" and "strain" in the context of materials science.',
+    answerText: 'Stress is the force per unit area within a material that arises from externally applied forces. Strain is the measure of deformation representing the displacement between particles in the material body relative to a reference length.',
+  },
+];
+
+export const mockLeaderboardData: LeaderboardEntry[] = [
+  { userId: 'user1', userName: 'Alice Wonderland', avatarUrl: 'https://picsum.photos/seed/alice/200/200', score: 150, participation: 20 },
+  { userId: 'user2', userName: 'Bob The Builder', avatarUrl: 'https://picsum.photos/seed/bob/200/200', score: 120, participation: 18 },
+  { userId: 'user3', userName: 'Charlie Brown', avatarUrl: 'https://picsum.photos/seed/charlie/200/200', score: 100, participation: 15 },
+  { userId: 'user4', userName: 'Diana Prince', avatarUrl: 'https://picsum.photos/seed/diana/200/200', score: 90, participation: 22 },
+  { userId: 'user5', userName: 'Edward Scissorhands', avatarUrl: 'https://picsum.photos/seed/edward/200/200', score: 80, participation: 12 },
+];
+
+// Add mock comments for study questions
+// Using a mutable export for this to allow QuestionCard to "add" comments to this mock store.
+export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
+  'cse-q1': [
+    {
+      id: 'sqc-cse-q1-1',
+      postId: 'cse-q1', 
+      userId: 'user2',
+      userName: 'Bob The Builder',
+      userAvatarUrl: mockUsers[1].avatarUrl,
+      content: 'Great question! Always get this mixed up with O(n).',
+      timestamp: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    },
+  ],
+  'ca-q1': [
+     {
+      id: 'sqc-ca-q1-1',
+      postId: 'ca-q1',
+      userId: 'user4',
+      userName: 'Diana Prince',
+      userAvatarUrl: mockUsers[3].avatarUrl,
+      content: 'Fundamental concept! This is the bedrock of accounting.',
+      timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    },
+  ]
+};

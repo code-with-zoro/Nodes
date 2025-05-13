@@ -22,7 +22,7 @@ export type PostType = 'thought' | 'idea' | 'photo' | 'general';
 
 export interface Comment {
   id: string;
-  postId: string;
+  postId: string; // Can also be questionId for study questions
   userId: string;
   userName: string;
   userAvatarUrl: string;
@@ -113,3 +113,17 @@ export interface Meetup {
   requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
 }
 
+export interface StudyQuestion {
+  id: string;
+  domain: string; // e.g., 'Computer Science', 'Business' (for CA), 'Mechanical Engineering'
+  questionText: string;
+  answerText: string;
+}
+
+export interface LeaderboardEntry {
+  userId: string;
+  userName: string;
+  avatarUrl: string;
+  score: number; // e.g., Correct answers
+  participation: number; // e.g., Number of questions attempted/commented on
+}

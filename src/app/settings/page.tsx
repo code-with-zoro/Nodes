@@ -1,25 +1,50 @@
 
+"use client"; // Make this a client component to use hooks like useAuth and manage client-side state
 
+import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AppearanceForm } from "@/components/settings/appearance-form";
 import { ProfileForm } from "@/components/profile/profile-form";
-import { LikedPostsList } from "@/components/settings/liked-posts-list"; // Added import
-import { mockCurrentUser } from "@/lib/mock-data";
+import { LikedPostsList } from "@/components/settings/liked-posts-list";
+import { BlockedAccountsList } from "@/components/settings/blocked-accounts-list"; // Import new component
+import { useAuth } from '@/components/auth/auth-provider';
 import type { User } from "@/types";
 import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton'; // For loading state
 
-// Simulate fetching current user data (similar to profile page)
-async function getCurrentUser(): Promise<User> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(mockCurrentUser);
-    }, 100); // Short delay
-  });
-}
+export default function SettingsPage() {
+  const { user, loading: authLoading } = useAuth();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-export default async function SettingsPage() {
-  const user = await getCurrentUser();
+  useEffect(() => {
+    if (user) {
+      // Adapt DummyUser to User if necessary, or ensure User type matches DummyUser structure
+      setCurrentUser(user as User); 
+    }
+  }, [user]);
+
+  if (authLoading || !currentUser) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center mb-8">
+          <Skeleton className="h-8 w-8 mr-2 rounded-md" />
+          <Skeleton className="h-9 w-32 rounded-md" />
+        </div>
+        <Skeleton className="h-12 w-full rounded-md mb-6" /> {/* TabsList Skeleton */}
+        <Card className="shadow-md">
+          <CardHeader>
+            <Skeleton className="h-7 w-48 mb-2 rounded-md" />
+            <Skeleton className="h-5 w-64 rounded-md" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-40 w-full rounded-md" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -49,7 +74,7 @@ export default async function SettingsPage() {
               <CardDescription>Manage your personal information and preferences.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ProfileForm user={user} />
+              <ProfileForm user={currentUser} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -71,7 +96,6 @@ export default async function SettingsPage() {
               <CardDescription>Manage posts you have liked.</CardDescription>
             </CardHeader>
             <CardContent>
-              {/* Replace placeholder with LikedPostsList component */}
               <LikedPostsList />
             </CardContent>
           </Card>
@@ -80,10 +104,10 @@ export default async function SettingsPage() {
           <Card className="shadow-md">
             <CardHeader>
               <CardTitle>Blocked Accounts</CardTitle>
-              <CardDescription>Manage accounts you have blocked.</CardDescription>
+              <CardDescription>Manage accounts you have blocked. Blocked users will not be able to interact with you, and you will not see their content.</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground">A list of accounts you have blocked will appear here. This feature is under development.</p>
+              <BlockedAccountsList />
             </CardContent>
           </Card>
         </TabsContent>

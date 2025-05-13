@@ -10,30 +10,36 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
 import { Search as SearchIcon } from 'lucide-react';
+import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 // Simulate fetching users based on filters. In a real app, this would be an API call.
-async function getSearchedUsers(filters: DiscoverFiltersValues): Promise<User[]> {
+async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   console.log("Searching with filters:", filters);
   return new Promise((resolve) => {
     setTimeout(() => {
-      let filteredUsers = mockUsers.filter(u => u.id !== mockCurrentUser.id); // Exclude current user
+      let filteredUsers = mockUsers.filter(u => u.id !== (currentUserId || mockCurrentUser.id) ); // Exclude current user
+
+      // Filter out blocked users
+      if (blockedUserIds && blockedUserIds.length > 0) {
+        filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
+      }
 
       if (filters.searchTerm) {
         const searchTermLower = filters.searchTerm.toLowerCase();
         filteredUsers = filteredUsers.filter(user => 
           user.name.toLowerCase().includes(searchTermLower) ||
           user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
-          user.domain.toLowerCase().includes(searchTermLower) ||
-          user.stream.toLowerCase().includes(searchTermLower)
+          (user.domain && user.domain.toLowerCase().includes(searchTermLower)) || // check for undefined domain
+          (user.stream && user.stream.toLowerCase().includes(searchTermLower)) // check for undefined stream
         );
       }
       
       if (filters.domain) {
         const domainLower = filters.domain.toLowerCase();
         filteredUsers = filteredUsers.filter(user => 
-          user.domain.toLowerCase().includes(domainLower)
+          user.domain && user.domain.toLowerCase().includes(domainLower)
         );
       }
       
@@ -48,33 +54,51 @@ async function getSearchedUsers(filters: DiscoverFiltersValues): Promise<User[]>
 }
 
 export default function SearchPage() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (currentUser) {
+      const blockedKey = `blockedUsers_${currentUser.id}`;
+      const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
+      setBlockedIds(storedBlockedIds);
+    }
+  }, [currentUser]);
 
   const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
     setIsLoading(true);
-    const fetchedUsers = await getSearchedUsers(filters);
+    const fetchedUsers = await getSearchedUsers(filters, currentUser?.id, blockedIds);
     setUsers(fetchedUsers);
     setIsLoading(false);
-  }, []);
+  }, [currentUser?.id, blockedIds]);
 
   useEffect(() => {
-    // Initial fetch with default filters
+    // Initial fetch or fetch when blockedIds change (which means currentUser has loaded)
     fetchUsers(currentFilters);
-  }, [fetchUsers, currentFilters]); // currentFilters dependency removed to avoid double fetch on mount if filters are set by form default
+  }, [fetchUsers, currentFilters, blockedIds]); // Added blockedIds
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
     // Fetch users explicitly when filters change, not via useEffect on currentFilters for direct user action
-    fetchUsers(filters);
+    // fetchUsers(filters); // This is now handled by useEffect on currentFilters and blockedIds
   };
   
-  // Initial fetch on mount
+  // Listener for storage changes to update blocked IDs
   useEffect(() => {
-    fetchUsers(currentFilters);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const handleStorageChange = (event: StorageEvent) => {
+      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
+        const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
+        setBlockedIds(updatedBlockedIds);
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [currentUser]);
 
 
   return (

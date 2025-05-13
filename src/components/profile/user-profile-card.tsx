@@ -1,14 +1,17 @@
 
+"use client";
+
 import type { User } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
+import { useState, useEffect, useCallback } from 'react';
 
 interface UserProfileCardProps {
   user: User;
@@ -19,6 +22,20 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
   const { user: currentUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const [isBlocked, setIsBlocked] = useState(false);
+
+  const getBlockedUsers = useCallback((): string[] => {
+    if (!currentUser) return [];
+    const blockedKey = `blockedUsers_${currentUser.id}`;
+    return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser && user) {
+      const blockedUsers = getBlockedUsers();
+      setIsBlocked(blockedUsers.includes(user.id));
+    }
+  }, [currentUser, user, getBlockedUsers]);
 
   const getInitials = (name: string) => {
     const names = name.split(' ');
@@ -28,16 +45,44 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
   const isCurrentUserProfile = currentUser?.id === user.id;
 
   const handleConnect = () => {
-    toast({ title: 'Connect', description: `Connecting with ${user.name}... (Not implemented)` });
+    toast({ title: 'Connect', description: `Connecting with ${user.name}... (Feature not fully implemented)` });
   };
 
   const handleMessage = () => {
     // Example: router.push(`/messages/new?userId=${user.id}`);
-    toast({ title: 'Message', description: `Messaging ${user.name}... (Not implemented)` });
+    toast({ title: 'Message', description: `Messaging ${user.name}... (Feature not fully implemented)` });
   };
 
-  const handleBlock = () => {
-    toast({ title: 'Block User', description: `Blocking ${user.name}... (Not implemented)`, variant: 'destructive' });
+  const handleBlockToggle = () => {
+    if (!currentUser) {
+      toast({ title: 'Error', description: 'You must be logged in to block users.', variant: 'destructive' });
+      return;
+    }
+    if (currentUser.id === user.id) {
+      toast({ title: 'Error', description: 'You cannot block yourself.', variant: 'destructive' });
+      return;
+    }
+
+    const blockedKey = `blockedUsers_${currentUser.id}`;
+    let blockedUsers = getBlockedUsers();
+
+    if (isBlocked) {
+      // Unblock user
+      blockedUsers = blockedUsers.filter(id => id !== user.id);
+      localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
+      setIsBlocked(false);
+      toast({ title: 'User Unblocked', description: `${user.name} has been unblocked.`, variant: 'default' });
+    } else {
+      // Block user
+      if (!blockedUsers.includes(user.id)) {
+        blockedUsers.push(user.id);
+        localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
+        setIsBlocked(true);
+        toast({ title: 'User Blocked', description: `${user.name} has been blocked.`, variant: 'destructive' });
+      }
+    }
+    // Trigger a storage event to update other components if necessary
+    window.dispatchEvent(new StorageEvent('storage', { key: blockedKey }));
   };
 
 
@@ -112,8 +157,13 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
           <Button variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
-          <Button variant="destructive" className="w-full sm:flex-1" onClick={handleBlock}>
-            <ShieldBan className="mr-2 h-4 w-4" /> Block
+          <Button 
+            variant={isBlocked ? "secondary" : "destructive"} 
+            className="w-full sm:flex-1" 
+            onClick={handleBlockToggle}
+          >
+            {isBlocked ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
+            {isBlocked ? 'Unblock' : 'Block'}
           </Button>
         </CardFooter>
       )}

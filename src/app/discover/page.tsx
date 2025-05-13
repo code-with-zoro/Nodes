@@ -3,38 +3,73 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts, mockCurrentUser } from '@/lib/mock-data';
+import { mockPosts, mockCurrentUser as staticMockCurrentUser } from '@/lib/mock-data'; // Renamed to avoid conflict
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
+import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
 
 // Simulate fetching posts from non-friends.
-async function getDiscoverablePosts(): Promise<Post[]> {
+async function getDiscoverablePosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      // Filter out posts from the current user and sort by timestamp
-      const discoverPosts = mockPosts
-        .filter(post => post.userId !== mockCurrentUser.id)
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      // Filter out posts from the current user and blocked users
+      let discoverPosts = mockPosts
+        .filter(post => post.userId !== (currentUserId || staticMockCurrentUser.id)); // Use currentUserId or fallback
+      
+      if (blockedUserIds && blockedUserIds.length > 0) {
+        discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
+      }
+      
+      discoverPosts = discoverPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(discoverPosts);
     }, 700); // Simulate network delay
   });
 }
 
 export default function DiscoverPage() {
+  const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (currentUser) {
+      const blockedKey = `blockedUsers_${currentUser.id}`;
+      const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
+      setBlockedIds(storedBlockedIds);
+    } else {
+      // If no current user (e.g., logged out), clear blocked IDs
+      setBlockedIds([]);
+    }
+  }, [currentUser]);
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    const fetchedPosts = await getDiscoverablePosts();
+    // Pass current user's ID and blocked IDs to the fetching function
+    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, blockedIds);
     setPosts(fetchedPosts);
     setIsLoading(false);
-  }, []);
+  }, [currentUser?.id, blockedIds]); // Depend on currentUser.id and blockedIds
 
   useEffect(() => {
     fetchPosts();
-  }, [fetchPosts]);
+  }, [fetchPosts]); // fetchPosts dependency already includes currentUser.id and blockedIds
+
+  // Listener for storage changes to update blocked IDs
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
+        const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
+        setBlockedIds(updatedBlockedIds);
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [currentUser]);
+
 
   return (
     <div className="container mx-auto">

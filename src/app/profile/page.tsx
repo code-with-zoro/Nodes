@@ -19,6 +19,7 @@ import { mockCurrentUser } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { ChevronDown, UserCircle, Edit3, ListChecks, Settings } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useRouter } from 'next/navigation';
 
 type ProfileSection = "view" | "edit" | "posts";
 
@@ -35,6 +36,7 @@ export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeSection, setActiveSection] = useState<ProfileSection>("view");
+  const router = useRouter();
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -90,9 +92,9 @@ export default function ProfilePage() {
               Manage My Posts
             </DropdownMenuItem>
              <DropdownMenuSeparator />
-             <DropdownMenuItem onClick={() => {/* Navigate to full settings or open a modal */}}>
+             <DropdownMenuItem onClick={() => router.push('/settings')}>
                 <Settings className="mr-2 h-4 w-4" />
-                Advanced Settings
+                Settings
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

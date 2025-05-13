@@ -6,13 +6,24 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
 import { mockChats } from '@/lib/mock-data'; // For checking existing chats
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface UserProfileCardProps {
   user: User;
@@ -95,7 +106,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
     }
   };
 
-  const handleBlockToggle = () => {
+  const performBlockToggle = () => {
     if (!currentUser) {
       toast({ title: 'Error', description: 'You must be logged in to block users.', variant: 'destructive' });
       return;
@@ -120,7 +131,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
         blockedUsers.push(user.id);
         localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
         setIsBlocked(true);
-        toast({ title: 'User Blocked', description: `${user.name} has been blocked.`, variant: 'destructive' });
+        toast({ title: 'User Blocked', description: `${user.name} has been blocked. You will no longer see their posts or be able to interact with them.`, variant: 'destructive' });
       }
     }
     // Trigger a storage event to update other components if necessary
@@ -130,7 +141,7 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
 
   return (
     <Card className={className}>
-      <CardHeader className="flex flex-col items-center text-center p-6">
+      <CardHeader className="flex flex-col items-center text-center p-6 bg-muted/30">
         <Avatar className="h-24 w-24 mb-4 ring-2 ring-primary ring-offset-2 ring-offset-background" data-ai-hint="person avatar">
           <AvatarImage src={user.avatarUrl} alt={user.name} />
           <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
@@ -139,13 +150,13 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
         <CardDescription className="flex items-center gap-1 text-muted-foreground">
           <UserCircle className="w-4 h-4" /> {user.domain} - {user.stream}
         </CardDescription>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           Joined {formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true })}
         </p>
       </CardHeader>
       <CardContent className="space-y-4 p-6">
         <div>
-          <h4 className="font-semibold mb-1 text-sm">Bio</h4>
+          <h4 className="font-semibold mb-1 text-sm text-foreground">Bio</h4>
           <p className="text-sm text-muted-foreground line-clamp-3">{user.bio || 'No bio provided.'}</p>
         </div>
         
@@ -180,37 +191,62 @@ export function UserProfileCard({ user, className }: UserProfileCardProps) {
         </div>
 
         <div>
-          <h4 className="font-semibold mb-2 text-sm flex items-center gap-1">
+          <h4 className="font-semibold mb-2 text-sm flex items-center gap-1 text-foreground">
             <Sparkles className="w-4 h-4 text-primary" /> Interests
           </h4>
           <div className="flex flex-wrap gap-2">
             {user.interests.map((interest) => (
-              <Badge key={interest} variant="secondary">{interest}</Badge>
+              <Badge key={interest} variant="secondary" className="font-normal">{interest}</Badge>
             ))}
              {user.interests.length === 0 && <p className="text-xs text-muted-foreground">No interests listed.</p>}
           </div>
         </div>
       </CardContent>
       {!isCurrentUserProfile && (
-        <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 border-t">
+        <CardFooter className="flex flex-col sm:flex-row gap-2 pt-4 p-3 border-t bg-muted/20">
           <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnected}>
             <UserPlus className="mr-2 h-4 w-4" /> {isConnected ? 'Connected' : 'Connect'}
           </Button>
           <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
-          <Button 
-            size="sm"
-            variant={isBlocked ? "secondary" : "destructive"} 
-            className="w-full sm:flex-1" 
-            onClick={handleBlockToggle}
-          >
-            {isBlocked ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
-            {isBlocked ? 'Unblock' : 'Block'}
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button 
+                size="sm"
+                variant={isBlocked ? "secondary" : "destructive"} 
+                className="w-full sm:flex-1"
+              >
+                {isBlocked ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
+                {isBlocked ? 'Unblock' : 'Block'}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center">
+                  <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/> 
+                  {isBlocked ? 'Unblock User?' : 'Block User?'}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {isBlocked 
+                    ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again.`
+                    : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
+                  }
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={performBlockToggle} 
+                  className={!isBlocked ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
+                >
+                  {isBlocked ? 'Unblock' : 'Block'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardFooter>
       )}
     </Card>
   );
 }
-

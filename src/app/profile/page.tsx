@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { ProfileForm } from '@/components/profile/profile-form';
 import { UserPostsList } from '@/components/profile/user-posts-list';
@@ -15,38 +15,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { mockCurrentUser } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { ChevronDown, UserCircle, Edit3, ListChecks, Settings } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/components/auth/auth-provider'; // Import useAuth
 
 type ProfileSection = "view" | "edit" | "posts";
 
-// Simulate fetching current user data
-async function getCurrentUser(): Promise<User> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(mockCurrentUser);
-    }, 200);
-  });
-}
-
 export default function ProfilePage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user: authUser, loading: authLoading } = useAuth(); // Get user from AuthProvider
   const [activeSection, setActiveSection] = useState<ProfileSection>("view");
   const router = useRouter();
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      setIsLoading(true);
-      const fetchedUser = await getCurrentUser();
-      setUser(fetchedUser);
-      setIsLoading(false);
-    };
-    fetchUser();
-  }, []);
 
   const sectionTitles: Record<ProfileSection, string> = {
     view: "My Profile",
@@ -54,7 +34,7 @@ export default function ProfilePage() {
     posts: "My Posts"
   };
 
-  if (isLoading || !user) {
+  if (authLoading) {
     return (
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">
@@ -64,6 +44,12 @@ export default function ProfilePage() {
         <CardSkeleton />
       </div>
     );
+  }
+
+  if (!authUser) {
+    // This case should ideally be handled by AuthProvider redirecting to /signin
+    // router.push('/signin'); // Or show a message, but AuthProvider should take precedence
+    return <div className="text-center p-10">Please sign in to view your profile.</div>; 
   }
 
   return (
@@ -100,7 +86,7 @@ export default function ProfilePage() {
         </DropdownMenu>
       </div>
 
-      {activeSection === "view" && <UserProfileCard user={user} />}
+      {activeSection === "view" && <UserProfileCard user={authUser} />}
       
       {activeSection === "edit" && (
         <Card className="shadow-lg">
@@ -108,7 +94,7 @@ export default function ProfilePage() {
             <CardTitle>Edit Your Profile</CardTitle>
           </CardHeader>
           <CardContent>
-            <ProfileForm user={user} />
+            <ProfileForm user={authUser} />
           </CardContent>
         </Card>
       )}
@@ -119,7 +105,7 @@ export default function ProfilePage() {
             <CardTitle>Manage Your Posts</CardTitle>
           </CardHeader>
           <CardContent>
-            <UserPostsList userId={user.id} />
+            <UserPostsList userId={authUser.id} />
           </CardContent>
         </Card>
       )}

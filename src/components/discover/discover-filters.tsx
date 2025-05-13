@@ -6,11 +6,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Filter, RotateCcw } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Filter, RotateCcw, Search } from "lucide-react";
 
 export const discoverFiltersSchema = z.object({
   searchTerm: z.string().optional(),
@@ -44,61 +43,71 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
   }
 
   return (
-    <Card className="mb-8 shadow-md">
-      <CardHeader>
-        <CardTitle className="text-lg">Filter Students</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Card className="mb-8 shadow-sm">
+      <CardContent className="p-4">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
               name="searchTerm"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Search Students</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Alice, AI, Computer Science, Hiking" {...field} />
-                  </FormControl>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <FormControl>
+                      <Input 
+                        placeholder="Search by name, interest, domain..." 
+                        {...field} 
+                        className="pl-10 text-base md:text-sm" // Ensure consistent text size
+                      />
+                    </FormControl>
+                  </div>
+                  <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="domain"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Specific Domain</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Computer Science" {...field} />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="radius"
-              render={({ field: { onChange, value, ...restField } }) => (
-                <FormItem>
-                  <FormLabel>Within Radius: {value} km</FormLabel>
-                  <FormControl>
-                    <Slider
-                      defaultValue={[value || 10]}
-                      max={100}
-                      min={1}
-                      step={1}
-                      onValueChange={(vals) => onChange(vals[0])}
-                      {...restField}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <div className="flex flex-col sm:flex-row gap-2 justify-end">
-              <Button type="button" variant="outline" onClick={handleReset}>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="domain"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-muted-foreground">Domain</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Computer Science" {...field} className="text-base md:text-sm"/>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="radius"
+                render={({ field: { onChange, value, ...restField } }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-muted-foreground">Radius: {value || 10} km</FormLabel>
+                    <FormControl>
+                      <Slider
+                        defaultValue={[value || 10]}
+                        max={100}
+                        min={1}
+                        step={1}
+                        onValueChange={(vals) => onChange(vals[0])}
+                        {...restField}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            
+            <div className="flex flex-col sm:flex-row gap-2 justify-end pt-2">
+              <Button type="button" variant="ghost" onClick={handleReset} size="sm">
                 <RotateCcw className="mr-2 h-4 w-4" /> Reset
               </Button>
-              <Button type="submit">
+              <Button type="submit" size="sm">
                 <Filter className="mr-2 h-4 w-4" /> Apply Filters
               </Button>
             </div>

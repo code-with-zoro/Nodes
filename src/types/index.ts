@@ -19,6 +19,16 @@ export interface User {
 
 export type PostType = 'thought' | 'idea' | 'photo' | 'general';
 
+export interface Comment {
+  id: string;
+  postId: string;
+  userId: string;
+  userName: string;
+  userAvatarUrl: string;
+  content: string;
+  timestamp: string; // ISO string
+}
+
 export interface Post {
   id: string;
   userId: string;
@@ -28,6 +38,7 @@ export interface Post {
   timestamp: string; // ISO string
   likes: number;
   commentsCount: number;
+  comments?: Comment[]; // Array of comments for this post
   postType?: PostType; // To distinguish between thought, idea, photo etc.
   title?: string; // Optional: For ideas or articles
   imageUrl?: string; // Optional: For photo posts

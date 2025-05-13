@@ -1,4 +1,4 @@
-import type { User, Post, Chat, Message, Notification } from '@/types';
+import type { User, Post, Chat, Message, Notification, Comment } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2 } from 'lucide-react'; // Added Users2
 
 export const mockUsers: User[] = [
@@ -75,6 +75,41 @@ const otherUser = mockUsers[2];
 const anotherUser = mockUsers[3]; 
 const yetAnotherUser = mockUsers[4];
 
+export const mockComments: { [postId: string]: Comment[] } = {
+  'post1': [
+    {
+      id: 'comment1-1',
+      postId: 'post1',
+      userId: mockCurrentUser.id,
+      userName: mockCurrentUser.name,
+      userAvatarUrl: mockCurrentUser.avatarUrl,
+      content: 'This looks incredible, Bob! What material did you use?',
+      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'comment1-2',
+      postId: 'post1',
+      userId: otherUser.id,
+      userName: otherUser.name,
+      userAvatarUrl: otherUser.avatarUrl,
+      content: 'Wow, impressive work!',
+      timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+    },
+  ],
+  'post2': [
+    {
+      id: 'comment2-1',
+      postId: 'post2',
+      userId: friendUser.id,
+      userName: friendUser.name,
+      userAvatarUrl: friendUser.avatarUrl,
+      content: 'Fascinating! I\'ve been reading a bit about quantum entanglement. Any good resources you recommend?',
+      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+    },
+  ],
+};
+
+
 export const mockPosts: Post[] = [
   {
     id: 'post1',
@@ -86,7 +121,8 @@ export const mockPosts: Post[] = [
     content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation', // Caption for photo
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
-    commentsCount: 3,
+    commentsCount: mockComments['post1']?.length || 0,
+    comments: mockComments['post1'] || [],
   },
   {
     id: 'post2',
@@ -97,7 +133,8 @@ export const mockPosts: Post[] = [
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
-    commentsCount: 8,
+    commentsCount: mockComments['post2']?.length || 0,
+    comments: mockComments['post2'] || [],
   },
   {
     id: 'post3',
@@ -109,7 +146,8 @@ export const mockPosts: Post[] = [
     content: 'The pen is mightier than the sword, but a good cup of coffee helps too. #writing #creativity. Thinking of starting a book club focused on classic literature.',
     timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     likes: 30,
-    commentsCount: 5,
+    commentsCount: 0,
+    comments: [],
   },
   {
     id: 'post4',
@@ -121,7 +159,8 @@ export const mockPosts: Post[] = [
     content: 'Behind the scenes of our latest marketing campaign shoot! #marketing #branding',
     timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
     likes: 45,
-    commentsCount: 12,
+    commentsCount: 0,
+    comments: [],
   },
 ];
 

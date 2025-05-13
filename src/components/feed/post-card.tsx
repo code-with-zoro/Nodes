@@ -1,30 +1,39 @@
 
 "use client";
-import type { Post, User } from '@/types';
+import type { Post, User, Comment } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { ThumbsUp, MessageCircle, Share2, User as UserIcon } from 'lucide-react';
+import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
-import { useAuth } from '@/components/auth/auth-provider'; // To get current user
+import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
-import { mockUsers } from '@/lib/mock-data';
+import { mockUsers, mockComments as globalMockComments } from '@/lib/mock-data'; // Import globalMockComments
+import { CommentListItem } from './comment-list-item';
+import { CommentInput } from './comment-input';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 interface PostCardProps {
   post: Post;
 }
 
-export function PostCard({ post }: PostCardProps) {
+export function PostCard({ post: initialPost }: PostCardProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
+  const [post, setPost] = useState<Post>(initialPost);
   const [isLiked, setIsLiked] = useState(false);
   const [currentLikes, setCurrentLikes] = useState(post.likes);
   const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
+  const [showComments, setShowComments] = useState(false);
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || []);
+
 
   const getInitials = (name: string) => {
     if (!name) return '?';
@@ -33,16 +42,19 @@ export function PostCard({ post }: PostCardProps) {
   };
 
   useEffect(() => {
-    // Find author details from mockUsers
-    const author = mockUsers.find(u => u.id === post.userId);
+    setPost(initialPost);
+    setCurrentLikes(initialPost.likes);
+    setPostComments(initialPost.comments || globalMockComments[initialPost.id] || []);
+
+    const author = mockUsers.find(u => u.id === initialPost.userId);
     setAuthorDetails(author);
 
     if (currentUser) {
       const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
       const likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
-      setIsLiked(likedPosts.includes(post.id));
+      setIsLiked(likedPosts.includes(initialPost.id));
     }
-  }, [currentUser, post.id, post.userId]);
+  }, [currentUser, initialPost]);
 
   const handleLikeToggle = () => {
     if (!currentUser) {
@@ -58,23 +70,55 @@ export function PostCard({ post }: PostCardProps) {
     let likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
 
     if (isLiked) {
-      // Unlike
       likedPosts = likedPosts.filter(id => id !== post.id);
       setIsLiked(false);
       setCurrentLikes(prev => prev - 1);
-      toast({
-        description: "Post unliked.",
-      });
+      toast({ description: "Post unliked." });
     } else {
-      // Like
       likedPosts.push(post.id);
       setIsLiked(true);
       setCurrentLikes(prev => prev + 1);
-       toast({
-        description: "Post liked!",
-      });
+      toast({ description: "Post liked!" });
     }
     localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
+    // Note: In a real app, post.likes would be updated on the server and refetched or optimistic UI update confirmed.
+  };
+
+  const handleCommentSubmit = async (commentText: string) => {
+    if (!currentUser) {
+      toast({ title: "Authentication Required", description: "Please sign in to comment.", variant: "destructive" });
+      return;
+    }
+    setIsSubmittingComment(true);
+    
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 700));
+
+    const newComment: Comment = {
+      id: `comment-${post.id}-${Date.now()}`,
+      postId: post.id,
+      userId: currentUser.id,
+      userName: currentUser.name || currentUser.displayName || "Anonymous",
+      userAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/40/40`,
+      content: commentText,
+      timestamp: new Date().toISOString(),
+    };
+
+    // Update mock data (simulating backend update)
+    if (!globalMockComments[post.id]) {
+      globalMockComments[post.id] = [];
+    }
+    globalMockComments[post.id].push(newComment);
+    
+    setPostComments(prevComments => [...prevComments, newComment]);
+    setPost(prevPost => ({ ...prevPost, commentsCount: (prevPost.commentsCount || 0) + 1 }));
+
+
+    setIsSubmittingComment(false);
+    toast({
+      title: "Comment Posted",
+      description: "Your comment has been added.",
+    });
   };
   
   return (
@@ -142,16 +186,38 @@ export function PostCard({ post }: PostCardProps) {
         )}
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
       </CardContent>
-      <CardFooter className="p-4 pt-2 border-t flex justify-between">
-        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
-          <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
-        </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-          <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount} Comments
-        </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-          <Share2 className="mr-2 h-4 w-4" /> Share
-        </Button>
+      <CardFooter className="p-4 pt-2 border-t flex-col items-stretch">
+        <div className="flex justify-between">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
+            <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
+            </Button>
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
+                <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0} Comments
+                {showComments ? <ChevronUp className="ml-1 h-4 w-4" /> : <ChevronDown className="ml-1 h-4 w-4" />}
+            </Button>
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
+            <Share2 className="mr-2 h-4 w-4" /> Share
+            </Button>
+        </div>
+        {showComments && (
+          <div className="mt-4 pt-4 border-t">
+            <h4 className="text-sm font-semibold mb-2 text-foreground">Comments</h4>
+            {postComments.length > 0 ? (
+              <div className="space-y-1 max-h-60 overflow-y-auto pr-2"> {/* Added scroll for many comments */}
+                {postComments.map(comment => (
+                  <CommentListItem key={comment.id} comment={comment} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-2">No comments yet. Be the first to comment!</p>
+            )}
+            <CommentInput 
+              postId={post.id} 
+              onCommentSubmit={handleCommentSubmit}
+              isSubmitting={isSubmittingComment} 
+            />
+          </div>
+        )}
       </CardFooter>
     </Card>
   );

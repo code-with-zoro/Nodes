@@ -1,8 +1,10 @@
 
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AppearanceForm } from "@/components/settings/appearance-form";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { LikedPostsList } from "@/components/settings/liked-posts-list"; // Added import
 import { mockCurrentUser } from "@/lib/mock-data";
 import type { User } from "@/types";
 import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan } from 'lucide-react';
@@ -69,7 +71,8 @@ export default async function SettingsPage() {
               <CardDescription>Manage posts you have liked.</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground">A list of posts you have liked will appear here. This feature is under development.</p>
+              {/* Replace placeholder with LikedPostsList component */}
+              <LikedPostsList />
             </CardContent>
           </Card>
         </TabsContent>
@@ -88,3 +91,4 @@ export default async function SettingsPage() {
     </div>
   );
 }
+

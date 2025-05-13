@@ -1,3 +1,5 @@
+
+"use client";
 import type { Post } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -5,15 +7,69 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ThumbsUp, MessageCircle, Share2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/components/auth/auth-provider'; // To get current user
+import { useToast } from '@/hooks/use-toast';
+
 
 interface PostCardProps {
   post: Post;
 }
 
 export function PostCard({ post }: PostCardProps) {
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
+  const [isLiked, setIsLiked] = useState(false);
+  const [currentLikes, setCurrentLikes] = useState(post.likes);
+
   const getInitials = (name: string) => {
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
+  };
+
+  useEffect(() => {
+    if (currentUser) {
+      const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
+      const likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
+      setIsLiked(likedPosts.includes(post.id));
+    }
+  }, [currentUser, post.id]);
+
+  const handleLikeToggle = () => {
+    if (!currentUser) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to like posts.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
+    let likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
+
+    if (isLiked) {
+      // Unlike
+      likedPosts = likedPosts.filter(id => id !== post.id);
+      setIsLiked(false);
+      setCurrentLikes(prev => prev - 1);
+      toast({
+        description: "Post unliked.",
+      });
+    } else {
+      // Like
+      likedPosts.push(post.id);
+      setIsLiked(true);
+      setCurrentLikes(prev => prev + 1);
+       toast({
+        description: "Post liked!",
+      });
+    }
+    localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
+    // In a real app, you would also send this update to the backend.
+    // For mock purposes, we update `post.likes` if you want it to persist across card remounts *within session*
+    // but localStorage is the primary source of truth for "isLiked" by current user.
+    // post.likes = currentLikes; // This won't persist in mockPosts globally unless managed outside.
   };
   
   return (
@@ -48,8 +104,8 @@ export function PostCard({ post }: PostCardProps) {
         <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
       </CardContent>
       <CardFooter className="p-4 pt-2 border-t flex justify-between">
-        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
-          <ThumbsUp className="mr-2 h-4 w-4" /> {post.likes} Likes
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
+          <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes} Likes
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary">
           <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount} Comments
@@ -61,3 +117,4 @@ export function PostCard({ post }: PostCardProps) {
     </Card>
   );
 }
+

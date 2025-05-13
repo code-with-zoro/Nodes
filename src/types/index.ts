@@ -31,10 +31,11 @@ export interface Post {
   postType?: PostType; // To distinguish between thought, idea, photo etc.
   title?: string; // Optional: For ideas or articles
   imageUrl?: string; // Optional: For photo posts
+  isLiked?: boolean; // Optional: To track if the current user liked this post
 }
 
 export interface Message {
-  id: string;
+  id:string;
   chatId: string;
   senderId: string;
   senderName: string;

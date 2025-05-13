@@ -1,26 +1,24 @@
 
-"use client"; // Make this a client component to use hooks and localStorage
+"use client"; 
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts, mockCurrentUser as staticMockCurrentUser } from '@/lib/mock-data'; // Renamed to avoid conflict
+import { mockPosts as initialMockPosts, mockCurrentUser as staticMockCurrentUser } from '@/lib/mock-data'; 
 import type { Post } from '@/types';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Simulate fetching posts. In a real app, this would be an API call.
 async function getPosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
+  // Directly use the potentially mutated mockPosts from the module
+  const { mockPosts } = await import('@/lib/mock-data'); 
   return new Promise((resolve) => {
     setTimeout(() => {
-      let postsToDisplay = [...mockPosts];
+      let postsToDisplay = [...mockPosts]; // Use the current state of mockPosts
       if (blockedUserIds && blockedUserIds.length > 0) {
         postsToDisplay = postsToDisplay.filter(post => !blockedUserIds.includes(post.userId));
       }
-      // Optionally, filter out current user's own posts if home feed is for others,
-      // or implement logic for "friends only" etc.
-      // For now, just sort and return.
       resolve(postsToDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 500); // Simulate network delay
+    }, 100); // Reduced delay for faster updates
   });
 }
 
@@ -49,21 +47,30 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchPosts();
-  }, [fetchPosts]); // fetchPosts dependency includes currentUser.id and blockedIds
+  }, [fetchPosts]); 
 
-  // Listener for storage changes to update blocked IDs
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
         const updatedBlockedIds = JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
         setBlockedIds(updatedBlockedIds);
+        // fetchPosts will be re-triggered due to blockedIds dependency change
       }
     };
+
+    const handleMockPostsUpdated = () => {
+        fetchPosts();
+    };
+
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('mockPostsUpdated', handleMockPostsUpdated);
+
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
     };
-  }, [currentUser]);
+  }, [currentUser, fetchPosts]);
+
 
   if (isLoading) {
     return (
@@ -79,7 +86,6 @@ export default function HomePage() {
   return (
     <div className="max-w-2xl mx-auto">
       <h1 className="text-3xl font-bold mb-8 text-foreground">Home</h1>
-      {/* CreatePostForm has been moved to its own page /create-post */}
       <div className="space-y-6">
         {posts.map((post) => (
           <PostCard key={post.id} post={post} />

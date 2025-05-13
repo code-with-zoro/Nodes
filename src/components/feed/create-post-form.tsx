@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,8 +12,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Send, PenSquare, Lightbulb, Image as ImageIcon } from "lucide-react";
-import type { PostType } from "@/types";
+import type { Post, PostType } from "@/types";
 import { useState } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { addMockPost } from "@/lib/mock-data";
+import { useRouter } from "next/navigation";
 
 const createPostSchema = z.object({
   postType: z.enum(["thought", "idea", "photo"]),
@@ -48,6 +52,8 @@ type CreatePostFormValues = z.infer<typeof createPostSchema>;
 
 export function CreatePostForm() {
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<PostType>("thought");
 
   const form = useForm<CreatePostFormValues>({
@@ -62,63 +68,105 @@ export function CreatePostForm() {
   });
 
   const onSubmit = async (values: CreatePostFormValues) => {
+    if (!currentUser) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to create a post.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    let toastMessage = "Post Created!";
-    let postDetails = {};
+    let newPost: Post;
+    const photoFile = values.photo?.[0];
 
     switch(values.postType) {
       case "thought":
-        toastMessage = "Thought Shared!";
-        postDetails = { type: values.postType, content: values.content };
+        newPost = {
+          id: `post-${Date.now()}`,
+          userId: currentUser.id,
+          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
+          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
+          content: values.content || "",
+          timestamp: new Date().toISOString(),
+          likes: 0,
+          commentsCount: 0,
+          comments: [],
+          postType: "thought",
+        };
         break;
       case "idea":
-        toastMessage = "Idea Shared!";
-        postDetails = { type: values.postType, title: values.ideaTitle, description: values.ideaDescription };
+        newPost = {
+          id: `post-${Date.now()}`,
+          userId: currentUser.id,
+          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
+          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
+          title: values.ideaTitle || "Untitled Idea",
+          content: values.ideaDescription || "",
+          timestamp: new Date().toISOString(),
+          likes: 0,
+          commentsCount: 0,
+          comments: [],
+          postType: "idea",
+        };
         break;
       case "photo":
-        toastMessage = "Photo Shared!";
-        // In a real app, upload values.photo[0] and get a URL
-        const photoFile = values.photo?.[0];
-        postDetails = { type: values.postType, photo: photoFile?.name, caption: values.content };
+        newPost = {
+          id: `post-${Date.now()}`,
+          userId: currentUser.id,
+          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
+          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
+          content: values.content || "", // Caption
+          imageUrl: photoFile ? `https://picsum.photos/seed/${Date.now()}/600/400` : undefined,
+          timestamp: new Date().toISOString(),
+          likes: 0,
+          commentsCount: 0,
+          comments: [],
+          postType: "photo",
+        };
         break;
+      default:
+        toast({ title: "Error", description: "Invalid post type.", variant: "destructive"});
+        return;
     }
 
-    console.log("New post created:", postDetails, values);
+    addMockPost(newPost);
+
     toast({
-      title: toastMessage,
+      title: `${values.postType.charAt(0).toUpperCase() + values.postType.slice(1)} Shared!`,
       description: "Your content has been shared with the community.",
       variant: "default",
     });
     form.reset({
-      postType: activeTab, // Reset to current tab type
+      postType: activeTab, 
       content: "",
       ideaTitle: "",
       ideaDescription: "",
       photo: undefined,
     });
-    // If there's a file input, it might need manual reset if RHF doesn't clear it.
     const fileInput = document.getElementById('photo-input') as HTMLInputElement | null;
     if (fileInput) fileInput.value = '';
+
+    router.push('/'); // Navigate to home page to see the new post
   };
 
   const handleTabChange = (value: string) => {
     const newTab = value as PostType;
     setActiveTab(newTab);
     form.setValue("postType", newTab);
-     // Clear relevant fields when switching tabs to avoid validation errors from other tabs
     if (newTab === 'thought') {
       form.resetField("ideaTitle");
       form.resetField("ideaDescription");
       form.resetField("photo");
     } else if (newTab === 'idea') {
-      form.resetField("content"); // Clear thought/caption content
+      form.resetField("content");
       form.resetField("photo");
     } else if (newTab === 'photo') {
       form.resetField("ideaTitle");
       form.resetField("ideaDescription");
-      // content field is used for caption in photo, so don't clear it unless explicitly needed
     }
   }
 
@@ -217,7 +265,7 @@ export function CreatePostForm() {
                 />
                 <FormField
                   control={form.control}
-                  name="content" // Re-using 'content' for photo caption
+                  name="content" 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Caption (Optional)</FormLabel>
@@ -237,7 +285,7 @@ export function CreatePostForm() {
           </Tabs>
           
           <CardFooter className="flex justify-end pt-0">
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !currentUser}>
               <Send className="mr-2 h-4 w-4" />
               {form.formState.isSubmitting ? "Posting..." : "Post"}
             </Button>
@@ -247,3 +295,4 @@ export function CreatePostForm() {
     </Card>
   );
 }
+

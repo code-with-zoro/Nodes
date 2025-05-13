@@ -4,9 +4,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import { Button } from '@/components/ui/button';
-import { mockPosts as allMockPosts, mockCurrentUser } from '@/lib/mock-data'; // Use mockCurrentUser to get posts
 import type { Post } from '@/types';
-import { Trash2, Edit, AlertTriangle } from 'lucide-react';
+import { Trash2, Edit, ListChecks } from 'lucide-react'; 
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,20 +19,23 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
+
 
 interface UserPostsListProps {
   userId: string;
 }
 
-// Simulate fetching user's posts
 async function getUserPosts(userId: string): Promise<Post[]> {
+  // Import mockPosts dynamically to get the latest mutated version
+  const { mockPosts } = await import('@/lib/mock-data');
   return new Promise((resolve) => {
     setTimeout(() => {
-      const userPosts = allMockPosts
+      const userPosts = mockPosts 
         .filter(post => post.userId === userId)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(userPosts);
-    }, 500);
+    }, 100); // Reduced delay for faster updates
   });
 }
 
@@ -51,27 +53,51 @@ export function UserPostsList({ userId }: UserPostsListProps) {
 
   useEffect(() => {
     fetchPosts();
+
+    const handleMockPostsUpdated = () => {
+        fetchPosts();
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener('mockPostsUpdated', handleMockPostsUpdated);
+    }
+    
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
+      }
+    };
   }, [fetchPosts]);
 
   const handleDeletePost = async (postId: string) => {
-    // Simulate API call for deletion
-    await new Promise(resolve => setTimeout(resolve, 500));
+    // This is a mock deletion. In a real app, call an API.
+    // For mock data, we'll filter it out from the global mockPosts array.
+    const { mockPosts, addMockPost } = await import('@/lib/mock-data');
+    const updatedMockPosts = mockPosts.filter(p => p.id !== postId);
+    // To make this change global for other components, we might need to re-assign mockPosts
+    // This is a hack for mock data. A real backend/state management would handle this better.
+    // For now, we'll update the local state and dispatch the event.
+    
+    // Reflect change in global mock data (very hacky for demo)
+    let globalMP = await import('@/lib/mock-data');
+    globalMP.mockPosts = updatedMockPosts;
+
+
     setPosts(prevPosts => prevPosts.filter(post => post.id !== postId));
     toast({
       title: "Post Deleted",
       description: "Your post has been successfully deleted.",
       variant: "default",
     });
-    // In a real app, you would also update `allMockPosts` or refetch if it's a global store.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent('mockPostsUpdated')); // Notify other components
+    }
   };
 
   const handleEditPost = (postId: string) => {
-    // Placeholder for edit functionality
     toast({
       title: "Edit Post",
       description: `Editing post ${postId} is not yet implemented.`,
     });
-    // router.push(`/edit-post/${postId}`) or open a modal
   };
 
   if (isLoading) {
@@ -90,8 +116,8 @@ export function UserPostsList({ userId }: UserPostsListProps) {
         <ListChecks className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
         <p className="text-xl font-semibold text-foreground">No Posts Yet</p>
         <p className="text-muted-foreground">You haven't shared any thoughts, ideas, or photos.</p>
-        <Button variant="link" className="mt-2" onClick={() => {/* TODO: Navigate to create post page */}}>
-          Create Your First Post
+        <Button variant="link" className="mt-2" asChild>
+          <Link href="/create-post">Create Your First Post</Link>
         </Button>
       </div>
     );
@@ -102,6 +128,8 @@ export function UserPostsList({ userId }: UserPostsListProps) {
       {posts.map((post) => (
         <div key={post.id} className="relative group">
           <PostCard post={post} />
+          {/* Edit/Delete controls only if this list is for the current user's posts */}
+          {/* We assume UserPostsList on profile page is for the current user */}
           <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 p-1 bg-card/80 backdrop-blur-sm rounded-md">
             <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-blue-100 dark:hover:bg-blue-800" onClick={() => handleEditPost(post.id)}>
               <Edit className="h-4 w-4 text-blue-600 dark:text-blue-400" />

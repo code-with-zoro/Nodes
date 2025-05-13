@@ -1,5 +1,5 @@
 import type { User, Post, Chat, Message, Notification, Comment } from '@/types';
-import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2 } from 'lucide-react'; // Added Users2
+import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
 
 export const mockUsers: User[] = [
   {
@@ -110,7 +110,7 @@ export const mockComments: { [postId: string]: Comment[] } = {
 };
 
 
-export const mockPosts: Post[] = [
+export let mockPosts: Post[] = [ // Made mockPosts mutable with let
   {
     id: 'post1',
     userId: friendUser.id,
@@ -163,6 +163,13 @@ export const mockPosts: Post[] = [
     comments: [],
   },
 ];
+
+export function addMockPost(newPost: Post) {
+  mockPosts.unshift(newPost); // Add to the beginning to show newest first
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
+  }
+}
 
 export const mockChats: Chat[] = [
   {
@@ -243,8 +250,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif1',
     actor: friendUser, 
-    message: `liked your post: "${mockPosts[1].content.substring(0, 30)}..."`,
-    targetLink: `/posts/${mockPosts[1].id}`,
+    message: `liked your post: "${mockPosts[1]?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'friend_activity',
@@ -254,7 +261,7 @@ export const mockNotifications: Notification[] = [
     id: 'notif2',
     actor: otherUser, 
     message: `started following you.`,
-    targetLink: `/profile/${otherUser.id}`,
+    targetLink: `/user/${otherUser.id}`,
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), 
     isRead: true,
     category: 'general',
@@ -263,8 +270,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif3',
     actor: friendUser, 
-    message: `commented: "Great insights!" on your post: "${mockPosts[1].content.substring(0, 25)}..."`,
-    targetLink: `/posts/${mockPosts[1].id}/comments/commentXYZ`,
+    message: `commented: "Great insights!" on your post: "${mockPosts[1]?.content?.substring(0, 25) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}/comments/commentXYZ`, // Assuming a specific comment link structure
     timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'friend_activity',
@@ -273,8 +280,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif4',
     actor: anotherUser, 
-    message: `liked your post: "${mockPosts[1].content.substring(0, 30)}..."`,
-    targetLink: `/posts/${mockPosts[1].id}`,
+    message: `liked your post: "${mockPosts[1]?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts[1]?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), 
     isRead: true,
     category: 'general',
@@ -293,7 +300,7 @@ export const mockNotifications: Notification[] = [
     id: 'notif6',
     actor: yetAnotherUser, 
     message: `sent you a friend request.`,
-    targetLink: `/profile/${yetAnotherUser.id}/requests`, 
+    targetLink: `/profile/${yetAnotherUser.id}/requests`, // Assuming a specific request link structure
     timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
     isRead: false,
     category: 'general',

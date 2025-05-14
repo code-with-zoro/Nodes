@@ -365,6 +365,12 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
             </CardContent>
           </Card>
         )}
+        {!isCurrentUserProfile && !user.isVerified && isPageContext && (
+          <div className="mt-4 flex items-center gap-2 p-3 rounded-md border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>This user has not completed identity verification.</span>
+          </div>
+        )}
 
       </CardContent>
 
@@ -448,3 +454,4 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     </Card>
   );
 }
+

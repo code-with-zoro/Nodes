@@ -38,7 +38,9 @@ async function getUserPosts(userId: string, blockedUserIds: string[]): Promise<P
 
 export default function UserProfilePage() {
   const router = useRouter();
-  const { userId } = useParams() as { userId: string };
+  const paramsFromHook = useParams();
+  const plainParams = { ...paramsFromHook };
+  const userId = plainParams.userId as string;
   const { user: currentUser } = useAuth();
 
   const [user, setUser] = useState<User | null>(null);

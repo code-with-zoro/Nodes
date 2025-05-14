@@ -30,7 +30,9 @@ async function getChatMessages(chatId: string): Promise<Message[]> {
 
 export default function ChatPage() {
   const router = useRouter();
-  const { chatId } = useParams() as { chatId: string };
+  const paramsFromHook = useParams();
+  const plainParams = { ...paramsFromHook };
+  const chatId = plainParams.chatId as string;
 
   const [chatDetails, setChatDetails] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);

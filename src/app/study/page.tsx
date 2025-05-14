@@ -25,25 +25,41 @@ export default function StudyPage() {
   const [availableDomains, setAvailableDomains] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<string>("practice-questions");
 
+  // Effect 1: Set available domains once on mount
   useEffect(() => {
     const domains = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
     setAvailableDomains(domains);
+  }, []); // Empty dependency array ensures this runs once after initial mount
 
-    if (!selectedDomain && !authLoading) { // Initialize only if selectedDomain is not set and auth is not loading
-      if (currentUser) {
-        // If user's specific domain has questions, select it. Otherwise, select "All Domains".
-        if (domains.includes(currentUser.domain)) {
+  // Effect 2: Set initial or update selectedDomain based on user, auth status, and available domains
+  useEffect(() => {
+    if (authLoading || availableDomains.length === 0) {
+      // Wait for auth to resolve and domains to be available before setting selectedDomain
+      return;
+    }
+
+    if (currentUser) {
+      // If user has a domain and it's in the available list, select it
+      if (currentUser.domain && availableDomains.includes(currentUser.domain)) {
+        if (selectedDomain !== currentUser.domain) {
           setSelectedDomain(currentUser.domain);
-        } else {
-          setSelectedDomain(ALL_DOMAINS_OPTION); 
         }
-      } else if (domains.length > 0) { // If not logged in, default to All if domains exist
+      } else {
+        // User's domain isn't available or user has no domain, default to "all"
+        if (selectedDomain !== ALL_DOMAINS_OPTION) {
+          setSelectedDomain(ALL_DOMAINS_OPTION);
+        }
+      }
+    } else { // Not logged in
+      // Default to "all" domains if not already set
+      if (selectedDomain !== ALL_DOMAINS_OPTION) {
         setSelectedDomain(ALL_DOMAINS_OPTION);
       }
     }
-  }, [currentUser, selectedDomain, authLoading, availableDomains]);
+  }, [currentUser, authLoading, availableDomains, selectedDomain]); // Rerun if these change
 
 
+  // Effect 3: Filter questions based on selectedDomain
   useEffect(() => {
     if (selectedDomain === ALL_DOMAINS_OPTION) {
         setDomainSpecificQuestions(mockStudyQuestions);
@@ -51,13 +67,13 @@ export default function StudyPage() {
       const filtered = mockStudyQuestions.filter(q => q.domain === selectedDomain);
       setDomainSpecificQuestions(filtered);
     } else {
-      // If no domain is selected (e.g. initially before useEffect sets one), show all or none
-      // For consistency, let's default to all if selectedDomain is undefined here as well
+      // If selectedDomain is undefined (e.g., during initial load before Effect 2 runs),
+      // default to showing all questions or an empty list. Showing all is consistent.
       setDomainSpecificQuestions(mockStudyQuestions);
     }
   }, [selectedDomain]);
 
-  if (authLoading && !selectedDomain) { // Show skeleton if auth is loading AND selectedDomain isn't set yet
+  if (authLoading && !selectedDomain && availableDomains.length === 0) { // Show skeleton if auth is loading AND selectedDomain isn't set yet AND domains not loaded
     return (
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
@@ -173,3 +189,4 @@ export default function StudyPage() {
     </div>
   );
 }
+

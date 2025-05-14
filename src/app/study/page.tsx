@@ -38,42 +38,41 @@ export default function StudyPage() {
       return;
     }
 
-    if (currentUser) {
-      // If user has a domain and it's in the available list, select it
-      if (currentUser.domain && availableDomains.includes(currentUser.domain)) {
-        if (selectedDomain !== currentUser.domain) {
-          setSelectedDomain(currentUser.domain);
-        }
-      } else {
-        // User's domain isn't available or user has no domain, default to "all"
-        if (selectedDomain !== ALL_DOMAINS_OPTION) {
-          setSelectedDomain(ALL_DOMAINS_OPTION);
-        }
-      }
-    } else { // Not logged in
-      // Default to "all" domains if not already set
-      if (selectedDomain !== ALL_DOMAINS_OPTION) {
-        setSelectedDomain(ALL_DOMAINS_OPTION);
-      }
-    }
-  }, [currentUser, authLoading, availableDomains, selectedDomain]); // Rerun if these change
+    let newInitialDomain = ALL_DOMAINS_OPTION; // Default to "all"
 
+    if (currentUser) {
+      // If user has a domain and it's in the available list, set that as the initial/preferred
+      if (currentUser.domain && availableDomains.includes(currentUser.domain)) {
+        newInitialDomain = currentUser.domain;
+      }
+      // If user has no domain or their domain isn't in the list, it stays ALL_DOMAINS_OPTION
+    }
+    // If not logged in, it also stays ALL_DOMAINS_OPTION (already default)
+
+    // This effect's job is to set the domain based on user login status or initial load.
+    // It should not fight with manual selections made by the user via the Select component.
+    // Since this effect does not depend on `selectedDomain`, it won't re-run just because the user made a selection,
+    // thus avoiding a loop.
+    setSelectedDomain(newInitialDomain);
+
+  }, [currentUser, authLoading, availableDomains]); // Dependencies: only the sources of truth for this derived state.
 
   // Effect 3: Filter questions based on selectedDomain
   useEffect(() => {
     if (selectedDomain === ALL_DOMAINS_OPTION) {
         setDomainSpecificQuestions(mockStudyQuestions);
-    } else if (selectedDomain) {
+    } else if (selectedDomain) { // selectedDomain might be undefined initially
       const filtered = mockStudyQuestions.filter(q => q.domain === selectedDomain);
       setDomainSpecificQuestions(filtered);
     } else {
       // If selectedDomain is undefined (e.g., during initial load before Effect 2 runs),
-      // default to showing all questions or an empty list. Showing all is consistent.
+      // the Select component's value prop will default its display to ALL_DOMAINS_OPTION.
+      // So, it's consistent if this also defaults to showing all questions.
       setDomainSpecificQuestions(mockStudyQuestions);
     }
-  }, [selectedDomain]);
+  }, [selectedDomain]); // This effect correctly runs when selectedDomain changes.
 
-  if (authLoading && !selectedDomain && availableDomains.length === 0) { // Show skeleton if auth is loading AND selectedDomain isn't set yet AND domains not loaded
+  if (authLoading && availableDomains.length === 0 && selectedDomain === undefined) { 
     return (
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
@@ -97,8 +96,8 @@ export default function StudyPage() {
         </h1>
         {availableDomains.length > 0 && (
           <Select
-            value={selectedDomain || ALL_DOMAINS_OPTION} // Ensure a value is always provided
-            onValueChange={(value) => setSelectedDomain(value)}
+            value={selectedDomain || ALL_DOMAINS_OPTION} // Ensure a value is always provided for the Select
+            onValueChange={(value) => setSelectedDomain(value)} // User interaction directly sets selectedDomain
           >
             <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
               <SelectValue placeholder="Select a domain..." />

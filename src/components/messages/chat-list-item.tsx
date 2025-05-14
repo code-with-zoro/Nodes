@@ -40,9 +40,9 @@ export function ChatListItem({ chat }: ChatListItemProps) {
           <div className="flex justify-between items-center">
             <p className="font-semibold truncate">{otherParticipant.name}</p>
             {chat.lastMessage && (
-              <p className="text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground"> {/* Changed p to div */}
                 {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
-              </p>
+              </div>
             )}
           </div>
           {chat.lastMessage && (

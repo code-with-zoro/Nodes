@@ -1,3 +1,4 @@
+
 "use client"; // Required for useState, useEffect for managing messages
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -29,8 +30,7 @@ async function getChatMessages(chatId: string): Promise<Message[]> {
 
 export default function ChatPage() {
   const router = useRouter();
-  const params = useParams();
-  const chatId = params.chatId as string;
+  const { chatId } = useParams() as { chatId: string };
 
   const [chatDetails, setChatDetails] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);

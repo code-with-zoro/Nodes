@@ -1,236 +1,217 @@
 
 "use client";
 
-import type { User as FirebaseUser } from "firebase/auth"; 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { 
+  onAuthStateChanged, 
+  GoogleAuthProvider, 
+  signInWithPopup, 
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile as updateFirebaseProfile,
+  signOut,
+  type User as FirebaseUserType 
+} from "firebase/auth";
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
+import type { User } from '@/types';
 import { Skeleton } from "@/components/ui/skeleton";
-import { mockCurrentUser, mockUsers } from "@/lib/mock-data"; 
-import type { User } from '@/types'; // Import the main User type
-
-// Simplified User type for dummy auth, now directly using the main User type
-export interface DummyUser extends User {
-  // Add FirebaseUser specific fields if needed, but mostly rely on User
-  displayName?: string | null;
-  photoURL?: string | null;
-}
-
 
 interface AuthContextType {
-  user: DummyUser | null; 
-  accounts: DummyUser[]; 
+  user: User | null;
   loading: boolean;
+  isFetchingProfile: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (name: string, email: string, password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
-  switchAccount: (userId: string) => Promise<void>;
-  removeAccount: (userId: string) => Promise<void>;
-  addAccountRedirect: () => void; 
-  updateUser: (updatedDetails: Partial<DummyUser>) => Promise<void>; // New function
+  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const DEFAULT_AVATAR_URL = "https://placehold.co/200x200.png";
+const DEFAULT_BACKGROUND_URL = "https://placehold.co/800x300.png";
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<DummyUser | null>(null);
-  const [accounts, setAccounts] = useState<DummyUser[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true); // For Firebase Auth state
+  const [isFetchingProfile, setIsFetchingProfile] = useState(false); // For Firestore profile fetch
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const saveAuthState = useCallback((activeUser: DummyUser | null, userAccounts: DummyUser[]) => {
-    localStorage.setItem("dummyUserList", JSON.stringify(userAccounts));
-    if (activeUser) {
-      localStorage.setItem("activeDummyUserId", activeUser.id);
-    } else {
-      localStorage.removeItem("activeDummyUserId");
+
+  const fetchOrCreateUserProfile = useCallback(async (firebaseUser: FirebaseUserType): Promise<User | null> => {
+    if (!firebaseUser.uid) return null;
+    setIsFetchingProfile(true);
+    const userRef = doc(db, "users", firebaseUser.uid);
+    try {
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        const firestoreData = userSnap.data() as Omit<User, 'id' | 'email' | 'name' | 'avatarUrl'>;
+        return {
+          id: firebaseUser.uid,
+          email: firebaseUser.email || "",
+          name: firebaseUser.displayName || firestoreData.name || "Anonymous User",
+          avatarUrl: firebaseUser.photoURL || firestoreData.avatarUrl || DEFAULT_AVATAR_URL,
+          ...firestoreData,
+        };
+      } else {
+        // New user, create profile in Firestore
+        const newUserProfile: User = {
+          id: firebaseUser.uid,
+          email: firebaseUser.email || "No email provided",
+          name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || "New User",
+          avatarUrl: firebaseUser.photoURL || DEFAULT_AVATAR_URL,
+          backgroundUrl: DEFAULT_BACKGROUND_URL,
+          domain: "General",
+          stream: "General",
+          interests: [],
+          radiusPreference: 10,
+          bio: "Welcome to Nodes!",
+          joinedDate: new Date().toISOString(),
+          isVerified: false,
+        };
+        await setDoc(userRef, { ...newUserProfile, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        return newUserProfile;
+      }
+    } catch (error) {
+      console.error("Error fetching/creating user profile:", error);
+      return null;
+    } finally {
+      setIsFetchingProfile(false);
     }
   }, []);
 
   useEffect(() => {
-    const loadAuthState = () => {
-      setLoading(true);
-      try {
-        const storedUserListString = localStorage.getItem("dummyUserList");
-        const storedUserList: DummyUser[] = storedUserListString ? JSON.parse(storedUserListString) : [];
-        setAccounts(storedUserList);
-
-        const activeUserId = localStorage.getItem("activeDummyUserId");
-        if (activeUserId) {
-          const activeUser = storedUserList.find(u => u.id === activeUserId);
-          setUser(activeUser || null);
-        } else if (storedUserList.length > 0) {
-          setUser(null);
-        }
-      } catch (e) {
-        console.error("Failed to load auth state from localStorage", e);
-        localStorage.removeItem("dummyUserList");
-        localStorage.removeItem("activeDummyUserId");
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setLoading(true); // Initial loading state for auth check
+      if (firebaseUser) {
+        const userProfile = await fetchOrCreateUserProfile(firebaseUser);
+        setUser(userProfile);
+      } else {
+        setUser(null);
       }
-      setTimeout(() => setLoading(false), 500);
-    };
-    loadAuthState();
-  }, []);
+      setLoading(false); // Auth check complete
+    });
+    return () => unsubscribe();
+  }, [fetchOrCreateUserProfile]);
 
   useEffect(() => {
-    if (loading) return;
-    const isAuthPage = pathname === "/signin" || pathname === "/signup";
-    const settingsVerificationPage = pathname === '/settings' && new URLSearchParams(window.location.search).get('tab') === 'verification';
+    if (loading || isFetchingProfile) return; // Wait until auth and profile fetching is done
 
-    if (!user && !isAuthPage && !settingsVerificationPage) { // Allow access to verification tab in settings even if not logged in (for demo)
+    const isAuthPage = pathname === "/signin" || pathname === "/signup";
+    const settingsVerificationPage = pathname === '/settings' && searchParams.get('tab') === 'verification';
+
+    if (!user && !isAuthPage && !settingsVerificationPage) {
       router.push("/signin");
     } else if (user && isAuthPage) {
       router.push("/");
     }
-  }, [user, loading, pathname, router]);
+  }, [user, loading, isFetchingProfile, pathname, router, searchParams]);
 
-  const addOrUpdateUserInAccounts = (newUser: DummyUser, currentAccounts: DummyUser[]): DummyUser[] => {
-    let updatedAccounts = [...currentAccounts];
-    const existingUserIndex = updatedAccounts.findIndex(acc => acc.id === newUser.id || acc.email === newUser.email);
-    if (existingUserIndex > -1) {
-      updatedAccounts[existingUserIndex] = { ...updatedAccounts[existingUserIndex], ...newUser }; 
-    } else {
-      updatedAccounts.push(newUser); 
-    }
-    return updatedAccounts;
-  };
-  
-  const createDummyUserFromEmail = (email: string): DummyUser => {
-    const existingMock = mockUsers.find(u => u.email?.toLowerCase() === email.toLowerCase());
-    if (existingMock) {
-      return { 
-        ...existingMock, 
-        photoURL: existingMock.avatarUrl, 
-        displayName: existingMock.name,
-        isVerified: existingMock.isVerified || false, // Ensure isVerified is initialized
-      } as DummyUser;
-    }
-    const newId = `user-${Date.now()}-${Math.random().toString(36).substring(2,7)}`;
-    return {
-      id: newId,
-      name: email.split('@')[0] || "New User",
-      email: email,
-      avatarUrl: `https://picsum.photos/seed/${newId}/200/200`,
-      backgroundUrl: `https://picsum.photos/seed/${newId}-bg/800/300`,
-      photoURL: `https://picsum.photos/seed/${newId}/200/200`,
-      displayName: email.split('@')[0] || "New User",
-      domain: "General",
-      stream: "General",
-      interests: ["New User Interest"],
-      radiusPreference: 10,
-      bio: "A new user to the platform.",
-      joinedDate: new Date().toISOString(),
-      isVerified: false, // New users are not verified by default
-    };
-  };
-
-  const updateUserInStateAndStorage = (updatedUser: DummyUser) => {
-    setUser(updatedUser);
-    const updatedAccountsList = addOrUpdateUserInAccounts(updatedUser, accounts);
-    setAccounts(updatedAccountsList);
-    saveAuthState(updatedUser, updatedAccountsList);
-  };
 
   const signInWithGoogle = async () => {
-    setLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 700));
-    
-    let googleUser = accounts.find(acc => acc.email === "googleuser@example.com");
-    if (!googleUser) {
-        const mockGoogleUserBase = mockUsers.find(u => u.id === 'user4') || mockUsers[1]; 
-        googleUser = {
-            ...mockGoogleUserBase, // Spread base User fields
-            id: `google-${mockGoogleUserBase.id}`, 
-            email: "googleuser@example.com", // Specific for this dummy Google login
-            displayName: `${mockGoogleUserBase.name} (Google)`, // DummyUser field
-            photoURL: mockGoogleUserBase.avatarUrl, // DummyUser field
-            isVerified: mockGoogleUserBase.isVerified || false,
-        };
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      // User profile creation/fetch handled by onAuthStateChanged
+      router.push("/");
+    } catch (error: any) {
+      console.error("Google Sign-In Error:", error);
+      throw error;
     }
+  };
 
-    updateUserInStateAndStorage(googleUser);
-    setLoading(false);
-    router.push("/");
+  const signUpWithEmail = async (name: string, email: string, password: string) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
+      if (firebaseUser) {
+        await updateFirebaseProfile(firebaseUser, { 
+          displayName: name, 
+          photoURL: DEFAULT_AVATAR_URL 
+        });
+        // Firestore document creation will be handled by onAuthStateChanged -> fetchOrCreateUserProfile
+        // to ensure consistency, especially if onAuthStateChanged fires first.
+        // However, we can pre-emptively call it here if needed, or ensure fetchOrCreate is robust.
+        // For now, rely on onAuthStateChanged.
+      }
+      router.push("/");
+    } catch (error: any) {
+      console.error("Email Sign-Up Error:", error);
+      throw error;
+    }
   };
   
   const signInWithEmail = async (email: string, password: string) => {
-    setLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 700));
-    
-    let signedInUser = accounts.find(acc => acc.email === email);
-    if (!signedInUser) {
-      signedInUser = createDummyUserFromEmail(email);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      // User profile fetch handled by onAuthStateChanged
+      router.push("/");
+    } catch (error: any) {
+      console.error("Email Sign-In Error:", error);
+      throw error;
     }
-    
-    updateUserInStateAndStorage(signedInUser);
-    setLoading(false);
-    router.push("/");
   };
 
   const signOutUser = async () => {
-    setLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 300));
-    setUser(null);
-    localStorage.removeItem("activeDummyUserId");
-    setLoading(false);
-    router.push("/signin");
-  };
-
-  const switchAccount = async (userId: string) => {
-    setLoading(true);
-    const accountToSwitch = accounts.find(acc => acc.id === userId);
-    if (accountToSwitch) {
-      setUser(accountToSwitch);
-      saveAuthState(accountToSwitch, accounts);
-      router.push("/"); 
-    }
-    setLoading(false);
-  };
-
-  const removeAccount = async (userId: string) => {
-    setLoading(true);
-    const updatedAccounts = accounts.filter(acc => acc.id !== userId);
-    setAccounts(updatedAccounts);
-    
-    let newActiveUser: DummyUser | null = null;
-    if (user && user.id === userId) { 
-      newActiveUser = updatedAccounts.length > 0 ? updatedAccounts[0] : null;
-      setUser(newActiveUser);
-    } else {
-      newActiveUser = user; 
-    }
-    saveAuthState(newActiveUser, updatedAccounts);
-    setLoading(false);
-    if (!newActiveUser) { 
-        router.push("/signin");
+    try {
+      await signOut(auth);
+      setUser(null);
+      router.push("/signin");
+    } catch (error: any) {
+      console.error("Sign Out Error:", error);
+      throw error;
     }
   };
 
-  const addAccountRedirect = () => {
-    router.push("/signin");
+  const updateUserProfile = async (updatedDetails: Partial<User>) => {
+    if (!auth.currentUser || !user) {
+      throw new Error("User not authenticated to update profile.");
+    }
+    setIsFetchingProfile(true); // Indicate profile update in progress
+    try {
+      const userRef = doc(db, "users", auth.currentUser.uid);
+      const updatesForFirestore: Partial<User> = { ...updatedDetails };
+      
+      // Prepare updates for Firebase Auth profile (displayName, photoURL)
+      const authProfileUpdates: { displayName?: string | null; photoURL?: string | null } = {};
+      if (updatedDetails.name) authProfileUpdates.displayName = updatedDetails.name;
+      if (updatedDetails.avatarUrl) authProfileUpdates.photoURL = updatedDetails.avatarUrl;
+
+      if (Object.keys(authProfileUpdates).length > 0) {
+        await updateFirebaseProfile(auth.currentUser, authProfileUpdates);
+      }
+      
+      // Remove fields that shouldn't directly overwrite Firebase Auth managed fields in Firestore
+      // id, email are sourced from Firebase Auth user object primarily.
+      // name & avatarUrl are also in Firebase Auth but we store them for consistency/denormalization.
+      delete updatesForFirestore.id; 
+      // delete updatesForFirestore.email; // email shouldn't typically be changed this way
+
+      await updateDoc(userRef, { ...updatesForFirestore, updatedAt: serverTimestamp() });
+      
+      // Update local context state
+      setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
+
+      // Notify components that user data might have changed
+      if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent('userProfileUpdated', { detail: user ? { ...user, ...updatedDetails } : null }));
+      }
+
+    } catch (error: any) {
+      console.error("Error updating user profile:", error);
+      throw error;
+    } finally {
+      setIsFetchingProfile(false);
+    }
   };
 
-  const updateUserContext = async (updatedDetails: Partial<DummyUser>) => {
-    if (!user) return;
-    setLoading(true);
-    const updatedUser = { ...user, ...updatedDetails };
-    updateUserInStateAndStorage(updatedUser);
-    
-    // Also update in the global mockUsers array for consistency if this user came from there
-    const mockUserIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
-    if (mockUserIndex > -1) {
-        mockUsers[mockUserIndex] = { ...mockUsers[mockUserIndex], ...updatedUser } as User;
-    }
-    // Notify components that mock data might have changed
-    if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent('mockUserUpdated', { detail: updatedUser }));
-    }
 
-    setLoading(false);
-  };
-
-
-  if (loading && (pathname !== "/signin" && pathname !== "/signup" && !user) ) {
+  if (loading && !user && (pathname !== "/signin" && pathname !== "/signup") ) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background">
         <Skeleton className="h-12 w-12 rounded-full mb-4" />
@@ -241,9 +222,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
   
   return (
-      <AuthContext.Provider value={{ user, accounts, loading, signInWithGoogle, signInWithEmail, signOutUser, switchAccount, removeAccount, addAccountRedirect, updateUser: updateUserContext }}>
+    <AuthContext.Provider value={{ user, loading: loading || isFetchingProfile, isFetchingProfile, signInWithGoogle, signInWithEmail, signUpWithEmail, signOutUser, updateUserProfile }}>
       {children}
-      </AuthContext.Provider>
+    </AuthContext.Provider>
   );
 }
 
@@ -253,14 +234,4 @@ export const useAuth = (): AuthContextType => {
     throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
-};
-
-// Helper function to ensure mockUser is compatible with DummyUser
-export const adaptMockUserToDummyUser = (mockUser: User): DummyUser => {
-  return {
-    ...mockUser,
-    displayName: mockUser.name, // DummyUser specific
-    photoURL: mockUser.avatarUrl, // DummyUser specific
-    isVerified: mockUser.isVerified || false,
-  };
 };

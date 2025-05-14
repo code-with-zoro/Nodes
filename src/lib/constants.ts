@@ -1,14 +1,19 @@
 
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus, Bookmark, BookOpen, ShieldCheck, Megaphone } from 'lucide-react'; // Added Megaphone
+import { 
+  Home, Users, MessageSquare, UserCircle, Settings, Search, Compass, Bell, 
+  Palette, UserCog, PlusSquare, Users2, Lightbulb, PenSquare, CalendarPlus, 
+  Bookmark, BookOpen, ShieldCheck, Megaphone 
+} from 'lucide-react';
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
   tooltip?: string;
-  onClick?: () => void; // Optional onClick handler
-  subItems?: NavItem[]; // For sub-navigation
+  onClick?: () => void; 
+  subItems?: NavItem[]; 
+  requiresAuth?: boolean; // To conditionally show items based on auth state
 }
 
 export const mainNavItems: NavItem[] = [
@@ -18,6 +23,7 @@ export const mainNavItems: NavItem[] = [
     label: 'Create',
     icon: PlusSquare,
     tooltip: 'Create Content',
+    requiresAuth: true,
     subItems: [
       { href: '/create-post', label: 'New Post', icon: PenSquare, tooltip: 'Share a thought, idea, or photo' },
       { href: '/create-community', label: 'New Community', icon: Users, tooltip: 'Start a new community' },
@@ -26,19 +32,23 @@ export const mainNavItems: NavItem[] = [
   },
   { href: '/search', label: 'Search', icon: Search, tooltip: 'Search Students, Communities, Meetups' },
   { href: '/discover', label: 'Discover', icon: Compass, tooltip: 'Discover Posts' },
-  { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages' },
-  { href: '/connections', label: 'My Connections', icon: Users2, tooltip: 'View Connections' },
-  { href: '/connections/suggest', label: 'Suggest Connections', icon: Lightbulb, tooltip: 'AI Connection Suggestions' },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages', requiresAuth: true },
+  { href: '/connections', label: 'My Connections', icon: Users2, tooltip: 'View Connections', requiresAuth: true },
+  { href: '/connections/suggest', label: 'Suggest Connections', icon: Lightbulb, tooltip: 'AI Connection Suggestions', requiresAuth: true },
   { href: '/study', label: 'Study Hub', icon: BookOpen, tooltip: 'Study Questions & Leaderboard' },
-  { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications' },
+  { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications', requiresAuth: true },
   { href: '/updates', label: 'Updates', icon: Megaphone, tooltip: 'App Updates & News' },
 ];
 
+// User-specific nav items, typically shown when user is logged in
 export const userNavItems: NavItem[] = [
-  { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile' },
+  { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile', requiresAuth: true },
+  { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Account Settings', requiresAuth: true },
+  // Logout is handled by the account options dialog in AppLayout
 ];
 
 
 export const APP_NAME = 'Nodes';
 
+// Exporting icons that might be used in settings or other specific places
 export { Palette, UserCog, Bookmark, ShieldCheck as VerificationIcon };

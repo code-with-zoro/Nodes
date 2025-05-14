@@ -2,11 +2,8 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp, type FirebaseOptions } from "firebase/app";
 import { getAuth } from "firebase/auth";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+import { getFirestore } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -19,8 +16,6 @@ const firebaseConfig: FirebaseOptions = {
 };
 
 // Validate that all required Firebase config values are present
-// Commenting out this validation as Firebase might not be fully configured for dummy auth
-/*
 if (
   !firebaseConfig.apiKey ||
   !firebaseConfig.authDomain ||
@@ -33,31 +28,20 @@ if (
   // It's more informative than the generic Firebase error.
   // Ensure your .env.local file is correctly set up with these values.
   throw new Error(
-    "Firebase configuration is missing. Ensure all NEXT_PUBLIC_FIREBASE_* environment variables are set in your .env.local file."
+    "Firebase configuration is missing. Ensure all NEXT_PUBLIC_FIREBASE_* environment variables are set in your .env.local file. Refer to .env.example if needed."
   );
 }
-*/
 
 // Initialize Firebase
-// Conditional initialization to avoid errors if config is incomplete or during dummy auth mode
 let app;
-let auth;
-
-try {
-    app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-    auth = getAuth(app);
-} catch (error) {
-    console.warn("Firebase initialization failed. This might be expected if using dummy auth or Firebase config is not set. Error:", error);
-    // Provide dummy objects if initialization fails, so the rest of the app doesn't break if 'auth' is imported somewhere else.
-    // However, with the AuthProvider changes, direct usage of this 'auth' should be minimal.
-    app = null; 
-    auth = {
-        // Mock any auth properties/methods that might be accidentally accessed elsewhere,
-        // though ideally, all auth interactions go through useAuth().
-        currentUser: null, 
-        onAuthStateChanged: () => (() => {}), // no-op unsubscribe
-    } as any; // Cast to any to satisfy type checks if this dummy auth is used
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+} else {
+  app = getApp();
 }
 
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
 
-export { app, auth };
+export { app, auth, db, storage };

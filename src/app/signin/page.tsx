@@ -22,7 +22,6 @@ const signInSchema = z.object({
 
 type SignInFormValues = z.infer<typeof signInSchema>;
 
-// Inline SVG for Google icon
 const GoogleIcon = () => (
   <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-.97 2.47-1.94 3.21v2.75h3.54c2.08-1.92 3.28-4.74 3.28-8.01z" fill="#4285F4"/>
@@ -54,7 +53,13 @@ export default function SignInPage() {
       await signInWithEmail(values.email, values.password);
       // Redirect is handled by AuthProvider
     } catch (e: any) {
-      setError(e.message || "Failed to sign in. Please check your credentials.");
+      let errorMessage = "Failed to sign in. Please check your credentials.";
+      if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
+        errorMessage = "Invalid email or password.";
+      } else if (e.message) {
+        errorMessage = e.message;
+      }
+      setError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -65,6 +70,7 @@ export default function SignInPage() {
     setIsSubmitting(true);
     try {
       await signInWithGoogle();
+      // Redirect is handled by AuthProvider
     } catch (e: any) {
        setError(e.message || "Failed to sign in with Google. Please try again.");
     } finally {

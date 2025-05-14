@@ -14,20 +14,16 @@ import { Logo } from "@/components/icons/logo";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
-// Firebase specific imports removed
-// import { createUserWithEmailAndPassword, updateProfile, type AuthError } from "firebase/auth";
-// import { auth } from "@/lib/firebase/client";
 import { useRouter } from "next/navigation";
 
 const signUpSchema = z.object({
-  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
+  name: z.string().min(2, { message: "Name must be at least 2 characters." }).max(50, "Name is too long."),
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
 });
 
 type SignUpFormValues = z.infer<typeof signUpSchema>;
 
-// Inline SVG for Google icon (same as signin page)
 const GoogleIcon = () => (
     <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
       <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-.97 2.47-1.94 3.21v2.75h3.54c2.08-1.92 3.28-4.74 3.28-8.01z" fill="#4285F4"/>
@@ -39,7 +35,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signInWithGoogle, signInWithEmail, loading: authLoading } = useAuth(); // Using signInWithEmail for dummy signup
+  const { signUpWithEmail, signInWithGoogle, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -57,15 +53,16 @@ export default function SignUpPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      // For dummy auth, we'll use signInWithEmail as a proxy for creating an account
-      // The name from the form can be passed or handled within the dummy signInWithEmail if needed,
-      // for now, it will use the email to derive a name as per AuthProvider's dummy logic.
-      await signInWithEmail(values.email, values.password);
+      await signUpWithEmail(values.name, values.email, values.password);
       // Redirect is handled by AuthProvider
-      // router.push("/"); // No longer needed here
     } catch (e: any) {
-      // const authError = e as AuthError; // Firebase AuthError no longer relevant for dummy
-      setError(e.message || "Failed to sign up. Please try again.");
+      let errorMessage = "Failed to sign up. Please try again.";
+      if (e.code === 'auth/email-already-in-use') {
+        errorMessage = "This email is already registered. Please sign in or use a different email.";
+      } else if (e.message) {
+        errorMessage = e.message;
+      }
+      setError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -78,7 +75,7 @@ export default function SignUpPage() {
       await signInWithGoogle();
       // Redirect is handled by AuthProvider
     } catch (e: any) {
-       setError(e.message || "Failed to sign in with Google. Please try again.");
+       setError(e.message || "Failed to sign up with Google. Please try again.");
     } finally {
         setIsSubmitting(false);
     }

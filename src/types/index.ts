@@ -2,34 +2,34 @@
 import type { LucideIcon } from 'lucide-react';
 
 export interface User {
-  id: string;
-  name: string;
-  email?: string; // Optional: for user identification, login
-  avatarUrl: string;
-  backgroundUrl?: string; // Optional: for profile background image
+  id: string; // Firebase UID
+  name: string; // Firebase displayName
+  email: string; // Firebase email (non-optional)
+  avatarUrl: string; // Firebase photoURL or placeholder
+  backgroundUrl?: string; 
   domain: string;
   stream: string;
   interests: string[];
-  radiusPreference: number; // in km
+  radiusPreference: number; 
   bio: string;
-  location?: { // Optional, for privacy or if not set
+  location?: { 
     latitude: number;
     longitude: number;
   };
-  joinedDate: string; // ISO string
-  isVerified?: boolean; // Added for verification status
+  joinedDate: string; // ISO string, set on Firestore doc creation
+  isVerified?: boolean;
 }
 
 export type PostType = 'thought' | 'idea' | 'photo' | 'general';
 
 export interface Comment {
   id: string;
-  postId: string; // Can also be questionId for study questions
+  postId: string; 
   userId: string;
   userName: string;
   userAvatarUrl: string;
   content: string;
-  timestamp: string; // ISO string
+  timestamp: string; 
 }
 
 export interface Post {
@@ -37,16 +37,16 @@ export interface Post {
   userId: string;
   authorName: string;
   authorAvatarUrl: string;
-  content: string; // Used for thought text, idea description, or photo caption
-  timestamp: string; // ISO string
+  content: string; 
+  timestamp: string; 
   likes: number;
   commentsCount: number;
-  comments?: Comment[]; // Array of comments for this post
-  postType?: PostType; // To distinguish between thought, idea, photo etc.
-  title?: string; // Optional: For ideas or articles
-  imageUrl?: string; // Optional: For photo posts
-  isLiked?: boolean; // Optional: To track if the current user liked this post
-  communityId?: string; // Optional: If the post belongs to a community
+  comments?: Comment[]; 
+  postType?: PostType; 
+  title?: string; 
+  imageUrl?: string; 
+  isLiked?: boolean; 
+  communityId?: string; 
 }
 
 export interface Message {
@@ -56,14 +56,11 @@ export interface Message {
   senderName: string;
   senderAvatarUrl: string;
   content: string;
-  timestamp: string; // ISO string
+  timestamp: string; 
   isRead?: boolean;
 }
 
-// Update Chat participant to include email potentially
-export interface ChatParticipant extends Pick<User, 'id' | 'name' | 'avatarUrl'> {
-  email?: string;
-}
+export interface ChatParticipant extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
 
 export interface Chat {
@@ -74,20 +71,17 @@ export interface Chat {
   unreadCount?: number;
 }
 
-// Update Notification actor to include email potentially
-export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl'> {
-  email?: string;
-}
+export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
 export interface Notification {
   id: string;
   actor: NotificationActor;
-  message: string; // e.g., "liked your post 'My new project'", "started following you", "commented: 'Great idea!' on your post"
-  targetLink?: string; // Optional link to the post, profile, etc.
-  timestamp: string; // ISO string
+  message: string; 
+  targetLink?: string; 
+  timestamp: string; 
   isRead: boolean;
   category: 'friend_activity' | 'general';
-  icon?: LucideIcon; // Optional: specific icon for notification type
+  icon?: LucideIcon; 
 }
 
 export interface Community {
@@ -96,28 +90,28 @@ export interface Community {
   description: string;
   memberCount: number;
   tags: string[];
-  imageUrl?: string; // Optional image for the community
-  requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
+  imageUrl?: string; 
+  requiredRadiusForDiscovery?: number; 
 }
 
 export interface Meetup {
   id: string;
   name: string;
   description: string;
-  date: string; // ISO string
-  time: string; // e.g., "10:00 AM - 12:00 PM"
-  location: string; // Could be an address or "Online"
+  date: string; 
+  time: string; 
+  location: string; 
   organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>;
   tags: string[];
   attendeeCount: number;
   imageUrl?: string;
   isOnline?: boolean;
-  requiredRadiusForDiscovery?: number; // Optional: For filtering based on user's preference
+  requiredRadiusForDiscovery?: number; 
 }
 
 export interface StudyQuestion {
   id: string;
-  domain: string; // e.g., 'Computer Science', 'Business' (for CA), 'Mechanical Engineering'
+  domain: string; 
   questionText: string;
   answerText: string;
 }
@@ -126,8 +120,8 @@ export interface LeaderboardEntry {
   userId: string;
   userName: string;
   avatarUrl: string;
-  score: number; // e.g., Correct answers
-  participation: number; // e.g., Number of questions attempted/commented on
+  score: number; 
+  participation: number; 
 }
 
 export interface AppUpdate {
@@ -135,9 +129,9 @@ export interface AppUpdate {
   title: string;
   description: string;
   status: 'Coming Soon' | 'In Development' | 'Beta Testing' | 'Launched';
-  estimatedDate?: string; // e.g., "Late Q3 2025", "Next Month"
+  estimatedDate?: string; 
   icon?: LucideIcon;
   imageUrl?: string;
-  tags?: string[]; // e.g., ["New Feature", "Improvement"]
-  version?: string; // e.g. "v1.2.0"
+  tags?: string[]; 
+  version?: string; 
 }

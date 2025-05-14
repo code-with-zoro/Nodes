@@ -8,11 +8,12 @@ import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
 import { QuestionCard } from '@/components/study/question-card';
 import { Leaderboard } from '@/components/study/leaderboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BookOpen, AlertTriangle } from 'lucide-react';
+import { BookOpen, AlertTriangle, Users, ListChecks, Trophy } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button'; // Added import for Button
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 const ALL_DOMAINS_OPTION = "all";
@@ -22,6 +23,7 @@ export default function StudyPage() {
   const [domainSpecificQuestions, setDomainSpecificQuestions] = useState<StudyQuestionType[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
   const [availableDomains, setAvailableDomains] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<string>("practice-questions");
 
   useEffect(() => {
     const domains = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
@@ -42,7 +44,6 @@ export default function StudyPage() {
       const filtered = mockStudyQuestions.filter(q => q.domain === selectedDomain);
       setDomainSpecificQuestions(filtered);
     } else {
-       // If no domain is selected yet (e.g. still loading user), show nothing or a default
       setDomainSpecificQuestions([]);
     }
   }, [selectedDomain]);
@@ -50,17 +51,13 @@ export default function StudyPage() {
   if (authLoading) {
     return (
       <div className="max-w-5xl mx-auto">
-        <Skeleton className="h-10 w-1/3 mb-8" />
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            <Skeleton className="h-8 w-1/2 mb-4" />
-            <Skeleton className="h-48 w-full" />
-            <Skeleton className="h-48 w-full" />
-          </div>
-          <div className="lg:col-span-1">
-            <Skeleton className="h-8 w-3/4 mb-4" />
-            <Skeleton className="h-80 w-full" />
-          </div>
+        <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+          <Skeleton className="h-9 w-48" /> {/* Title Skeleton */}
+          <Skeleton className="h-10 w-60" /> {/* Domain Selector Skeleton */}
+        </div>
+        <Skeleton className="h-12 w-full mb-6 rounded-md" /> {/* TabsList Skeleton */}
+        <div className="space-y-6">
+           <Skeleton className="h-64 w-full rounded-lg" /> {/* TabContent Skeleton */}
         </div>
       </div>
     );
@@ -101,10 +98,31 @@ export default function StudyPage() {
         </Alert>
       )}
       
-      <div className="grid lg:grid-cols-3 gap-8 items-start">
-        <div className="lg:col-span-2">
+      <Tabs defaultValue="practice-questions" value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 mb-6">
+          <TabsTrigger value="study-groups">
+            <Users className="w-5 h-5 mr-2" /> Study Groups
+          </TabsTrigger>
+          <TabsTrigger value="practice-questions">
+            <ListChecks className="w-5 h-5 mr-2" /> Practice Questions
+          </TabsTrigger>
+          <TabsTrigger value="mini-competitions">
+            <Trophy className="w-5 h-5 mr-2" /> Mini Competitions
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="study-groups">
+          <Card className="p-10 text-center text-muted-foreground shadow-md min-h-[300px] flex flex-col justify-center items-center">
+            <Users className="w-16 h-16 text-muted-foreground/50 mb-4" />
+            <h2 className="text-2xl font-semibold mb-2 text-foreground">Study Group Discussions</h2>
+            <p className="text-sm">Join or create study groups for your domain. Share resources, ask questions, and collaborate with peers.</p>
+            <p className="mt-2 text-xs italic">(Feature coming soon)</p>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="practice-questions">
           <h2 className="text-2xl font-semibold mb-6 text-foreground">
-            Practice Questions {selectedDomain && selectedDomain !== ALL_DOMAINS_OPTION ? `for ${selectedDomain}` : ''}
+            Practice Questions {selectedDomain && selectedDomain !== ALL_DOMAINS_OPTION ? `for ${selectedDomain}` : '(All Domains)'}
           </h2>
           {domainSpecificQuestions.length > 0 ? (
             domainSpecificQuestions.map(question => (
@@ -112,9 +130,9 @@ export default function StudyPage() {
             ))
           ) : (
             <Card className="p-10 text-center text-muted-foreground shadow-md min-h-[200px] flex flex-col justify-center items-center">
-                <BookOpen className="w-16 h-16 text-muted-foreground/50 mb-4" />
+                <ListChecks className="w-16 h-16 text-muted-foreground/50 mb-4" />
               <p className="text-lg font-medium">No study questions found.</p>
-              <p>
+              <p className="text-sm">
                 {selectedDomain && selectedDomain !== ALL_DOMAINS_OPTION 
                     ? `There are no questions for "${selectedDomain}" currently.`
                     : "Please select a domain or check back later."
@@ -127,15 +145,22 @@ export default function StudyPage() {
               )}
             </Card>
           )}
-        </div>
+        </TabsContent>
 
-        <div className="lg:col-span-1">
-           <h2 className="text-2xl font-semibold mb-6 text-foreground lg:sticky lg:top-[calc(var(--header-height,0px)+1rem)] z-10 bg-background py-2">Leaderboard</h2>
-           <div className="lg:sticky lg:top-[calc(var(--header-height,0px)+5rem)] z-0">
-            <Leaderboard entries={mockLeaderboardData} />
-           </div>
-        </div>
-      </div>
+        <TabsContent value="mini-competitions">
+          <h2 className="text-2xl font-semibold mb-6 text-foreground">Mini Competitions</h2>
+          <Card className="p-6 text-center text-muted-foreground shadow-md mb-8">
+            <Trophy className="w-12 h-12 text-primary/70 mb-4 mx-auto" />
+            <h3 className="text-xl font-semibold mb-2 text-foreground">Domain-Specific Challenges</h3>
+            <p className="text-sm">Participate in mini competitions for your domain. Test your knowledge and climb the ranks!</p>
+            <p className="mt-2 text-xs italic">(More competitions coming soon)</p>
+          </Card>
+          
+          <div className="mt-8">
+            <Leaderboard entries={mockLeaderboardData} title="Overall Weekly Participation" />
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

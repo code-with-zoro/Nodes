@@ -391,7 +391,7 @@ export const mockNotifications: Notification[] = [
   },
 ];
 
-export const mockCommunities: Community[] = [
+export let mockCommunities: Community[] = [
   {
     id: 'comm1',
     name: 'AI Innovators Hub',
@@ -430,7 +430,14 @@ export const mockCommunities: Community[] = [
   },
 ];
 
-export const mockMeetups: Meetup[] = [
+export function addMockCommunity(newCommunity: Community) {
+  mockCommunities.unshift(newCommunity);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent('mockCommunitiesUpdated'));
+  }
+}
+
+export let mockMeetups: Meetup[] = [
   {
     id: 'meetup1',
     name: 'Tech Talk: Future of AI',
@@ -475,6 +482,14 @@ export const mockMeetups: Meetup[] = [
   },
 ];
 
+export function addMockMeetup(newMeetup: Meetup) {
+  mockMeetups.unshift(newMeetup);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent('mockMeetupsUpdated'));
+  }
+}
+
+
 export const mockStudyQuestions: StudyQuestion[] = [
   {
     id: 'dsa-q1',
@@ -489,6 +504,12 @@ export const mockStudyQuestions: StudyQuestion[] = [
     answerText: 'Arrays store elements in contiguous memory locations, offering O(1) access time but O(n) insertion/deletion. Linked lists store elements with pointers, allowing O(1) insertion/deletion (if pointer to node is known) but O(n) access time.',
   },
   {
+    id: 'dsa-q3',
+    domain: 'DSA',
+    questionText: 'Implement a function to reverse a singly linked list.',
+    answerText: 'Iterative approach: Use three pointers (prev, current, next). Initialize prev = null, current = head. Iterate while current is not null: store current.next in next, set current.next = prev, update prev = current, and current = next. Return prev. \nRecursive approach: Base case: if head is null or head.next is null, return head. Recursive step: Call reverse on head.next to get the new head of the reversed sublist. Set head.next.next = head and head.next = null. Return the new head.',
+  },
+  {
     id: 'webdev-q1',
     domain: 'Web Development',
     questionText: 'What is the difference between `null` and `undefined` in JavaScript?',
@@ -499,6 +520,12 @@ export const mockStudyQuestions: StudyQuestion[] = [
     domain: 'Web Development',
     questionText: 'Explain the CSS box model.',
     answerText: 'The CSS box model describes the rectangular boxes that are generated for elements in the document tree. Each box has a content area and optional surrounding padding, border, and margin areas.',
+  },
+  {
+    id: 'webdev-q3',
+    domain: 'Web Development',
+    questionText: 'What is "event delegation" in JavaScript?',
+    answerText: 'Event delegation is a technique where you add a single event listener to a parent element to manage events for multiple child elements. This is efficient, especially for dynamically added elements, as it avoids attaching many individual listeners.',
   },
   {
     id: 'cse-q-oop', 
@@ -632,5 +659,6 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
+
 
 

@@ -1,4 +1,5 @@
 
+
 "use client"; 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -56,28 +57,32 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 }
 
 async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
+  // Import dynamically to get latest data if it's mutable
+  const { mockCommunities } = await import('@/lib/mock-data');
   return new Promise((resolve) => {
     setTimeout(() => {
       if (typeof userRadiusPreference === 'number') {
-        resolve(allMockCommunities.filter(community => 
+        resolve(mockCommunities.filter(community => 
           community.requiredRadiusForDiscovery === undefined || community.requiredRadiusForDiscovery <= userRadiusPreference
         ));
       } else {
-        resolve(allMockCommunities); // No preference, show all
+        resolve(mockCommunities); // No preference, show all
       }
     }, 200);
   });
 }
 
 async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
+  // Import dynamically to get latest data
+  const { mockMeetups } = await import('@/lib/mock-data');
    return new Promise((resolve) => {
     setTimeout(() => {
       if (typeof userRadiusPreference === 'number') {
-        resolve(allMockMeetups.filter(meetup => 
+        resolve(mockMeetups.filter(meetup => 
           meetup.requiredRadiusForDiscovery === undefined || meetup.requiredRadiusForDiscovery <= userRadiusPreference
         ));
       } else {
-        resolve(allMockMeetups); // No preference, show all
+        resolve(mockMeetups); // No preference, show all
       }
     }, 200);
   });
@@ -124,7 +129,7 @@ export default function SearchPage() {
     setIsLoadingUsers(false);
   }, [currentUser?.id, blockedIds]); 
 
-  const fetchCommunities = useCallback(async () => {
+  const fetchCommunitiesData = useCallback(async () => {
     setIsLoadingCommunities(true);
     const userRadius = currentUser?.radiusPreference;
     const fetchedCommunities = await getFilteredCommunities(userRadius);
@@ -132,7 +137,7 @@ export default function SearchPage() {
     setIsLoadingCommunities(false);
   }, [currentUser?.radiusPreference]);
 
-  const fetchMeetups = useCallback(async () => {
+  const fetchMeetupsData = useCallback(async () => {
     setIsLoadingMeetups(true);
     const userRadius = currentUser?.radiusPreference;
     const fetchedMeetups = await getFilteredMeetups(userRadius);
@@ -145,19 +150,17 @@ export default function SearchPage() {
     if (activeTab === "students") {
       fetchUsers(currentFilters);
     } else if (activeTab === "communities") {
-      fetchCommunities();
+      fetchCommunitiesData();
     } else if (activeTab === "meetups") {
-      fetchMeetups();
+      fetchMeetupsData();
     }
-  }, [activeTab, fetchUsers, currentFilters, fetchCommunities, fetchMeetups]); 
+  }, [activeTab, fetchUsers, currentFilters, fetchCommunitiesData, fetchMeetupsData]); 
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
      if (activeTab === "students") {
       fetchUsers(filters); 
     }
-    // Note: Communities and Meetups filtering is based on user's profile radius, not the DiscoverFilters radius.
-    // If DiscoverFilters radius should also apply, this logic needs adjustment.
   };
   
   useEffect(() => {
@@ -166,11 +169,24 @@ export default function SearchPage() {
         fetchBlockedIds(); 
       }
     };
+
+    const handleCommunitiesUpdate = () => {
+        if(activeTab === "communities") fetchCommunitiesData();
+    }
+    const handleMeetupsUpdate = () => {
+        if(activeTab === "meetups") fetchMeetupsData();
+    }
+
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
+    window.addEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
+
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
+      window.removeEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
     };
-  }, [currentUser, fetchBlockedIds]);
+  }, [currentUser, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
 
 
   return (
@@ -304,7 +320,6 @@ function UserCardSkeleton() { // Renamed from CardSkeleton for clarity
        <div className="flex gap-2 pt-4 border-t mt-4">
           <Skeleton className="h-9 flex-1 rounded-md" />
           <Skeleton className="h-9 flex-1 rounded-md" />
-          <Skeleton className="h-9 flex-1 rounded-md" />
         </div>
     </div>
   );
@@ -331,4 +346,5 @@ function ContentCardSkeleton() { // For Communities and Meetups
     </Card>
   );
 }
+
 

@@ -1,15 +1,26 @@
+
 import Link from 'next/link';
 import type { Chat } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { mockCurrentUser } from '@/lib/mock-data';
+import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface ChatListItemProps {
   chat: Chat;
 }
 
 export function ChatListItem({ chat }: ChatListItemProps) {
+  const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
+
+  useEffect(() => {
+    if (chat.lastMessage?.timestamp) {
+      setFormattedTimestamp(formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true }));
+    }
+  }, [chat.lastMessage?.timestamp]);
+
   const getInitials = (name: string) => {
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
@@ -30,7 +41,7 @@ export function ChatListItem({ chat }: ChatListItemProps) {
             <p className="font-semibold truncate">{otherParticipant.name}</p>
             {chat.lastMessage && (
               <p className="text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(chat.lastMessage.timestamp), { addSuffix: true })}
+                {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
               </p>
             )}
           </div>
@@ -50,3 +61,5 @@ export function ChatListItem({ chat }: ChatListItemProps) {
     </Link>
   );
 }
+
+    

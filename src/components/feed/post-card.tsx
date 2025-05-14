@@ -35,6 +35,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || []);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
 
   const getInitials = (name: string) => {
@@ -47,6 +48,8 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     setPost(initialPost);
     setCurrentLikes(initialPost.likes);
     setPostComments(initialPost.comments || globalMockComments[initialPost.id] || []);
+    setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
+
 
     const author = mockUsers.find(u => u.id === initialPost.userId);
     setAuthorDetails(author);
@@ -193,7 +196,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
                 <div>
                   <p className="font-semibold text-sm">{post.authorName}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(new Date(post.timestamp), { addSuffix: true })}
+                    {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
                   </p>
                 </div>
               </div>
@@ -323,3 +326,4 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   );
 }
 
+    

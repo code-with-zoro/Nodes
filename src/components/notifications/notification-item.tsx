@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import type { Notification } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -5,12 +6,22 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface NotificationItemProps {
   notification: Notification;
 }
 
 export function NotificationItem({ notification }: NotificationItemProps) {
+  const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
+
+  useEffect(() => {
+    if (notification.timestamp) {
+      setFormattedTimestamp(formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true }));
+    }
+  }, [notification.timestamp]);
+
   const getInitials = (name: string) => {
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
@@ -36,7 +47,7 @@ export function NotificationItem({ notification }: NotificationItemProps) {
           <strong className="font-semibold">{notification.actor.name}</strong> {notification.message}
         </p>
         <p className="text-xs text-muted-foreground">
-          {formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true })}
+          {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
         </p>
       </div>
       {notification.icon && (
@@ -58,3 +69,5 @@ export function NotificationItem({ notification }: NotificationItemProps) {
 
   return <div className="block">{content}</div>;
 }
+
+    

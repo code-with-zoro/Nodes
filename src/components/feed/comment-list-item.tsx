@@ -4,12 +4,22 @@
 import type { Comment } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
+import { useEffect, useState } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface CommentListItemProps {
   comment: Comment;
 }
 
 export function CommentListItem({ comment }: CommentListItemProps) {
+  const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
+
+  useEffect(() => {
+    if (comment.timestamp) {
+      setFormattedTimestamp(formatDistanceToNow(new Date(comment.timestamp), { addSuffix: true }));
+    }
+  }, [comment.timestamp]);
+
   const getInitials = (name: string) => {
     if (!name) return '?';
     const names = name.split(' ');
@@ -26,7 +36,7 @@ export function CommentListItem({ comment }: CommentListItemProps) {
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm font-semibold text-foreground">{comment.userName}</p>
           <p className="text-xs text-muted-foreground">
-            {formatDistanceToNow(new Date(comment.timestamp), { addSuffix: true })}
+            {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
           </p>
         </div>
         <p className="text-sm text-foreground/90 whitespace-pre-wrap">{comment.content}</p>
@@ -34,3 +44,5 @@ export function CommentListItem({ comment }: CommentListItemProps) {
     </div>
   );
 }
+
+    

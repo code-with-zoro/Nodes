@@ -27,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface UserProfileCardProps {
   user: User;
@@ -40,6 +41,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
   const { toast } = useToast();
   const [isBlockedByCurrentUser, setIsBlockedByCurrentUser] = useState(false);
   const [isConnectedWithCurrentUser, setIsConnectedWithCurrentUser] = useState(false);
+  const [formattedJoinedDate, setFormattedJoinedDate] = useState<string>('');
+
+  useEffect(() => {
+    if (user.joinedDate) {
+      setFormattedJoinedDate(formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true }));
+    }
+  }, [user.joinedDate]);
 
   const getBlockedUsers = useCallback((): string[] => {
     if (!currentUser) return [];
@@ -290,7 +298,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                   <UserCircle className="w-4 h-4" /> {user.domain}{user.stream ? ` - ${user.stream}` : ''}
                 </CardDescription>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Joined {formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true })}
+                  Joined {formattedJoinedDate || <Skeleton className="h-3 w-20 inline-block" />}
                 </p>
             </>
         ) : (
@@ -455,3 +463,4 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
   );
 }
 
+    

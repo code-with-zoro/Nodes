@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { User } from '@/types';
@@ -5,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck, ShieldAlert } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
@@ -276,7 +277,12 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           <AvatarImage src={user.avatarUrl} alt={user.name} />
           <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
         </Avatar>
-        <CardTitle className={cn(isPageContext ? "text-2xl" : "text-lg font-semibold")}>{user.name}</CardTitle>
+        <div className="flex items-center">
+            <CardTitle className={cn(isPageContext ? "text-2xl" : "text-lg font-semibold")}>{user.name}</CardTitle>
+            {user.isVerified && (
+                <ShieldCheck className={cn("w-5 h-5 text-green-500 ml-2 shrink-0", isPageContext ? "mt-1" : "")} title="Verified Account" />
+            )}
+        </div>
         
         {isPageContext ? (
             <>
@@ -344,6 +350,22 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 {user.interests.length === 0 && isPageContext && <p className="text-xs text-muted-foreground">No interests listed.</p>}
             </div>
         )}
+
+        {isCurrentUserProfile && !user.isVerified && isPageContext && (
+          <Card className="mt-6 border-primary/50 bg-primary/5">
+            <CardContent className="p-4 text-center">
+              <ShieldAlert className="w-8 h-8 text-primary mx-auto mb-2" />
+              <p className="text-sm font-semibold text-foreground mb-1">Your account is not verified.</p>
+              <p className="text-xs text-muted-foreground mb-3">Get verified to build trust and display a verification badge.</p>
+              <Button asChild size="sm" variant="default">
+                <Link href="/settings?tab=verification">
+                  Get Verified
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
       </CardContent>
 
       {!isCurrentUserProfile && (

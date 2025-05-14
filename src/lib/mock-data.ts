@@ -1,3 +1,4 @@
+
 import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
 
@@ -15,6 +16,7 @@ export const mockUsers: User[] = [
     bio: 'Aspiring full-stack developer. Love building cool stuff and exploring nature.',
     location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
     joinedDate: new Date(2023, 0, 15).toISOString(),
+    isVerified: true,
   },
   {
     id: 'user2',
@@ -29,6 +31,7 @@ export const mockUsers: User[] = [
     bio: 'Building the future, one robot at a time. Keen on collaborating on innovative projects.',
     location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
     joinedDate: new Date(2023, 1, 20).toISOString(),
+    isVerified: false,
   },
   {
     id: 'user3',
@@ -43,6 +46,7 @@ export const mockUsers: User[] = [
     bio: 'Weaving words into worlds. Always looking for inspiration and fellow storytellers.',
     location: { latitude: 34.1522, longitude: -118.3437 }, // Near Los Angeles
     joinedDate: new Date(2023, 2, 10).toISOString(),
+    isVerified: true,
   },
   {
     id: 'user4',
@@ -57,6 +61,7 @@ export const mockUsers: User[] = [
     bio: 'Passionate about creating impactful marketing campaigns. Let\'s connect and grow!',
     location: { latitude: 34.0022, longitude: -118.1437 }, // Near Los Angeles
     joinedDate: new Date(2023, 3, 5).toISOString(),
+    isVerified: false,
   },
   {
     id: 'user5',
@@ -71,6 +76,7 @@ export const mockUsers: User[] = [
     bio: 'Creating beauty with a delicate touch. Interested in collaborative art projects.',
     location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
     joinedDate: new Date(2023, 4, 12).toISOString(),
+    isVerified: true,
   }
 ];
 

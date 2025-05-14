@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { User as FirebaseUser } from "firebase/auth"; 
@@ -74,7 +75,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading) return;
     const isAuthPage = pathname === "/signin" || pathname === "/signup";
-    if (!user && !isAuthPage) {
+    const settingsVerificationPage = pathname === '/settings' && new URLSearchParams(window.location.search).get('tab') === 'verification';
+
+    if (!user && !isAuthPage && !settingsVerificationPage) { // Allow access to verification tab in settings even if not logged in (for demo)
       router.push("/signin");
     } else if (user && isAuthPage) {
       router.push("/");
@@ -95,7 +98,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const createDummyUserFromEmail = (email: string): DummyUser => {
     const existingMock = mockUsers.find(u => u.email?.toLowerCase() === email.toLowerCase());
     if (existingMock) {
-      return { ...existingMock, photoURL: existingMock.avatarUrl, displayName: existingMock.name } as DummyUser;
+      return { 
+        ...existingMock, 
+        photoURL: existingMock.avatarUrl, 
+        displayName: existingMock.name,
+        isVerified: existingMock.isVerified || false, // Ensure isVerified is initialized
+      } as DummyUser;
     }
     const newId = `user-${Date.now()}-${Math.random().toString(36).substring(2,7)}`;
     return {
@@ -112,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       radiusPreference: 10,
       bio: "A new user to the platform.",
       joinedDate: new Date().toISOString(),
+      isVerified: false, // New users are not verified by default
     };
   };
 
@@ -135,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: "googleuser@example.com", // Specific for this dummy Google login
             displayName: `${mockGoogleUserBase.name} (Google)`, // DummyUser field
             photoURL: mockGoogleUserBase.avatarUrl, // DummyUser field
+            isVerified: mockGoogleUserBase.isVerified || false,
         };
     }
 
@@ -209,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Also update in the global mockUsers array for consistency if this user came from there
     const mockUserIndex = mockUsers.findIndex(u => u.id === updatedUser.id);
     if (mockUserIndex > -1) {
-        mockUsers[mockUserIndex] = { ...mockUsers[mockUserIndex], ...updatedUser };
+        mockUsers[mockUserIndex] = { ...mockUsers[mockUserIndex], ...updatedUser } as User;
     }
     // Notify components that mock data might have changed
     if (typeof window !== "undefined") {
@@ -251,5 +261,6 @@ export const adaptMockUserToDummyUser = (mockUser: User): DummyUser => {
     ...mockUser,
     displayName: mockUser.name, // DummyUser specific
     photoURL: mockUser.avatarUrl, // DummyUser specific
+    isVerified: mockUser.isVerified || false,
   };
 };

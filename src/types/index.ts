@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from 'lucide-react';
 
 export interface User {
@@ -16,6 +17,7 @@ export interface User {
     longitude: number;
   };
   joinedDate: string; // ISO string
+  isVerified?: boolean; // Added for verification status
 }
 
 export type PostType = 'thought' | 'idea' | 'photo' | 'general';

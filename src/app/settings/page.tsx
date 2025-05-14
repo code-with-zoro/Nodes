@@ -8,41 +8,63 @@ import { AppearanceForm } from "@/components/settings/appearance-form";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { LikedPostsList } from "@/components/settings/liked-posts-list";
 import { BlockedAccountsList } from "@/components/settings/blocked-accounts-list"; // Import new component
+import { VerificationForm } from '@/components/settings/verification-form'; // Import new component
 import { useAuth } from '@/components/auth/auth-provider';
 import type { User } from "@/types";
-import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan } from 'lucide-react';
+import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan, ShieldCheck } from 'lucide-react'; // Added ShieldCheck
 import { Skeleton } from '@/components/ui/skeleton'; // For loading state
+import { useSearchParams, useRouter } from 'next/navigation';
+
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const initialTab = searchParams.get('tab') || "profile";
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   useEffect(() => {
     if (user) {
-      // Adapt DummyUser to User if necessary, or ensure User type matches DummyUser structure
       setCurrentUser(user as User); 
     }
   }, [user]);
 
+  useEffect(() => {
+    // Sync activeTab state with URL param if it changes externally or on initial load
+    const tabFromUrl = searchParams.get('tab');
+    if (tabFromUrl && tabFromUrl !== activeTab) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [searchParams, activeTab]);
+
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    router.push(`/settings?tab=${value}`, { scroll: false }); // Update URL without full page reload
+  };
+
   if (authLoading || !currentUser) {
-    return (
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center mb-8">
-          <Skeleton className="h-8 w-8 mr-2 rounded-md" />
-          <Skeleton className="h-9 w-32 rounded-md" />
+    // Allow unauthenticated access to verification tab for demo purposes to see the form
+    if (initialTab !== 'verification' || authLoading) {
+        return (
+        <div className="max-w-3xl mx-auto">
+            <div className="flex items-center mb-8">
+            <Skeleton className="h-8 w-8 mr-2 rounded-md" />
+            <Skeleton className="h-9 w-32 rounded-md" />
+            </div>
+            <Skeleton className="h-12 w-full rounded-md mb-6" /> {/* TabsList Skeleton */}
+            <Card className="shadow-md">
+            <CardHeader>
+                <Skeleton className="h-7 w-48 mb-2 rounded-md" />
+                <Skeleton className="h-5 w-64 rounded-md" />
+            </CardHeader>
+            <CardContent>
+                <Skeleton className="h-40 w-full rounded-md" />
+            </CardContent>
+            </Card>
         </div>
-        <Skeleton className="h-12 w-full rounded-md mb-6" /> {/* TabsList Skeleton */}
-        <Card className="shadow-md">
-          <CardHeader>
-            <Skeleton className="h-7 w-48 mb-2 rounded-md" />
-            <Skeleton className="h-5 w-64 rounded-md" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-40 w-full rounded-md" />
-          </CardContent>
-        </Card>
-      </div>
-    );
+        );
+    }
   }
 
 
@@ -52,8 +74,8 @@ export default function SettingsPage() {
         <SettingsIcon className="w-8 h-8 mr-2 text-primary" />
         Settings
       </h1>
-      <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
           <TabsTrigger value="profile">
             <UserCog className="w-5 h-5 mr-2" /> Profile
           </TabsTrigger>
@@ -66,6 +88,9 @@ export default function SettingsPage() {
           <TabsTrigger value="blocked-accounts">
             <ShieldBan className="w-5 h-5 mr-2" /> Blocked
           </TabsTrigger>
+          <TabsTrigger value="verification">
+            <ShieldCheck className="w-5 h-5 mr-2" /> Verification
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-6">
           <Card className="shadow-md">
@@ -74,7 +99,7 @@ export default function SettingsPage() {
               <CardDescription>Manage your personal information and preferences.</CardDescription>
             </CardHeader>
             <CardContent>
-              <ProfileForm user={currentUser} />
+              {currentUser ? <ProfileForm user={currentUser} /> : <p>Loading profile...</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -111,8 +136,18 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        <TabsContent value="verification" className="mt-6">
+          <Card className="shadow-md">
+            <CardHeader>
+              <CardTitle>Account Verification</CardTitle>
+              <CardDescription>Verify your identity to build trust within the community.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <VerificationForm />
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
     </div>
   );
 }
-

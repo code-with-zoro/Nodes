@@ -48,7 +48,12 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     setPost(initialPost);
     setCurrentLikes(initialPost.likes);
     setPostComments(initialPost.comments || globalMockComments[initialPost.id] || []);
-    setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
+    
+    if (initialPost.timestamp) {
+        setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
+    } else {
+        setFormattedTimestamp(''); // Or some placeholder like 'Date not available'
+    }
 
 
     const author = mockUsers.find(u => u.id === initialPost.userId);
@@ -195,9 +200,9 @@ export function PostCard({ post: initialPost }: PostCardProps) {
                 </Avatar>
                 <div>
                   <p className="font-semibold text-sm">{post.authorName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
-                  </p>
+                  <div className="text-xs text-muted-foreground">
+                    {formattedTimestamp ? formattedTimestamp : <Skeleton className="h-3 w-20 inline-block" />}
+                  </div>
                 </div>
               </div>
             </PopoverTrigger>

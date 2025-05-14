@@ -9,12 +9,12 @@ export const mockUsers: User[] = [
     email: 'alice@example.com',
     avatarUrl: 'https://picsum.photos/seed/alice/200/200',
     backgroundUrl: 'https://picsum.photos/seed/alice-bg/800/300',
-    domain: 'Computer Science',
+    domain: 'Computer Science', // Alice's general domain
     stream: 'Software Engineering',
     interests: ['AI', 'Web Development', 'Hiking'],
-    radiusPreference: 10, // Alice prefers things within 10km
+    radiusPreference: 10, 
     bio: 'Aspiring full-stack developer. Love building cool stuff and exploring nature.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
+    location: { latitude: 34.0522, longitude: -118.2437 }, 
     joinedDate: new Date(2023, 0, 15).toISOString(),
     isVerified: true,
   },
@@ -27,9 +27,9 @@ export const mockUsers: User[] = [
     domain: 'Mechanical Engineering',
     stream: 'Robotics',
     interests: ['Robotics', '3D Printing', 'DIY Projects'],
-    radiusPreference: 5, // Bob prefers things within 5km
+    radiusPreference: 5, 
     bio: 'Building the future, one robot at a time. Keen on collaborating on innovative projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
+    location: { latitude: 34.0522, longitude: -118.2437 }, 
     joinedDate: new Date(2023, 1, 20).toISOString(),
     isVerified: false,
   },
@@ -39,12 +39,12 @@ export const mockUsers: User[] = [
     email: 'charlie@example.com',
     avatarUrl: 'https://picsum.photos/seed/charlie/200/200',
     backgroundUrl: 'https://picsum.photos/seed/charlie-bg/800/300',
-    domain: 'Arts & Humanities', // Example, could be Business for CA
+    domain: 'Arts & Humanities', 
     stream: 'Creative Writing',
     interests: ['Poetry', 'Short Stories', 'Philosophy'],
-    radiusPreference: 20, // Charlie is open to a wider radius
+    radiusPreference: 20, 
     bio: 'Weaving words into worlds. Always looking for inspiration and fellow storytellers.',
-    location: { latitude: 34.1522, longitude: -118.3437 }, // Near Los Angeles
+    location: { latitude: 34.1522, longitude: -118.3437 }, 
     joinedDate: new Date(2023, 2, 10).toISOString(),
     isVerified: true,
   },
@@ -54,12 +54,12 @@ export const mockUsers: User[] = [
     email: 'diana@example.com',
     avatarUrl: 'https://picsum.photos/seed/diana/200/200',
     backgroundUrl: 'https://picsum.photos/seed/diana-bg/800/300',
-    domain: 'Business', // This can represent CA for mock data
+    domain: 'Business', 
     stream: 'Marketing',
     interests: ['Digital Marketing', 'Social Media Strategy', 'Branding'],
     radiusPreference: 15,
     bio: 'Passionate about creating impactful marketing campaigns. Let\'s connect and grow!',
-    location: { latitude: 34.0022, longitude: -118.1437 }, // Near Los Angeles
+    location: { latitude: 34.0022, longitude: -118.1437 }, 
     joinedDate: new Date(2023, 3, 5).toISOString(),
     isVerified: false,
   },
@@ -74,7 +74,7 @@ export const mockUsers: User[] = [
     interests: ['Topiary', 'Ice Sculpting', 'Gothic Art'],
     radiusPreference: 8,
     bio: 'Creating beauty with a delicate touch. Interested in collaborative art projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, // Los Angeles
+    location: { latitude: 34.0522, longitude: -118.2437 }, 
     joinedDate: new Date(2023, 4, 12).toISOString(),
     isVerified: true,
   }
@@ -121,7 +121,7 @@ export const mockComments: { [postId: string]: Comment[] } = {
 };
 
 
-export let mockPosts: Post[] = [ // Made mockPosts mutable with let
+export let mockPosts: Post[] = [ 
   {
     id: 'post1',
     userId: friendUser.id,
@@ -129,12 +129,12 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     authorAvatarUrl: friendUser.avatarUrl,
     postType: 'photo',
     imageUrl: 'https://picsum.photos/seed/robot/600/400',
-    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation', // Caption for photo
+    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation', 
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
     commentsCount: mockComments['post1']?.length || 0,
     comments: mockComments['post1'] || [],
-    communityId: 'comm3', // Robotics & Automation Society
+    communityId: 'comm3', 
   },
   {
     id: 'post2',
@@ -147,7 +147,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     likes: 25,
     commentsCount: mockComments['post2']?.length || 0,
     comments: mockComments['post2'] || [],
-    communityId: 'comm1', // AI Innovators Hub
+    communityId: 'comm1', 
   },
   {
     id: 'post3',
@@ -161,7 +161,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     likes: 30,
     commentsCount: 0,
     comments: [],
-    communityId: 'comm4', // Creative Writers Corner
+    communityId: 'comm4', 
   },
   {
     id: 'post4',
@@ -171,7 +171,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
     postType: 'photo',
     imageUrl: 'https://picsum.photos/seed/campaign/600/400',
     content: 'Behind the scenes of our latest marketing campaign shoot! #marketing #branding',
-    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
     likes: 45,
     commentsCount: 0,
     comments: [],
@@ -205,7 +205,7 @@ export let mockPosts: Post[] = [ // Made mockPosts mutable with let
 ];
 
 export function addMockPost(newPost: Post) {
-  mockPosts.unshift(newPost); // Add to the beginning to show newest first
+  mockPosts.unshift(newPost); 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
   }
@@ -372,7 +372,7 @@ export const mockNotifications: Notification[] = [
   },
   {
     id: 'notif5',
-    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200', email: 'system@nodes.app' }, // System notification
+    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200', email: 'system@nodes.app' }, 
     message: `Happy Anniversary! You've been with us for 1 year.`,
     timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), 
     isRead: true,
@@ -399,7 +399,7 @@ export const mockCommunities: Community[] = [
     memberCount: 125,
     tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
     imageUrl: 'https://picsum.photos/seed/aihub/400/200',
-    requiredRadiusForDiscovery: 15, // Discoverable if user's radius preference is >= 15km
+    requiredRadiusForDiscovery: 15, 
   },
   {
     id: 'comm2',
@@ -408,7 +408,7 @@ export const mockCommunities: Community[] = [
     memberCount: 210,
     tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
     imageUrl: 'https://picsum.photos/seed/webwizards/400/200',
-    requiredRadiusForDiscovery: 5, // More local
+    requiredRadiusForDiscovery: 5, 
   },
   {
     id: 'comm3',
@@ -426,7 +426,7 @@ export const mockCommunities: Community[] = [
     memberCount: 150,
     tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
     imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
-    requiredRadiusForDiscovery: 25, // Wider reach
+    requiredRadiusForDiscovery: 25, 
   },
 ];
 
@@ -435,67 +435,77 @@ export const mockMeetups: Meetup[] = [
     id: 'meetup1',
     name: 'Tech Talk: Future of AI',
     description: 'Join us for an insightful discussion on the future trends in Artificial Intelligence and its impact on various industries. Network with experts and enthusiasts.',
-    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // A week from now
+    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), 
     time: '6:00 PM - 8:00 PM',
     location: 'Online via Zoom',
     isOnline: true,
-    organizer: mockUsers[0], // Alice
+    organizer: mockUsers[0], 
     tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
     attendeeCount: 75,
     imageUrl: 'https://picsum.photos/seed/aimeetup/400/200',
-    requiredRadiusForDiscovery: 50, // Online, so very wide radius
+    requiredRadiusForDiscovery: 50, 
   },
   {
     id: 'meetup2',
     name: 'Indie Game Dev Showcase',
     description: 'Local indie game developers gather to showcase their latest projects, share experiences, and collaborate. Pizza and refreshments provided!',
-    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), // Two weeks from now
+    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), 
     time: '2:00 PM - 5:00 PM',
     location: 'Community Hall, Downtown',
     isOnline: false,
-    organizer: mockUsers[1], // Bob
+    organizer: mockUsers[1], 
     tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
     attendeeCount: 40,
     imageUrl: 'https://picsum.photos/seed/gamedevmeetup/400/200',
-    requiredRadiusForDiscovery: 10, // Local event
+    requiredRadiusForDiscovery: 10, 
   },
   {
     id: 'meetup3',
     name: 'Creative Writing Workshop',
     description: 'Unlock your storytelling potential in this interactive workshop. We\'ll cover character development, plot structuring, and more. All levels welcome.',
-    date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(), // 10 days from now
+    date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(), 
     time: '10:00 AM - 1:00 PM',
     location: 'University Library, Room 3B',
     isOnline: false,
-    organizer: mockUsers[2], // Charlie
+    organizer: mockUsers[2], 
     tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
     attendeeCount: 25,
     imageUrl: 'https://picsum.photos/seed/writingmeetup/400/200',
-    requiredRadiusForDiscovery: 5, // Very local (university)
+    requiredRadiusForDiscovery: 5, 
   },
 ];
 
 export const mockStudyQuestions: StudyQuestion[] = [
-  // CSE Questions
   {
-    id: 'cse-q1',
-    domain: 'Computer Science',
+    id: 'dsa-q1',
+    domain: 'DSA',
     questionText: 'What is the time complexity of a binary search algorithm?',
     answerText: 'O(log n)',
   },
   {
-    id: 'cse-q2',
-    domain: 'Computer Science',
-    questionText: 'Explain the difference between an abstract class and an interface in Java.',
-    answerText: 'An abstract class can have implemented methods, instance variables, and constructors, while an interface can only have abstract methods (until Java 8 default methods) and static final variables. A class can extend only one abstract class but implement multiple interfaces.',
+    id: 'dsa-q2',
+    domain: 'DSA',
+    questionText: 'Explain the difference between an array and a linked list.',
+    answerText: 'Arrays store elements in contiguous memory locations, offering O(1) access time but O(n) insertion/deletion. Linked lists store elements with pointers, allowing O(1) insertion/deletion (if pointer to node is known) but O(n) access time.',
   },
   {
-    id: 'cse-q3',
-    domain: 'Computer Science',
+    id: 'webdev-q1',
+    domain: 'Web Development',
+    questionText: 'What is the difference between `null` and `undefined` in JavaScript?',
+    answerText: '`undefined` means a variable has been declared but has not yet been assigned a value. `null` is an assignment value, meaning it has been explicitly assigned "no value".',
+  },
+  {
+    id: 'webdev-q2',
+    domain: 'Web Development',
+    questionText: 'Explain the CSS box model.',
+    answerText: 'The CSS box model describes the rectangular boxes that are generated for elements in the document tree. Each box has a content area and optional surrounding padding, border, and margin areas.',
+  },
+  {
+    id: 'cse-q-oop', 
+    domain: 'Computer Science', // General CS question
     questionText: 'What are the four main principles of Object-Oriented Programming (OOP)?',
     answerText: 'Encapsulation, Abstraction, Inheritance, and Polymorphism.',
   },
-  // CA (Chartered Accountancy) / Business Questions
   {
     id: 'ca-q1',
     domain: 'Business', 
@@ -514,7 +524,6 @@ export const mockStudyQuestions: StudyQuestion[] = [
     questionText: 'What are the main financial statements?',
     answerText: 'Balance Sheet, Income Statement (Profit and Loss Statement), Cash Flow Statement, and Statement of Changes in Equity.',
   },
-  // Mechanical Engineering Questions
   {
     id: 'mech-q1',
     domain: 'Mechanical Engineering',
@@ -537,19 +546,28 @@ export const mockLeaderboardData: LeaderboardEntry[] = [
   { userId: 'user5', userName: 'Edward Scissorhands', avatarUrl: 'https://picsum.photos/seed/edward/200/200', score: 80, participation: 12 },
 ];
 
-// Add mock comments for study questions
-// Using a mutable export for this to allow QuestionCard to "add" comments to this mock store.
 export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
-  'cse-q1': [
+  'dsa-q1': [ 
     {
-      id: 'sqc-cse-q1-1',
-      postId: 'cse-q1', 
+      id: 'sqc-dsa-q1-1', 
+      postId: 'dsa-q1', 
       userId: 'user2',
       userName: 'Bob The Builder',
       userAvatarUrl: mockUsers[1].avatarUrl,
       content: 'Great question! Always get this mixed up with O(n).',
       timestamp: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
     },
+  ],
+  'webdev-q1': [
+    {
+      id: 'sqc-webdev-q1-1',
+      postId: 'webdev-q1',
+      userId: 'user1',
+      userName: 'Alice Wonderland',
+      userAvatarUrl: mockUsers[0].avatarUrl,
+      content: 'Good explanation! This trips up a lot of beginners.',
+      timestamp: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+    }
   ],
   'ca-q1': [
      {

@@ -29,12 +29,19 @@ export default function StudyPage() {
     const domains = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
     setAvailableDomains(domains);
 
-    if (currentUser && !selectedDomain) {
-      setSelectedDomain(currentUser.domain);
-    } else if (!currentUser && !authLoading && !selectedDomain && domains.length > 0) {
-      setSelectedDomain(ALL_DOMAINS_OPTION);
+    if (!selectedDomain && !authLoading) { // Initialize only if selectedDomain is not set and auth is not loading
+      if (currentUser) {
+        // If user's specific domain has questions, select it. Otherwise, select "All Domains".
+        if (domains.includes(currentUser.domain)) {
+          setSelectedDomain(currentUser.domain);
+        } else {
+          setSelectedDomain(ALL_DOMAINS_OPTION); 
+        }
+      } else if (domains.length > 0) { // If not logged in, default to All if domains exist
+        setSelectedDomain(ALL_DOMAINS_OPTION);
+      }
     }
-  }, [currentUser, selectedDomain, authLoading]);
+  }, [currentUser, selectedDomain, authLoading, availableDomains]);
 
 
   useEffect(() => {
@@ -44,11 +51,13 @@ export default function StudyPage() {
       const filtered = mockStudyQuestions.filter(q => q.domain === selectedDomain);
       setDomainSpecificQuestions(filtered);
     } else {
-      setDomainSpecificQuestions([]);
+      // If no domain is selected (e.g. initially before useEffect sets one), show all or none
+      // For consistency, let's default to all if selectedDomain is undefined here as well
+      setDomainSpecificQuestions(mockStudyQuestions);
     }
   }, [selectedDomain]);
 
-  if (authLoading) {
+  if (authLoading && !selectedDomain) { // Show skeleton if auth is loading AND selectedDomain isn't set yet
     return (
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
@@ -72,7 +81,7 @@ export default function StudyPage() {
         </h1>
         {availableDomains.length > 0 && (
           <Select
-            value={selectedDomain || (currentUser?.domain || ALL_DOMAINS_OPTION)}
+            value={selectedDomain || ALL_DOMAINS_OPTION} // Ensure a value is always provided
             onValueChange={(value) => setSelectedDomain(value)}
           >
             <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
@@ -164,4 +173,3 @@ export default function StudyPage() {
     </div>
   );
 }
-

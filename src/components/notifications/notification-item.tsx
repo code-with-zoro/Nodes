@@ -46,9 +46,9 @@ export function NotificationItem({ notification }: NotificationItemProps) {
         <p className="text-sm">
           <strong className="font-semibold">{notification.actor.name}</strong> {notification.message}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground"> {/* Changed p to div */}
           {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
-        </p>
+        </div>
       </div>
       {notification.icon && (
         <notification.icon className="h-5 w-5 text-muted-foreground shrink-0" />

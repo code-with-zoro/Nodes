@@ -1,73 +1,54 @@
-**Project Documentation**
+**Project Documentation: Nodes Social Network**
 
-This project is a social networking application built using Next.js, React, and TypeScript. It provides users with features for connecting with others, joining communities, participating in meetups, sharing posts, and engaging in direct messaging. The application also includes features for managing user profiles, searching for content and users, receiving notifications, and studying through interactive content.
+"Nodes" is a social networking application built using Next.js (App Router), React, TypeScript, Tailwind CSS, and Shadcn UI. It provides users with features for connecting with others, joining communities, participating in meetups, sharing posts, and engaging in direct messaging. The application also includes features for managing user profiles, searching for content and users, receiving notifications, and studying through interactive content.
 
-**Key Features:**
+**Key Features (Prototyped):**
 
-*   **User Authentication:** Secure sign-up and sign-in processes using Firebase.
-*   **User Profiles:** Users can create and manage their profiles, including personal information, posts, saved content, and liked content.
-*   **Connections:** Users can connect with other users and receive suggestions for potential connections.
-*   **Communities:** Users can create and join communities based on shared interests.
-*   **Meetups:** Users can create and discover meetups for in-person or online gatherings.
-*   **Posting and Feed:** Users can create and share posts, and view a personalized feed of content from their connections and communities. Features for commenting, liking, and sharing posts are included.
-*   **Messaging:** Users can engage in direct messaging with their connections.
-*   **Notifications:** Users receive notifications for new connections, messages, comments, and other relevant activities.
-*   **Search:** Users can search for users, communities, posts, and meetups.
-*   **Settings:** Users can manage their account settings, including appearance and blocked accounts.
-*   **Study:** Includes a feature for interactive study content, such as quizzes and leaderboards.
-*   **AI Integration:** Utilizes AI for features like connection suggestions.
+*   **User Authentication:** Simulated sign-up and sign-in processes.
+*   **User Profiles:** Users can create and manage their profiles, including personal information, posts, saved content, and liked content. Verification status is displayed.
+*   **Connections:** Users can (simulate) connecting with other users and receive AI-powered suggestions for potential connections.
+*   **Communities:** Users can (simulate) creating and joining communities based on shared interests.
+*   **Meetups:** Users can (simulate) creating and discovering meetups for in-person or online gatherings.
+*   **Posting and Feed:** Users can create and share various post types (thoughts, ideas, photos). A personalized feed shows posts from everyone, friends, or communities. Features for commenting, liking, sharing, and saving posts are included.
+*   **Messaging:** Users can (simulate) direct messaging with their connections.
+*   **Notifications:** Users receive mock notifications for new connections, messages, comments, etc.
+*   **Search:** Users can search for mock users, communities, and meetups. Filters are available.
+*   **Settings:** Users can manage account settings, including appearance (theme), liked posts, blocked accounts, and a simulated account verification process.
+*   **Study Hub:** Includes features for interactive study content, such as domain-specific questions (with a mock code editor for relevant domains), discussion threads, and a weekly participation leaderboard.
+*   **App Updates Page:** A section to inform users about new and upcoming features.
+*   **AI Integration:** Utilizes Genkit for features like connection suggestions (currently operating on mock data).
 
-**Technology Stack:**
-
-The project utilizes a modern and robust technology stack to deliver a responsive and feature-rich social networking experience. The key technologies employed are:
-
-*   **Frontend:**
+**Technology Stack (Prototype):**
 
 *   **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Shadcn UI components.
-*   **Backend:** Firebase (Authentication, Firestore).
-*   **AI:** Genkit.
+*   **Backend Simulation:** All data is currently mocked in `src/lib/mock-data.ts`. Authentication is a dummy implementation in `src/components/auth/auth-provider.tsx`.
+*   **AI:** Genkit (operating on mock inputs/outputs).
 
 **Project Structure:**
 
 The project follows a standard Next.js application structure:
 
 *   `src/app`: Contains the application's pages and routing.
-    *   Files in this directory correspond to different routes in the application (e.g., `src/app/profile/page.tsx` handles the user profile page).
-    *   `src/app/layout.tsx` defines the main application layout.
-    *   `src/app/globals.css` contains global styles.
-*   `src/components`: Reusable React components.
-    *   Organized into subdirectories based on functionality (e.g., `src/components/auth` for authentication components, `src/components/feed` for feed-related components).
-    *   These components are the building blocks of the user interface.
-*   `src/lib`: Utility functions and constants.
-    *   Includes files like `src/lib/utils.ts` for general utility functions and `src/lib/constants.ts` for application constants.
-*   `src/components`: Reusable React components.
-*   `src/lib`: Utility functions and constants.
+*   `src/components`: Reusable React components, organized by feature.
+*   `src/lib`: Utility functions, constants, and mock data (`src/lib/mock-data.ts`).
 *   `src/hooks`: Custom React hooks.
 *   `src/types`: TypeScript type definitions.
 *   `src/ai`: AI-related code, including Genkit flows.
 *   `public`: Static assets.
-*   `docs`: Project documentation files.
 
-*   **Backend:**
+**Development and Next Steps:**
 
-*   `src/lib/firebase/client.ts`: Initializes and configures the Firebase client-side SDK. This file is crucial for interacting with Firebase services like Authentication and Firestore from the frontend.
-*   Firebase Authentication and Firestore handle user authentication, data storage, and real-time updates.
+This project is currently a **fully-featured UI/UX prototype**. The next major phase of development involves implementing a real backend, migrating from mock data to a persistent database (e.g., Firebase Firestore), integrating real authentication, and connecting AI features to live data.
 
-**Setup and Installation:**
+**For detailed information on the project's evolution, current state, and a comprehensive guide to implementing the backend and making the application production-ready, please refer to the `project_evolution_and_next_steps.txt` file in the root directory.**
+
+**Setup and Installation (for the prototype):**
 
 1.  Clone the repository.
 2.  Install dependencies using `npm install` or `yarn install`.
-3.  Set up a Firebase project and configure environment variables for Firebase credentials.
-4.  Run the development server using `npm run dev` or `yarn dev`.
-
-**Development Notes:**
-
-*   The project uses Tailwind CSS for styling, configured via `tailwind.config.ts` and `postcss.config.mjs`.
-*   Shadcn UI components are integrated for consistent UI elements.
-*   TypeScript is used for type safety throughout the project.
-*   Firebase is used for authentication and data storage.
-*   AI features are implemented using Genkit.
+3.  Run the development server using `npm run dev` or `yarn dev`.
+    *   No Firebase or backend setup is required to run the prototype as is.
 
 **Summary:**
 
-This project is a feature-rich social networking application designed to facilitate connections, community building, and content sharing. It leverages modern web technologies and includes AI features to enhance the user experience. The project structure is organized and follows best practices for Next.js development.
+"Nodes" is a feature-rich social networking application prototype designed to facilitate student connections, community building, and content sharing. It leverages modern web technologies and includes simulated AI features. The immediate next step for development is the implementation of a robust backend system.

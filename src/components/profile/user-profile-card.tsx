@@ -12,7 +12,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
-import { mockChats, mockUsers } from '@/lib/mock-data'; 
+import { mockChats, mockUsers } from '@/lib/mock-data';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -32,7 +32,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 interface UserProfileCardProps {
   user: User;
   className?: string;
-  isPageContext?: boolean; 
+  isPageContext?: boolean;
 }
 
 export function UserProfileCard({ user, className, isPageContext = false }: UserProfileCardProps) {
@@ -63,13 +63,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       const blockedUsers = getBlockedUsers();
       setIsBlockedByCurrentUser(blockedUsers.includes(user.id));
 
-      const existingChat = mockChats.find(chat => 
+      const existingChat = mockChats.find(chat =>
         chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
       );
       setIsConnectedWithCurrentUser(!!existingChat);
     }
   }, [currentUser, user, getBlockedUsers]);
-  
+
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
@@ -89,6 +89,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
 
   const getInitials = (name: string) => {
+    if (!name) return '?';
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
   };
@@ -100,10 +101,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    setIsConnectedWithCurrentUser(true); 
+    setIsConnectedWithCurrentUser(true);
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
-    
-    const existingChat = mockChats.find(chat => 
+
+    const existingChat = mockChats.find(chat =>
       chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
     );
     if(!existingChat) {
@@ -121,7 +122,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           lastMessage: {
             content: `Connection established with ${user.name}.`,
             timestamp: new Date().toISOString(),
-            senderId: currentUser.id, 
+            senderId: currentUser.id,
           },
           unreadCount: 0,
         };
@@ -136,7 +137,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       return;
     }
     if (isConnectedWithCurrentUser) {
-      const existingChat = mockChats.find(chat => 
+      const existingChat = mockChats.find(chat =>
         chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
       );
       if (existingChat) {
@@ -164,7 +165,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
           },
           unreadCount: 0,
         };
-        mockChats.push(newChat); 
+        mockChats.push(newChat);
         router.push(`/messages/${newChatId}`);
         toast({ title: 'New Chat Started', description: `You can now message ${user.name}.`});
       }
@@ -204,13 +205,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     }
     if (typeof window !== 'undefined') {
         localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-        window.dispatchEvent(new StorageEvent('storage', { 
-            key: blockedKey, 
+        window.dispatchEvent(new StorageEvent('storage', {
+            key: blockedKey,
             newValue: JSON.stringify(blockedUsers),
-            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id)) 
+            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id))
         }));
     }
-    setIsBlockedByCurrentUser(!currentlyBlocked); 
+    setIsBlockedByCurrentUser(!currentlyBlocked);
   };
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
@@ -262,10 +263,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     <Card className={cn("shadow-lg flex flex-col h-full overflow-hidden", className)}>
       {isPageContext && user.backgroundUrl && (
         <div className="relative w-full h-40 md:h-52" data-ai-hint="profile background banner">
-          <Image 
-            src={user.backgroundUrl} 
-            alt={`${user.name}'s background`} 
-            fill 
+          <Image
+            src={user.backgroundUrl}
+            alt={`${user.name}'s background`}
+            fill
             style={{objectFit: 'cover'}}
             priority={true} // Prioritize loading for LCP on profile page
           />
@@ -273,13 +274,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       )}
       <CardHeader className={cn(
         "flex flex-col items-center text-center",
-        isPageContext ? "p-6 pt-0 -mt-12 z-10" : "p-4 bg-muted/30" 
+        isPageContext ? "p-6 pt-0 -mt-12 z-10" : "p-4 bg-muted/30"
       )}>
-        <Avatar 
+        <Avatar
           className={cn(
             "ring-4 ring-background ring-offset-0",
             isPageContext ? "h-24 w-24 mb-3" : "h-16 w-16 mb-2 ring-2 ring-primary"
-          )} 
+          )}
           data-ai-hint="person avatar"
         >
           <AvatarImage src={user.avatarUrl} alt={user.name} />
@@ -291,15 +292,15 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 <ShieldCheck className={cn("w-5 h-5 text-green-500 ml-2 shrink-0", isPageContext ? "mt-1" : "")} title="Verified Account" />
             )}
         </div>
-        
+
         {isPageContext ? (
             <>
                 <CardDescription className="flex items-center gap-1 text-sm text-muted-foreground">
                   <UserCircle className="w-4 h-4" /> {user.domain}{user.stream ? ` - ${user.stream}` : ''}
                 </CardDescription>
-                <p className="text-xs text-muted-foreground mt-1">
+                <div className="text-xs text-muted-foreground mt-1">
                   Joined {formattedJoinedDate || <Skeleton className="h-3 w-20 inline-block" />}
-                </p>
+                </div>
             </>
         ) : (
             <CardDescription className="flex flex-col items-center gap-0.5 text-xs text-muted-foreground mt-1">
@@ -318,7 +319,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
             </p>
           </div>
         )}
-        
+
         {isPageContext && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="flex items-start gap-2">
@@ -384,7 +385,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
       {!isCurrentUserProfile && (
         <CardFooter className={cn(
-            "gap-2 border-t bg-muted/20 mt-auto", 
+            "gap-2 border-t bg-muted/20 mt-auto",
             isPageContext ? "p-3 flex-col sm:flex-row" : "p-2 flex items-center"
         )}>
           {isPageContext ? (
@@ -398,9 +399,9 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button 
+                  <Button
                     size="sm"
-                    variant={isBlockedByCurrentUser ? "secondary" : "destructive"} 
+                    variant={isBlockedByCurrentUser ? "secondary" : "destructive"}
                     className="w-full sm:flex-1"
                     disabled={isCurrentUserProfile}
                   >
@@ -411,11 +412,11 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle className="flex items-center">
-                      <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/> 
+                      <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/>
                       {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      {isBlockedByCurrentUser 
+                      {isBlockedByCurrentUser
                         ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
                         : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
                       }
@@ -423,8 +424,8 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction 
-                      onClick={performBlockToggle} 
+                    <AlertDialogAction
+                      onClick={performBlockToggle}
                       className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
                     >
                       {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
@@ -462,5 +463,3 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     </Card>
   );
 }
-
-    

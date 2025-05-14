@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { StudyQuestion as StudyQuestionType, LeaderboardEntry as LeaderboardEntryType } from '@/types';
 import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
@@ -22,57 +22,61 @@ export default function StudyPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const [domainSpecificQuestions, setDomainSpecificQuestions] = useState<StudyQuestionType[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
-  const [availableDomains, setAvailableDomains] = useState<string[]>([]);
+  const [availableDomainsForDropdown, setAvailableDomainsForDropdown] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<string>("practice-questions");
 
-  // Effect 1: Set available domains once on mount
+  // Effect 1: Determine available domains for the dropdown AND the initial selected domain
   useEffect(() => {
-    const domains = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
-    setAvailableDomains(domains);
-  }, []); // Empty dependency array ensures this runs once after initial mount
-
-  // Effect 2: Set initial or update selectedDomain based on user, auth status, and available domains
-  useEffect(() => {
-    if (authLoading || availableDomains.length === 0) {
-      // Wait for auth to resolve and domains to be available before setting selectedDomain
-      return;
+    if (authLoading) {
+      return; // Wait for auth state to resolve
     }
 
-    let newInitialDomain = ALL_DOMAINS_OPTION; // Default to "all"
+    const allDomainsFromMock = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
+    let domainsToShowInUI: string[] = [ALL_DOMAINS_OPTION, ...allDomainsFromMock];
+    let initialSelectedDomainValue = ALL_DOMAINS_OPTION;
 
-    if (currentUser) {
-      // If user has a domain and it's in the available list, set that as the initial/preferred
-      if (currentUser.domain && availableDomains.includes(currentUser.domain)) {
-        newInitialDomain = currentUser.domain;
+    if (currentUser && currentUser.domain) {
+      const userDomainHasQuestions = allDomainsFromMock.includes(currentUser.domain);
+      if (userDomainHasQuestions) {
+        // If user has a valid domain with questions, restrict dropdown to "All" and their domain
+        domainsToShowInUI = [ALL_DOMAINS_OPTION, currentUser.domain].filter((value, index, self) => self.indexOf(value) === index).sort(); // Ensure uniqueness and sort
+        initialSelectedDomainValue = currentUser.domain;
       }
-      // If user has no domain or their domain isn't in the list, it stays ALL_DOMAINS_OPTION
+      // If user's domain has no questions, it defaults to showing all available, with "All Domains" selected.
     }
-    // If not logged in, it also stays ALL_DOMAINS_OPTION (already default)
+    
+    setAvailableDomainsForDropdown(domainsToShowInUI);
+    setSelectedDomain(prevSelected => {
+      // If the new list of available domains for dropdown does not include the previously selected one,
+      // or if selectedDomain was undefined, reset to the new initialSelectedDomainValue.
+      // Otherwise, keep the user's current selection if it's still valid within the new list.
+      if (prevSelected === undefined || !domainsToShowInUI.includes(prevSelected)) {
+        return initialSelectedDomainValue;
+      }
+      return prevSelected;
+    });
 
-    // This effect's job is to set the domain based on user login status or initial load.
-    // It should not fight with manual selections made by the user via the Select component.
-    // Since this effect does not depend on `selectedDomain`, it won't re-run just because the user made a selection,
-    // thus avoiding a loop.
-    setSelectedDomain(newInitialDomain);
+  }, [currentUser, authLoading]);
 
-  }, [currentUser, authLoading, availableDomains]); // Dependencies: only the sources of truth for this derived state.
-
-  // Effect 3: Filter questions based on selectedDomain
+  // Effect 2: Filter questions based on selectedDomain changes
   useEffect(() => {
     if (selectedDomain === ALL_DOMAINS_OPTION) {
         setDomainSpecificQuestions(mockStudyQuestions);
-    } else if (selectedDomain) { // selectedDomain might be undefined initially
+    } else if (selectedDomain) {
       const filtered = mockStudyQuestions.filter(q => q.domain === selectedDomain);
       setDomainSpecificQuestions(filtered);
     } else {
-      // If selectedDomain is undefined (e.g., during initial load before Effect 2 runs),
-      // the Select component's value prop will default its display to ALL_DOMAINS_OPTION.
-      // So, it's consistent if this also defaults to showing all questions.
+      // Default to all if selectedDomain is undefined (e.g., during initial load)
       setDomainSpecificQuestions(mockStudyQuestions);
     }
-  }, [selectedDomain]); // This effect correctly runs when selectedDomain changes.
+  }, [selectedDomain]);
 
-  if (authLoading && availableDomains.length === 0 && selectedDomain === undefined) { 
+  const handleDomainChange = (value: string) => {
+    setSelectedDomain(value);
+  };
+
+
+  if (authLoading && availableDomainsForDropdown.length === 0) { 
     return (
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
@@ -94,18 +98,19 @@ export default function StudyPage() {
           <BookOpen className="w-8 h-8 mr-3 text-primary" />
           Study Hub
         </h1>
-        {availableDomains.length > 0 && (
+        {availableDomainsForDropdown.length > 0 && (
           <Select
-            value={selectedDomain || ALL_DOMAINS_OPTION} // Ensure a value is always provided for the Select
-            onValueChange={(value) => setSelectedDomain(value)} // User interaction directly sets selectedDomain
+            value={selectedDomain || ALL_DOMAINS_OPTION}
+            onValueChange={handleDomainChange}
           >
             <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
               <SelectValue placeholder="Select a domain..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_DOMAINS_OPTION}>All Domains</SelectItem>
-              {availableDomains.map(domain => (
-                <SelectItem key={domain} value={domain}>{domain}</SelectItem>
+              {availableDomainsForDropdown.map(domain => (
+                <SelectItem key={domain} value={domain}>
+                  {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -162,7 +167,7 @@ export default function StudyPage() {
                     : "Please select a domain or check back later."
                 }
               </p>
-              {selectedDomain !== ALL_DOMAINS_OPTION && (
+              {selectedDomain !== ALL_DOMAINS_OPTION && availableDomainsForDropdown.includes(ALL_DOMAINS_OPTION) && (
                 <Button variant="link" onClick={() => setSelectedDomain(ALL_DOMAINS_OPTION)} className="mt-2">
                     View All Domains
                 </Button>
@@ -189,3 +194,4 @@ export default function StudyPage() {
   );
 }
 
+    

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
 import { Save, UploadCloud } from "lucide-react";
@@ -18,8 +20,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters.").max(50, "Name is too long."),
-  domain: z.string().min(2, "Domain must be at least 2 characters.").max(50, "Domain is too long."),
-  stream: z.string().min(2, "Stream must be at least 2 characters.").max(50, "Stream is too long."),
+  domain: z.string().min(1, "Please select a domain."),
+  stream: z.string().min(1, "Please select a stream."),
   interests: z.string().min(2, "Please list at least one interest.").max(200, "Interests list is too long."), // For simplicity, a comma-separated string
   radiusPreference: z.number().min(1).max(100),
   bio: z.string().max(500, "Bio is too long.").optional(),
@@ -33,9 +35,22 @@ interface ProfileFormProps {
   user: User;
 }
 
+const domainOptions = [
+  "Computer Science", "Mechanical Engineering", "Electrical Engineering", "Civil Engineering",
+  "Arts & Humanities", "Business", "Fine Arts", "Science", "Medicine", "Law",
+  "Social Sciences", "Education", "Architecture", "Agriculture", "Environmental Science", "Other"
+];
+
+const streamOptions = [
+  "Software Engineering", "Data Science", "AI/ML", "Cybersecurity", "Robotics", "Product Design",
+  "Marketing", "Finance", "Human Resources", "Creative Writing", "Journalism", "Visual Arts",
+  "Theoretical Physics", "Organic Chemistry", "Clinical Psychology", "Biotechnology", "General Management",
+  "Research", "Consulting", "Entrepreneurship", "Other"
+];
+
 export function ProfileForm({ user }: ProfileFormProps) {
   const { toast } = useToast();
-  const { user: authUser, updateUser } = useAuth(); // Get updateUser from AuthProvider
+  const { user: authUser, updateUser } = useAuth();
   const [profilePreview, setProfilePreview] = useState<string | null>(user.avatarUrl);
   const [backgroundPreview, setBackgroundPreview] = useState<string | null>(user.backgroundUrl || null);
 
@@ -58,12 +73,10 @@ export function ProfileForm({ user }: ProfileFormProps) {
     let updatedBackgroundUrl = user.backgroundUrl;
 
     if (values.profilePictureFile && values.profilePictureFile.length > 0) {
-      // Simulate upload and get URL
       updatedAvatarUrl = `https://picsum.photos/seed/${user.id}-${Date.now()}/200/200`;
       toast({ title: "Profile Picture Updated", description: "New profile picture saved (simulated)." });
     }
     if (values.backgroundPictureFile && values.backgroundPictureFile.length > 0) {
-      // Simulate upload and get URL
       updatedBackgroundUrl = `https://picsum.photos/seed/${user.id}-bg-${Date.now()}/800/300`;
       toast({ title: "Background Picture Updated", description: "New background picture saved (simulated)." });
     }
@@ -80,13 +93,9 @@ export function ProfileForm({ user }: ProfileFormProps) {
     };
 
     if (authUser && authUser.id === user.id) {
-      await updateUser(updatedUserDetails); // Update context if it's the current user
+      await updateUser(updatedUserDetails);
     } else {
-      // If editing a profile that's not the current authUser (e.g. admin)
-      // We'd normally call a different API. For mock, we can update the local mockUsers array
-      // This is a simplified approach and might not reflect everywhere without further state management.
       console.log("Profile updated for user (not current auth user):", user.id, updatedUserDetails);
-      // Potentially find and update in mockUsers array here for demo consistency
     }
     
     toast({
@@ -120,7 +129,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
                       if (e.target.files && e.target.files[0]) {
                         setProfilePreview(URL.createObjectURL(e.target.files[0]));
                       } else {
-                        setProfilePreview(user.avatarUrl); // Reset if no file
+                        setProfilePreview(user.avatarUrl);
                       }
                     }} 
                     {...rest}
@@ -150,7 +159,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
                        if (e.target.files && e.target.files[0]) {
                         setBackgroundPreview(URL.createObjectURL(e.target.files[0]));
                       } else {
-                        setBackgroundPreview(user.backgroundUrl || null); // Reset if no file
+                        setBackgroundPreview(user.backgroundUrl || null); 
                       }
                     }} 
                     {...rest}
@@ -182,9 +191,18 @@ export function ProfileForm({ user }: ProfileFormProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Domain</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g., Computer Science" {...field} />
-                </FormControl>
+                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select your domain" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {domainOptions.map(option => (
+                      <SelectItem key={option} value={option}>{option}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -195,9 +213,18 @@ export function ProfileForm({ user }: ProfileFormProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Stream/Specialization</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g., Software Engineering" {...field} />
-                </FormControl>
+                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select your stream/specialization" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {streamOptions.map(option => (
+                      <SelectItem key={option} value={option}>{option}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -264,3 +291,4 @@ export function ProfileForm({ user }: ProfileFormProps) {
     </Form>
   );
 }
+

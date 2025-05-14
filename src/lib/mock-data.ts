@@ -1,6 +1,6 @@
 
-import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry } from '@/types';
-import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks } from 'lucide-react'; // Added Users2 and ListChecks
+import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
+import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, PaintBrush } from 'lucide-react'; // Added Users2 and ListChecks
 
 export const mockUsers: User[] = [
   {
@@ -581,3 +581,55 @@ export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
     },
   ]
 };
+
+export const mockAppUpdates: AppUpdate[] = [
+  {
+    id: 'update-1',
+    title: 'Enhanced Profile Customization',
+    description: 'Users can now add a background banner to their profiles and have more options for showcasing their skills and projects. Profile editing has been streamlined.',
+    status: 'Launched',
+    version: 'v1.1.0',
+    estimatedDate: 'May 10, 2024',
+    icon: PaintBrush,
+    tags: ['Profile', 'UX Improvement'],
+  },
+  {
+    id: 'update-2',
+    title: 'Advanced Search Filters',
+    description: 'Introducing more granular search filters for finding students, communities, and meetups based on multiple criteria including radius, domain, and specific interests.',
+    status: 'Launched',
+    version: 'v1.2.0',
+    estimatedDate: 'May 15, 2024',
+    icon: Settings2,
+    tags: ['Search', 'New Feature'],
+  },
+  {
+    id: 'update-3',
+    title: 'Interactive Study Hub',
+    description: 'A brand new Study Hub with domain-specific practice questions, discussion threads, and a weekly leaderboard. More features like study group formation are coming soon!',
+    status: 'Beta Testing',
+    estimatedDate: 'Late May 2024',
+    icon: Wand2,
+    tags: ['Study', 'New Feature', 'Community'],
+    imageUrl: 'https://placehold.co/600x300.png',
+
+  },
+  {
+    id: 'update-4',
+    title: 'Real-time Chat Enhancements',
+    description: 'We are working on improving our chat system with features like read receipts, typing indicators, and better group chat management.',
+    status: 'In Development',
+    estimatedDate: 'Q3 2024',
+    icon: Rocket,
+    tags: ['Messaging', 'Improvement'],
+  },
+  {
+    id: 'update-5',
+    title: 'Community Moderation Tools',
+    description: 'Empowering community creators with better tools to manage their communities, including member management and content moderation features.',
+    status: 'Coming Soon',
+    estimatedDate: 'Q3 2024',
+    tags: ['Community', 'Admin'],
+  },
+];
+

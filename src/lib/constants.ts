@@ -1,6 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
-import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus, Bookmark, BookOpen, ShieldCheck } from 'lucide-react'; // Added ShieldCheck, Bookmark, BookOpen
+import { Home, Users, MessageSquare, Zap, UserCircle, Settings, Search, Compass, Bell, Palette, UserCog, PlusSquare, Users2, LogOut, Lightbulb, PenSquare, CalendarPlus, Bookmark, BookOpen, ShieldCheck, Megaphone } from 'lucide-react'; // Added Megaphone
 
 export interface NavItem {
   href: string;
@@ -14,7 +14,7 @@ export interface NavItem {
 export const mainNavItems: NavItem[] = [
   { href: '/', label: 'Home', icon: Home, tooltip: 'Home Feed' },
   {
-    href: '#create-menu', // Parent item, not a direct link
+    href: '#create-menu', 
     label: 'Create',
     icon: PlusSquare,
     tooltip: 'Create Content',
@@ -31,20 +31,14 @@ export const mainNavItems: NavItem[] = [
   { href: '/connections/suggest', label: 'Suggest Connections', icon: Lightbulb, tooltip: 'AI Connection Suggestions' },
   { href: '/study', label: 'Study Hub', icon: BookOpen, tooltip: 'Study Questions & Leaderboard' },
   { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications' },
+  { href: '/updates', label: 'Updates', icon: Megaphone, tooltip: 'App Updates & News' },
 ];
 
-// Updated to reflect account management within AppLayout AlertDialog
 export const userNavItems: NavItem[] = [
   { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile' },
-  // Settings and Accounts are now handled by the account options dialog triggered from AppLayout footer
-  // { href: '/accounts', label: 'Accounts', icon: Users2, tooltip: 'Manage Accounts' },
-  // { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Settings' },
-  // Logout is also handled by the AppLayout AlertDialog
 ];
 
 
 export const APP_NAME = 'Nodes';
 
-// Icons for settings page tabs, if needed elsewhere, otherwise keep local to page.
-// Exporting them just in case, but they are directly used in settings/page.tsx
 export { Palette, UserCog, Bookmark, ShieldCheck as VerificationIcon };

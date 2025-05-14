@@ -129,3 +129,15 @@ export interface LeaderboardEntry {
   score: number; // e.g., Correct answers
   participation: number; // e.g., Number of questions attempted/commented on
 }
+
+export interface AppUpdate {
+  id: string;
+  title: string;
+  description: string;
+  status: 'Coming Soon' | 'In Development' | 'Beta Testing' | 'Launched';
+  estimatedDate?: string; // e.g., "Late Q3 2025", "Next Month"
+  icon?: LucideIcon;
+  imageUrl?: string;
+  tags?: string[]; // e.g., ["New Feature", "Improvement"]
+  version?: string; // e.g. "v1.2.0"
+}

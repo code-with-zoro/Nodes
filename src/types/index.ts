@@ -79,6 +79,7 @@ export interface Chat {
   createdAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   updatedAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   unreadCount?: { [userId: string]: number };
+  // type?: 'friend' | 'community' | 'meetup'; // Future enhancement for categorizing chats
 }
 // --- End Real-time Chat Types ---
 
@@ -157,4 +158,12 @@ export interface VerificationRequest {
   submittedAt: Timestamp | Date; // Firestore Timestamp
   reviewedAt?: Timestamp | Date; // Firestore Timestamp
   reviewerNotes?: string; // Optional notes from the admin/reviewer
+}
+
+export interface TodoItem {
+  id: string;
+  text: string;
+  completed: boolean;
+  dueDate?: string; // ISO string for datetime-local input
+  reminded?: boolean;
 }

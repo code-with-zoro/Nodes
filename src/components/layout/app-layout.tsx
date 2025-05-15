@@ -20,10 +20,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { LogOut, UserCircle, Users, UserPlus } from 'lucide-react';
+import { LogOut, UserCircle, Users, UserPlus, ListChecks } from 'lucide-react'; // Added ListChecks
 import { useAuth } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'; // Added Sheet related imports
+import { FloatingTodoList } from '@/components/todo/floating-todo-list'; // Import the new component
 
 // Lazy load AlertDialog
 const AlertDialog = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialog));
@@ -32,8 +34,7 @@ const AlertDialogCancel = dynamic(() => import('@/components/ui/alert-dialog').t
 const AlertDialogContent = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogContent));
 const AlertDialogDescription = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogDescription));
 const AlertDialogFooter = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogFooter));
-const AlertDialogHeader = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogHeader));
-const AlertDialogTitle = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogTitle));
+// AlertDialogHeader and AlertDialogTitle are already used by Sheet, so they are implicitly loaded if Sheet is.
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -41,6 +42,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
+  const [isTodoListOpen, setIsTodoListOpen] = useState(false);
 
   if (pathname === "/signin" || pathname === "/signup" || pathname === "/accounts") {
     return <>{children}</>;
@@ -93,10 +95,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onClick={() => setIsAccountOptionsOpen(true)}
                   >
                     <Avatar className="h-5 w-5 mr-0" data-ai-hint="user avatar small">
-                      <AvatarImage src={user.avatarUrl} alt={user.name} />
-                      <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                      <AvatarImage src={user.avatarUrl || user.photoURL} alt={user.name || user.displayName || "User"} />
+                      <AvatarFallback>{getInitials(user.name || user.displayName)}</AvatarFallback>
                     </Avatar>
-                    <span className="truncate">{user.name}</span>
+                    <span className="truncate">{user.name || user.displayName}</span>
                   </SidebarMenuButton>
                 </div>
              )}
@@ -124,19 +126,38 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="ml-auto">
                {user && !loading && (
                   <Avatar className="h-8 w-8" data-ai-hint="user avatar">
-                    <AvatarImage src={user.avatarUrl} alt={user.name} />
-                    <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                    <AvatarImage src={user.avatarUrl || user.photoURL} alt={user.name || user.displayName || "User"} />
+                    <AvatarFallback>{getInitials(user.name || user.displayName)}</AvatarFallback>
                   </Avatar>
                 )}
             </div>
           </header>
           <ScrollArea className="flex-1">
-            <main className="p-4 sm:p-6 lg:p-8">
+            <main className="p-4 sm:p-6 lg:p-8 relative"> {/* Added relative positioning */}
               {children}
             </main>
           </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
+
+      {/* Floating To-Do List Trigger Button */}
+      <Sheet open={isTodoListOpen} onOpenChange={setIsTodoListOpen}>
+        <SheetTrigger asChild>
+            <Button
+            variant="default"
+            size="icon"
+            className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50"
+            aria-label="Open To-Do List"
+            >
+            <ListChecks className="h-6 w-6" />
+            </Button>
+        </SheetTrigger>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 border-l">
+          {/* SheetHeader and SheetTitle are part of FloatingTodoList now for better encapsulation */}
+          <FloatingTodoList />
+        </SheetContent>
+      </Sheet>
+
 
       {isAccountOptionsOpen && (
         <AlertDialog open={isAccountOptionsOpen} onOpenChange={setIsAccountOptionsOpen}>

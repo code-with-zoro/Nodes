@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { 
   Home, Users, MessageSquare, UserCircle, Settings, Search, Compass, Bell, 
   Palette, UserCog, PlusSquare, Users2, Lightbulb, PenSquare, CalendarPlus, 
-  Bookmark, BookOpen, ShieldCheck, Megaphone 
+  Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut 
 } from 'lucide-react';
 
 export interface NavItem {
@@ -13,7 +13,7 @@ export interface NavItem {
   tooltip?: string;
   onClick?: () => void; 
   subItems?: NavItem[]; 
-  requiresAuth?: boolean; // To conditionally show items based on auth state
+  requiresAuth?: boolean; 
 }
 
 export const mainNavItems: NavItem[] = [
@@ -44,7 +44,8 @@ export const mainNavItems: NavItem[] = [
 export const userNavItems: NavItem[] = [
   { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile', requiresAuth: true },
   { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Account Settings', requiresAuth: true },
-  // Logout is handled by the account options dialog in AppLayout
+  // Logout is now handled by the account options dialog in AppLayout, but we can keep a nav item for "Accounts" for dummy auth.
+  { href: '/accounts', label: 'Manage Accounts', icon: Users, tooltip: 'Switch or add accounts', requiresAuth: false }, 
 ];
 
 

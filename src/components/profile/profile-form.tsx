@@ -12,12 +12,12 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
-import { Save, UploadCloud } from "lucide-react";
+import { Save } from "lucide-react"; // UploadCloud removed as it's for Firebase Storage
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { storage } from "@/lib/firebase/client"; // Import storage
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+// Firebase Storage imports removed: import { storage } from "@/lib/firebase/client";
+// import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters.").max(50, "Name is too long."),
@@ -26,14 +26,17 @@ const profileSchema = z.object({
   interests: z.string().min(2, "Please list at least one interest.").max(200, "Interests list is too long."),
   radiusPreference: z.number().min(1).max(100),
   bio: z.string().max(500, "Bio is too long.").optional(),
-  profilePictureFile: z.custom<FileList>().optional(),
-  backgroundPictureFile: z.custom<FileList>().optional(),
+  // File inputs removed for dummy auth
+  // profilePictureFile: z.custom<FileList>().optional(), 
+  // backgroundPictureFile: z.custom<FileList>().optional(),
+  avatarUrl: z.string().url("Invalid avatar URL").optional().or(z.literal('')), // For direct URL input
+  backgroundUrl: z.string().url("Invalid background URL").optional().or(z.literal('')), // For direct URL input
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 interface ProfileFormProps {
-  user: User; // This should be the current user object from AuthContext
+  user: User; 
 }
 
 const domainOptions = [
@@ -51,9 +54,8 @@ const streamOptions = [
 
 export function ProfileForm({ user: initialUser }: ProfileFormProps) {
   const { toast } = useToast();
-  const { user: authUser, updateUserProfile, loading: authLoading } = useAuth(); // Renamed updateUser to updateUserProfile
+  const { user: authUser, updateUserProfile, loading: authLoading } = useAuth(); 
   
-  // Use authUser from context if available and it's the same user, otherwise use initialUser
   const currentUser = authUser && authUser.id === initialUser.id ? authUser : initialUser;
 
   const [profilePreview, setProfilePreview] = useState<string | null>(currentUser.avatarUrl);
@@ -69,13 +71,12 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       interests: currentUser.interests?.join(', ') || "",
       radiusPreference: currentUser.radiusPreference || 10,
       bio: currentUser.bio || "",
-      profilePictureFile: undefined,
-      backgroundPictureFile: undefined,
+      avatarUrl: currentUser.avatarUrl || "",
+      backgroundUrl: currentUser.backgroundUrl || "",
     },
   });
 
   useEffect(() => {
-    // Reset form if the user prop changes (e.g., after auth state loads)
     form.reset({
       name: currentUser.name || "",
       domain: currentUser.domain || "",
@@ -83,6 +84,8 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       interests: currentUser.interests?.join(', ') || "",
       radiusPreference: currentUser.radiusPreference || 10,
       bio: currentUser.bio || "",
+      avatarUrl: currentUser.avatarUrl || "",
+      backgroundUrl: currentUser.backgroundUrl || "",
     });
     setProfilePreview(currentUser.avatarUrl);
     setBackgroundPreview(currentUser.backgroundUrl || null);
@@ -96,25 +99,7 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     }
     setIsSubmitting(true);
 
-    let updatedAvatarUrl = currentUser.avatarUrl;
-    let updatedBackgroundUrl = currentUser.backgroundUrl;
-
     try {
-      if (values.profilePictureFile && values.profilePictureFile.length > 0) {
-        const file = values.profilePictureFile[0];
-        const storageRef = ref(storage, `profile_pictures/${authUser.id}/${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        updatedAvatarUrl = await getDownloadURL(snapshot.ref);
-        toast({ title: "Profile Picture Updated", description: "New profile picture saved." });
-      }
-      if (values.backgroundPictureFile && values.backgroundPictureFile.length > 0) {
-        const file = values.backgroundPictureFile[0];
-        const storageRef = ref(storage, `background_pictures/${authUser.id}/${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        updatedBackgroundUrl = await getDownloadURL(snapshot.ref);
-        toast({ title: "Background Picture Updated", description: "New background picture saved." });
-      }
-      
       const updatedUserDetails: Partial<User> = {
         name: values.name,
         domain: values.domain,
@@ -122,11 +107,11 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
         interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
         radiusPreference: values.radiusPreference,
         bio: values.bio,
-        avatarUrl: updatedAvatarUrl,
-        backgroundUrl: updatedBackgroundUrl,
+        avatarUrl: values.avatarUrl || profilePreview || `https://picsum.photos/seed/${values.name.split(' ')[0]}/200/200`,
+        backgroundUrl: values.backgroundUrl || backgroundPreview || `https://picsum.photos/seed/${values.name.split(' ')[0]}-bg/800/300`,
       };
       
-      await updateUserProfile(updatedUserDetails); // Use the renamed function
+      await updateUserProfile(updatedUserDetails); 
       
       toast({
         title: "Profile Updated!",
@@ -152,66 +137,67 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <FormField
-            control={form.control}
-            name="profilePictureFile"
-            render={({ field: { onChange, value, ...rest } }) => (
-              <FormItem>
-                <FormLabel>Profile Picture</FormLabel>
-                {profilePreview && (
-                  <div className="mt-2 mb-4 w-32 h-32 relative rounded-full overflow-hidden ring-2 ring-primary ring-offset-2" data-ai-hint="profile picture preview">
-                    <Image src={profilePreview} alt="Profile Preview" fill style={{objectFit: 'cover'}} sizes="128px" />
-                  </div>
-                )}
+          <FormItem>
+            <FormLabel>Profile Picture</FormLabel>
+            {profilePreview && (
+              <div className="mt-2 mb-4 w-32 h-32 relative rounded-full overflow-hidden ring-2 ring-primary ring-offset-2" data-ai-hint="profile picture preview">
+                <Image src={profilePreview} alt="Profile Preview" fill style={{objectFit: 'cover'}} sizes="128px" />
+              </div>
+            )}
+            <FormField
+              control={form.control}
+              name="avatarUrl"
+              render={({ field }) => (
                 <FormControl>
                   <Input 
-                    type="file" 
-                    accept="image/*" 
+                    type="url" 
+                    placeholder="Enter image URL or leave for default"
+                    {...field} 
                     onChange={(e) => {
-                      onChange(e.target.files);
-                      if (e.target.files && e.target.files[0]) {
-                        setProfilePreview(URL.createObjectURL(e.target.files[0]));
-                      } else {
-                        setProfilePreview(currentUser.avatarUrl);
-                      }
-                    }} 
-                    {...rest}
+                        field.onChange(e);
+                        if (e.target.value && e.target.value.startsWith('http')) {
+                            setProfilePreview(e.target.value);
+                        } else if (!e.target.value) {
+                            setProfilePreview(currentUser.avatarUrl);
+                        }
+                    }}
                   />
                 </FormControl>
-                <FormMessage />
-              </FormItem>
+              )}
+            />
+            <FormMessage />
+          </FormItem>
+
+          <FormItem>
+            <FormLabel>Background Picture</FormLabel>
+             {backgroundPreview && (
+              <div className="mt-2 mb-4 w-full aspect-[16/6] relative rounded-md overflow-hidden border" data-ai-hint="background image banner">
+                <Image src={backgroundPreview} alt="Background Preview" fill style={{objectFit: 'cover'}} sizes="(max-width: 768px) 100vw, 50vw"/>
+              </div>
             )}
-          />
-          <FormField
-            control={form.control}
-            name="backgroundPictureFile"
-            render={({ field: { onChange, value, ...rest } }) => (
-              <FormItem>
-                <FormLabel>Background Picture</FormLabel>
-                 {backgroundPreview && (
-                  <div className="mt-2 mb-4 w-full aspect-[16/6] relative rounded-md overflow-hidden border" data-ai-hint="background image banner">
-                    <Image src={backgroundPreview} alt="Background Preview" fill style={{objectFit: 'cover'}} sizes="(max-width: 768px) 100vw, 50vw"/>
-                  </div>
-                )}
+            <FormField
+              control={form.control}
+              name="backgroundUrl"
+              render={({ field }) => (
                 <FormControl>
                   <Input 
-                    type="file" 
-                    accept="image/*" 
-                    onChange={(e) => {
-                      onChange(e.target.files);
-                       if (e.target.files && e.target.files[0]) {
-                        setBackgroundPreview(URL.createObjectURL(e.target.files[0]));
-                      } else {
-                        setBackgroundPreview(currentUser.backgroundUrl || null); 
-                      }
-                    }} 
-                    {...rest}
+                    type="url" 
+                    placeholder="Enter image URL or leave for default" 
+                    {...field}
+                     onChange={(e) => {
+                        field.onChange(e);
+                        if (e.target.value && e.target.value.startsWith('http')) {
+                            setBackgroundPreview(e.target.value);
+                        } else if (!e.target.value) {
+                            setBackgroundPreview(currentUser.backgroundUrl || null);
+                        }
+                    }}
                   />
                 </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+              )}
+            />
+            <FormMessage />
+          </FormItem>
         </div>
 
         <FormField

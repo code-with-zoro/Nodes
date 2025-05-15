@@ -30,13 +30,13 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { LogOut, UserCircle } from 'lucide-react'; // Changed Users to UserCircle for a single user icon
+import { LogOut, UserCircle, Users } from 'lucide-react'; 
 import { useAuth } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, signOutUser, loading } = useAuth();
+  const { user, signOutUser, loading, addAccountRedirect } = useAuth(); // Added addAccountRedirect
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
@@ -54,8 +54,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     signOutUser();
     setIsAccountOptionsOpen(false);
   };
+  
+  const handleSwitchAccounts = () => {
+    router.push('/accounts');
+    setIsAccountOptionsOpen(false);
+  };
 
-  // Remove handleSwitchAccounts as it's no longer part of the simplified auth model
+  const handleAddAccount = () => {
+    addAccountRedirect();
+    setIsAccountOptionsOpen(false);
+  }
+
 
   return (
     <>
@@ -90,7 +99,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </SidebarMenuButton>
                 </div>
              )}
-             {!user && !loading && ( // Show a generic "Account" button if not logged in, prompting login
+             {!user && !loading && ( 
                 <div className="mt-auto">
                     <SidebarMenuButton
                         tooltip={{ children: "Sign In / Sign Up", className: "capitalize" }}
@@ -137,7 +146,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-            {/* Removed "Switch or Manage Accounts" button */}
+             <Button variant="outline" onClick={handleSwitchAccounts} className="w-full justify-start">
+              <Users className="mr-2 h-4 w-4" /> Switch or Manage Accounts
+            </Button>
+            <Button variant="outline" onClick={handleAddAccount} className="w-full justify-start">
+              <UserPlus className="mr-2 h-4 w-4" /> Add Account
+            </Button>
             <Button variant="destructive" onClick={handleLogout} className="w-full justify-start">
               <LogOut className="mr-2 h-4 w-4" /> Logout
             </Button>

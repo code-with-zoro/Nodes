@@ -17,7 +17,7 @@ import Link from "next/link";
 
 const signInSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  password: z.string().optional(), // Password optional for dummy auth
 });
 
 type SignInFormValues = z.infer<typeof signInSchema>;
@@ -34,7 +34,7 @@ const GoogleIcon = () => (
 
 
 export default function SignInPage() {
-  const { signInWithEmail, signInWithGoogle, loading: authLoading } = useAuth();
+  const { signInWithEmail, loading: authLoading } = useAuth(); // signInWithGoogle removed as it's a dummy
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -50,16 +50,10 @@ export default function SignInPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await signInWithEmail(values.email, values.password);
-      // Redirect is handled by AuthProvider
+      // For dummy auth, password might not be used
+      await signInWithEmail(values.email, values.password); 
     } catch (e: any) {
-      let errorMessage = "Failed to sign in. Please check your credentials.";
-      if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
-        errorMessage = "Invalid email or password.";
-      } else if (e.message) {
-        errorMessage = e.message;
-      }
-      setError(errorMessage);
+      setError(e.message || "Failed to sign in. Please check your credentials.");
     } finally {
       setIsSubmitting(false);
     }
@@ -68,14 +62,9 @@ export default function SignInPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    try {
-      await signInWithGoogle();
-      // Redirect is handled by AuthProvider
-    } catch (e: any) {
-       setError(e.message || "Failed to sign in with Google. Please try again.");
-    } finally {
-        setIsSubmitting(false);
-    }
+    // Placeholder for dummy Google Sign-In or info message
+    alert("Google Sign-In is part of the full Firebase integration. This is a dummy auth system.");
+    setIsSubmitting(false);
   };
 
   return (
@@ -90,7 +79,7 @@ export default function SignInPage() {
           <CardTitle className="text-2xl flex items-center gap-2">
             <LogIn className="w-6 h-6 text-primary" /> Sign In
           </CardTitle>
-          <CardDescription>Enter your credentials to access your account.</CardDescription>
+          <CardDescription>Enter your email to access your account. (Password field is optional for dummy login)</CardDescription>
         </CardHeader>
         <CardContent>
           {error && (
@@ -120,7 +109,7 @@ export default function SignInPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password</FormLabel>
+                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password (Optional)</FormLabel>
                     <FormControl>
                       <Input type="password" placeholder="••••••••" {...field} />
                     </FormControl>
@@ -141,14 +130,20 @@ export default function SignInPage() {
           </div>
           <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || authLoading}>
             <GoogleIcon />
-            Sign in with Google
+            Sign in with Google (Simulated)
           </Button>
         </CardContent>
-        <CardFooter className="flex justify-center text-sm">
+        <CardFooter className="flex-col gap-2 text-sm">
           <p className="text-muted-foreground">
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="font-medium text-primary hover:underline">
               Sign Up
+            </Link>
+          </p>
+           <p className="text-muted-foreground">
+            Want to manage accounts?{" "}
+            <Link href="/accounts" className="font-medium text-primary hover:underline">
+              Go to Accounts
             </Link>
           </p>
         </CardFooter>

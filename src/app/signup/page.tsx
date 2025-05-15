@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 const signUpSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }).max(50, "Name is too long."),
   email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  password: z.string().optional(), // Password optional for dummy auth
 });
 
 type SignUpFormValues = z.infer<typeof signUpSchema>;
@@ -35,7 +35,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signUpWithEmail, signInWithGoogle, loading: authLoading } = useAuth();
+  const { signUpWithEmail, loading: authLoading } = useAuth(); // signInWithGoogle removed
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -54,15 +54,8 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       await signUpWithEmail(values.name, values.email, values.password);
-      // Redirect is handled by AuthProvider
     } catch (e: any) {
-      let errorMessage = "Failed to sign up. Please try again.";
-      if (e.code === 'auth/email-already-in-use') {
-        errorMessage = "This email is already registered. Please sign in or use a different email.";
-      } else if (e.message) {
-        errorMessage = e.message;
-      }
-      setError(errorMessage);
+      setError(e.message || "Failed to sign up. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -71,14 +64,9 @@ export default function SignUpPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    try {
-      await signInWithGoogle();
-      // Redirect is handled by AuthProvider
-    } catch (e: any) {
-       setError(e.message || "Failed to sign up with Google. Please try again.");
-    } finally {
-        setIsSubmitting(false);
-    }
+    // Placeholder for dummy Google Sign-In or info message
+    alert("Google Sign-Up is part of the full Firebase integration. This is a dummy auth system.");
+    setIsSubmitting(false);
   };
 
 
@@ -94,7 +82,7 @@ export default function SignUpPage() {
           <CardTitle className="text-2xl flex items-center gap-2">
             <UserPlus className="w-6 h-6 text-primary" /> Create Account
           </CardTitle>
-          <CardDescription>Fill in the details below to register.</CardDescription>
+          <CardDescription>Fill in the details below to register. (Password field is optional)</CardDescription>
         </CardHeader>
         <CardContent>
           {error && (
@@ -137,7 +125,7 @@ export default function SignUpPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password</FormLabel>
+                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password (Optional)</FormLabel>
                     <FormControl>
                       <Input type="password" placeholder="••••••••" {...field} />
                     </FormControl>
@@ -158,7 +146,7 @@ export default function SignUpPage() {
           </div>
           <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || authLoading}>
             <GoogleIcon />
-            Sign up with Google
+            Sign up with Google (Simulated)
           </Button>
         </CardContent>
         <CardFooter className="flex justify-center text-sm">

@@ -1,42 +1,116 @@
 
 "use client";
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Info } from 'lucide-react';
+import { useAuth } from '@/components/auth/auth-provider';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { UserPlus, LogIn, Trash2, Users } from 'lucide-react';
+import Link from 'next/link';
 
 export default function AccountsPage() {
   const router = useRouter();
+  const { user: currentUser, accounts, switchAccount, removeAccount, addAccountRedirect, loading } = useAuth();
 
-  // This page is no longer used for managing dummy accounts with real Firebase auth.
-  // It could be repurposed later for actual account linking or other advanced features.
-  // For now, redirect or show a message.
-  
-  useEffect(() => {
-    // Example: Redirect to home page as multi-account management is not implemented
-    // router.push('/'); 
-  }, [router]);
+  const getInitials = (name: string | null | undefined) => {
+    if (!name) return "?";
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+        <Card className="w-full max-w-md shadow-xl">
+          <CardHeader>
+            <CardTitle>Loading Accounts...</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="animate-pulse h-10 bg-muted rounded-md w-full"></div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
 
   return (
-    <div className="max-w-2xl mx-auto py-8">
-      <Card className="shadow-xl">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
+      <Card className="w-full max-w-md shadow-xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Info className="w-6 h-6 text-primary" /> Account Management
+            <Users className="w-6 h-6 text-primary" /> Manage Accounts
           </CardTitle>
           <CardDescription>
-            This section is for advanced account management features.
+            Switch between your accounts or add a new one.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 text-center">
-          <p className="text-muted-foreground">
-            Account management features like switching or linking multiple accounts are not currently enabled with the standard authentication setup.
-          </p>
-          <p className="text-muted-foreground">
-            If you need to sign in with a different account, please log out and sign in again.
-          </p>
+        <CardContent className="space-y-4">
+          {accounts.length > 0 ? (
+            accounts.map(account => (
+              <div 
+                key={account.id} 
+                className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                  currentUser?.id === account.id 
+                    ? 'bg-primary/10 border-primary' 
+                    : 'hover:bg-muted/50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10" data-ai-hint="user avatar">
+                    <AvatarImage src={account.avatarUrl} alt={account.name} />
+                    <AvatarFallback>{getInitials(account.name)}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-semibold">{account.name}</p>
+                    <p className="text-sm text-muted-foreground">{account.email}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {currentUser?.id !== account.id && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => switchAccount(account.id)}
+                      className="text-primary"
+                    >
+                      <LogIn className="mr-1.5 h-4 w-4" /> Switch
+                    </Button>
+                  )}
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => removeAccount(account.id)}
+                    className="text-destructive hover:bg-destructive/10"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Remove account</span>
+                  </Button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="text-center text-muted-foreground py-4">No accounts found. Add one to get started!</p>
+          )}
         </CardContent>
+        <CardFooter className="flex flex-col gap-3 border-t pt-6">
+          <Button className="w-full" onClick={addAccountRedirect}>
+            <UserPlus className="mr-2 h-4 w-4" /> Add New Account
+          </Button>
+          {currentUser && (
+             <Button variant="outline" className="w-full" onClick={() => router.push('/')}>
+                Go to Home as {currentUser.name}
+            </Button>
+          )}
+          {!currentUser && accounts.length === 0 && (
+             <Button variant="outline" className="w-full" asChild>
+                <Link href="/signin">
+                    Go to Sign In
+                </Link>
+            </Button>
+          )}
+        </CardFooter>
       </Card>
     </div>
   );

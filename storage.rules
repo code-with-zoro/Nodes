@@ -1,66 +1,12 @@
-
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-
-    // Helper function to check if a user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Helper function to check if the requesting user owns the path (based on userId in path)
-    function isOwner(userIdFromPath) {
-      return isAuthenticated() && request.auth.uid == userIdFromPath;
-    }
-
-    // Helper function for admin role (requires custom claims)
-    function isAdmin() {
-        return isAuthenticated() && request.auth.token.admin == true;
-    }
-
-    // Default deny all access
+    // Allow read and write access for all authenticated users.
+    // WARNING: This is not secure for production.
+    // TODO: Implement fine-grained security rules before going live.
     match /{allPaths=**} {
-      allow read, write: if false;
-    }
-
-    // User-specific media (profile pictures, background banners)
-    // Path: /user-media/{userId}/{fileName}
-    match /user-media/{userId}/{fileName} {
-      allow read: if true; // Profile pictures and banners are generally public
-      allow write: if isOwner(userId) &&
-                     request.resource.size < 5 * 1024 * 1024 && // Max 5MB
-                     request.resource.contentType.matches('image/.*'); // Only allow image types
-    }
-
-    // Post-specific media (images uploaded with posts)
-    // Path: /post-media/{userId}/{postId}/{fileName}
-    match /post-media/{userId}/{postId}/{fileName} {
-      allow read: if true; // Post images are generally public
-      // Allow write if user is authenticated, is the owner of the path (userId matches),
-      // the file is an image and under 5MB, AND they are the actual author of the post in Firestore.
-      allow write: if isOwner(userId) &&
-                     request.resource.size < 5 * 1024 * 1024 &&
-                     request.resource.contentType.matches('image/.*') &&
-                     exists(/databases/$(database)/documents/posts/$(postId)) &&
-                     get(/databases/$(database)/documents/posts/$(postId)).data.userId == request.auth.uid;
-    }
-
-    // Verification documents
-    // Path: /verification-docs/{userId}/{fileName}
-    match /verification-docs/{userId}/{fileName} {
-      // Only the authenticated user can upload to their own verification folder.
-      // Validate file type and size.
-      allow write: if isOwner(userId) &&
-                     request.resource.size < 10 * 1024 * 1024 && // Max 10MB for documents
-                     (request.resource.contentType.matches('image/.*') ||
-                      request.resource.contentType.matches('application/pdf'));
-      
-      // Only the user themselves or an admin (via custom claims for a backend process) can read.
-      // Client-side admin read of these documents is generally discouraged.
-      allow read: if isOwner(userId) || isAdmin(); 
-      // No client-side delete by user to prevent accidental deletion after submission.
-      allow delete: if isAdmin();
+      allow read, write: if request.auth != null;
     }
   }
 }

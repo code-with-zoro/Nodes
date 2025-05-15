@@ -13,7 +13,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { User } from "@/types";
 import type { SuggestConnectionsInput } from '@/ai/flows/suggest-connections';
-import { Lightbulb, SearchHeart, BookCopy } from "lucide-react";
+import { Lightbulb, Heart, BookCopy } from "lucide-react"; // Changed SearchHeart to Heart
 import { domainOptions } from "@/lib/constants";
 
 const connectionFormSchema = z.object({
@@ -80,7 +80,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
             name="targetInterests"
             render={({ field }) => (
                 <FormItem>
-                <FormLabel className="flex items-center gap-1.5"><SearchHeart className="w-4 h-4"/> Target Interests (Optional)</FormLabel>
+                <FormLabel className="flex items-center gap-1.5"><Heart className="w-4 h-4"/> Target Interests (Optional)</FormLabel>
                 <FormControl>
                     <Input placeholder="e.g., AI, Web Dev, Hiking" {...field} />
                 </FormControl>

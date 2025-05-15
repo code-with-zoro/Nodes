@@ -7,7 +7,7 @@ import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockPosts, mockChats } from '@/lib/mock-data'; // Reverted to mock data
+import { mockPosts } from '@/lib/mock-data'; // Reverted to mock data, mockChats removed
 
 async function getDiscoverablePosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
   return new Promise((resolve) => {
@@ -22,19 +22,10 @@ async function getDiscoverablePosts(currentUserId?: string | null, blockedUserId
         discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
       }
 
-      if (currentUserId) {
-        const friendIds = new Set<string>();
-        mockChats.forEach(chat => {
-          if (chat.participantIds.includes(currentUserId)) {
-            chat.participantIds.forEach(pId => {
-              if (pId !== currentUserId) {
-                friendIds.add(pId);
-              }
-            });
-          }
-        });
-        discoverPosts = discoverPosts.filter(post => !friendIds.has(post.userId));
-      }
+      // Removed mockChats based friend filtering as mockChats is no longer available
+      // In a real app with Firestore connections, this would be a Firestore query
+      // to get connection IDs and filter posts accordingly.
+      // For now, discover might show posts from users who would have been friends.
 
       discoverPosts = discoverPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(discoverPosts);

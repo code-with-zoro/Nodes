@@ -1,38 +1,40 @@
 
-"use client"; // Required for useState, useEffect for managing messages
+"use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from '@/components/messages/message-bubble';
 import { MessageInput } from '@/components/messages/message-input';
-import { mockChats, mockMessages, mockCurrentUser } from '@/lib/mock-data';
-import type { Chat, Message, User } from '@/types';
+import type { Chat, Message, User as AuthUserType } from '@/types';
 import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-
-// Simulate fetching chat details and messages. In a real app, this would be an API call.
-async function getChatDetails(chatId: string): Promise<Chat | undefined> {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(mockChats.find(c => c.id === chatId)), 200);
-  });
-}
-
-async function getChatMessages(chatId: string): Promise<Message[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(mockMessages[chatId] || []), 200);
-  });
-}
+import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/firebase/client';
+import {
+  doc,
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+  getDoc,
+  Timestamp
+} from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ChatPage() {
   const router = useRouter();
   const paramsFromHook = useParams();
   const plainParams = { ...paramsFromHook };
   const chatId = plainParams.chatId as string;
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
 
   const [chatDetails, setChatDetails] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -40,31 +42,67 @@ export default function ChatPage() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!chatId) return;
+    if (!chatId || !currentUser) {
+      setIsLoading(false);
+      return;
+    }
 
-    const fetchData = async () => {
-      setIsLoading(true);
-      const [details, msgs] = await Promise.all([
-        getChatDetails(chatId),
-        getChatMessages(chatId),
-      ]);
-      
-      if (details) {
-        setChatDetails(details);
-        // Sort messages by timestamp before setting
-        const sortedMsgs = msgs.sort((a,b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-        setMessages(sortedMsgs);
+    setIsLoading(true);
+    const chatDocRef = doc(db, 'chats', chatId);
+
+    // Fetch chat details once
+    getDoc(chatDocRef).then((docSnap) => {
+      if (docSnap.exists()) {
+        const chatData = docSnap.data() as Omit<Chat, 'id'>;
+        const participants = chatData.participants.map(p => ({
+            ...p,
+            // ensure email is at least an empty string if undefined for ChatParticipant type
+            email: p.email || '' 
+        }));
+        setChatDetails({ id: docSnap.id, ...chatData, participants });
       } else {
-        // Handle chat not found, maybe redirect
+        toast({ title: "Error", description: "Chat not found.", variant: "destructive" });
         router.push('/messages');
       }
+    }).catch(error => {
+      console.error("Error fetching chat details:", error);
+      toast({ title: "Error", description: "Could not load chat details.", variant: "destructive" });
+    });
+
+    // Listen for real-time messages
+    const messagesQuery = query(
+      collection(db, 'chats', chatId, 'messages'),
+      orderBy('timestamp', 'asc')
+    );
+
+    const unsubscribeMessages = onSnapshot(messagesQuery, (querySnapshot) => {
+      const fetchedMessages: Message[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedMessages.push({
+          id: doc.id,
+          chatId: chatId,
+          senderId: data.senderId,
+          senderName: data.senderName,
+          senderAvatarUrl: data.senderAvatarUrl,
+          content: data.content,
+          timestamp: data.timestamp as Timestamp, // Assume it's a Firestore Timestamp
+        });
+      });
+      setMessages(fetchedMessages);
       setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching messages:", error);
+      toast({ title: "Error", description: "Could not load messages.", variant: "destructive" });
+      setIsLoading(false);
+    });
+
+    return () => {
+      unsubscribeMessages();
     };
-    fetchData();
-  }, [chatId, router]);
+  }, [chatId, currentUser, router, toast]);
 
   useEffect(() => {
-    // Scroll to bottom when new messages arrive or page loads
     if (scrollAreaRef.current) {
       const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
       if (viewport) {
@@ -73,34 +111,55 @@ export default function ChatPage() {
     }
   }, [messages]);
 
+  const handleSendMessage = async (content: string) => {
+    if (!currentUser || !chatId || !chatDetails) {
+      toast({ title: "Cannot send message", description: "User not authenticated or chat not loaded.", variant: "destructive" });
+      return;
+    }
 
-  const handleSendMessage = (content: string) => {
-    const newMessage: Message = {
-      id: `msg-${Date.now()}`,
+    const newMessageData = {
       chatId: chatId,
-      senderId: mockCurrentUser.id,
-      senderName: mockCurrentUser.name,
-      senderAvatarUrl: mockCurrentUser.avatarUrl,
+      senderId: currentUser.id,
+      senderName: currentUser.name || currentUser.displayName || "User",
+      senderAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://placehold.co/40x40.png`,
       content,
-      timestamp: new Date().toISOString(),
+      timestamp: serverTimestamp(),
     };
-    setMessages(prevMessages => [...prevMessages, newMessage]);
-    // In a real app, send this message to the server
+
+    try {
+      await addDoc(collection(db, 'chats', chatId, 'messages'), newMessageData);
+      // Update the lastMessage and updatedAt in the parent chat document
+      const chatDocRef = doc(db, 'chats', chatId);
+      await updateDoc(chatDocRef, {
+        lastMessage: {
+          content: content,
+          senderId: currentUser.id,
+          timestamp: serverTimestamp(),
+        },
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+      toast({ title: "Error", description: "Could not send message.", variant: "destructive" });
+    }
   };
 
   if (isLoading) {
     return <ChatPageSkeleton />;
   }
 
-  if (!chatDetails) {
-    return <div className="text-center p-10">Chat not found.</div>;
+  if (!chatDetails || !currentUser) {
+    return <div className="text-center p-10">Chat not found or user not logged in.</div>;
   }
 
-  const otherParticipant = chatDetails.participants.find(p => p.id !== mockCurrentUser.id) || chatDetails.participants[0];
-  const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase();
+  const otherParticipant = chatDetails.participants.find(p => p.id !== currentUser.id) || chatDetails.participants[0];
+  const getInitials = (name: string | undefined) => {
+    if (!name) return "?";
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--header-height,0px)-6rem)] md:h-[calc(100vh-var(--header-height,0px)-4rem)] max-w-3xl mx-auto"> {/* Adjust height based on layout */}
+    <div className="flex flex-col h-[calc(100vh-var(--header-height,0px)-6rem)] md:h-[calc(100vh-var(--header-height,0px)-4rem)] max-w-3xl mx-auto">
       <Card className="flex-1 flex flex-col shadow-xl overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between p-3 border-b bg-card">
           <div className="flex items-center gap-3">
@@ -108,10 +167,10 @@ export default function ChatPage() {
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <Avatar className="h-10 w-10" data-ai-hint="chat partner avatar">
-              <AvatarImage src={otherParticipant.avatarUrl} alt={otherParticipant.name} />
-              <AvatarFallback>{getInitials(otherParticipant.name)}</AvatarFallback>
+              <AvatarImage src={otherParticipant?.avatarUrl} alt={otherParticipant?.name} />
+              <AvatarFallback>{getInitials(otherParticipant?.name)}</AvatarFallback>
             </Avatar>
-            <div className="font-semibold">{otherParticipant.name}</div>
+            <div className="font-semibold">{otherParticipant?.name || "Chat User"}</div>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
@@ -128,7 +187,7 @@ export default function ChatPage() {
         
         <ScrollArea className="flex-1 p-4 bg-background/30" ref={scrollAreaRef}>
           {messages.map((msg) => (
-            <MessageBubble key={msg.id} message={msg} isCurrentUser={msg.senderId === mockCurrentUser.id} />
+            <MessageBubble key={msg.id} message={msg} isCurrentUser={msg.senderId === currentUser.id} />
           ))}
         </ScrollArea>
         
@@ -171,7 +230,3 @@ function ChatPageSkeleton() {
     </div>
   );
 }
-
-// Define header height for h-screen calculation if your layout has a fixed header
-// For example, in globals.css or layout:
-// :root { --header-height: 4rem; }

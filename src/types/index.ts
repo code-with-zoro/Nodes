@@ -1,5 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
+import type { Timestamp } from 'firebase/firestore'; // Import Timestamp
 
 export interface User {
   id: string; // Firebase UID or dummy ID
@@ -18,8 +19,7 @@ export interface User {
   };
   joinedDate: string; // ISO string
   isVerified?: boolean;
-  publicVisibility?: boolean; // New: true for public, false for private/friends-only (default true)
-
+  publicVisibility?: boolean;
   // For dummy auth, these might be present
   displayName?: string;
   photoURL?: string;
@@ -50,7 +50,6 @@ export interface Post {
   likes: number; // Reverted to simple number for mock data
   commentsCount: number;
   timestamp: string; // ISO string
-  // comments?: Comment[]; // Reverted: comments array removed from Post type
 }
 
 
@@ -64,7 +63,7 @@ export interface Message {
   senderName: string; // Denormalized for display
   senderAvatarUrl: string; // Denormalized for display
   content: string;
-  timestamp: any; // Firestore Timestamp or serverTimestamp on write, Date on read
+  timestamp: Timestamp | Date | string; // Firestore Timestamp on read/write, Date or string for display
   isRead?: boolean; // Optional: for read receipts
 }
 
@@ -72,10 +71,13 @@ export interface Chat {
   id: string; // Firestore document ID
   participantIds: string[]; // Array of user IDs for querying
   participants: ChatParticipant[]; // Denormalized participant details for easy display
-  lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>; // Snippet of the last message
-  createdAt: any; // Firestore Timestamp or serverTimestamp on write, Date on read
-  updatedAt: any; // Firestore Timestamp or serverTimestamp on write, Date on read
-  // Optional: unread counts per user in a map: { [userId: string]: number }
+  lastMessage?: {
+    content: string;
+    timestamp: Timestamp | Date | string;
+    senderId: string;
+  };
+  createdAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
+  updatedAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   unreadCount?: { [userId: string]: number };
 }
 // --- End Real-time Chat Types ---
@@ -85,7 +87,6 @@ export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl
 
 export interface Notification {
   id: string;
-  // recipientId: string; // Implied by being in a user's subcollection
   actor: NotificationActor;
   message: string;
   targetLink?: string;
@@ -104,7 +105,6 @@ export interface Community {
   tags: string[];
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
-  // memberIds?: string[];
 }
 
 export interface Meetup {
@@ -121,7 +121,6 @@ export interface Meetup {
   attendeeCount: number;
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
-  // rsvpUserIds?: string[];
 }
 
 export interface StudyQuestion {
@@ -153,9 +152,9 @@ export interface AppUpdate {
 
 export interface VerificationRequest {
   userId: string;
-  documentUrl: string;
-  status: 'pending' | 'approved' | 'rejected';
-  submittedAt: any; // Firestore Timestamp
-  reviewedAt?: any; // Firestore Timestamp
-  reviewerNotes?: string;
+  documentUrl: string; // URL from Firebase Storage
+  status: 'pending' | 'approved' | 'rejected'; // Status of the request
+  submittedAt: Timestamp | Date; // Firestore Timestamp
+  reviewedAt?: Timestamp | Date; // Firestore Timestamp
+  reviewerNotes?: string; // Optional notes from the admin/reviewer
 }

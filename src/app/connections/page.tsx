@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockUsers, mockChats } from '@/lib/mock-data';
+import { mockUsers } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,17 +30,15 @@ export default function ConnectionsPage() {
 
     setIsLoading(true);
     // Simulate fetching connections
+    // Since mockChats is removed, this will result in an empty list of friends
+    // In a real app, this would fetch connections from Firestore.
     setTimeout(() => {
       const friendIds = new Set<string>();
-      mockChats.forEach(chat => {
-        if (chat.participantIds.includes(currentUser.id)) {
-          chat.participantIds.forEach(pId => {
-            if (pId !== currentUser.id) {
-              friendIds.add(pId);
-            }
-          });
-        }
-      });
+      // Logic that used mockChats to populate friendIds has been removed.
+      // Example of how it might work with a real connections system:
+      // const userConnections = await getConnectionsForUser(currentUser.id); // Fetch from Firestore
+      // userConnections.forEach(conn => friendIds.add(conn.friendId));
+
       const friendsDetails = mockUsers.filter(user => friendIds.has(user.id));
       setConnectedFriends(friendsDetails);
       setIsLoading(false);

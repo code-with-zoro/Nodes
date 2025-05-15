@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { UserCircle, MessageSquare, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockChats } from '@/lib/mock-data';
+// mockChats import removed
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 
@@ -32,18 +32,16 @@ export function ConnectedUserCard({ user }: ConnectedUserCardProps) {
         toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
         return;
     }
-    const existingChat = mockChats.find(chat => 
-        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
-    );
-    if (existingChat) {
-        router.push(`/messages/${existingChat.id}`);
-    } else {
-        // This case should ideally not happen if this card is for "connected" users,
-        // but as a fallback, it implies a connection exists but chat needs to be initiated.
-        // For now, we'll just assume a chat exists if they are "connected".
-        // If connections are managed separately from chats, this logic needs adjustment.
-        toast({ title: 'Chat Not Found', description: `Could not find an existing chat with ${user.name}. This might be an issue.`, variant: "destructive" });
-    }
+    // Since mockChats is removed, we cannot find an existing chat using it.
+    // This logic will need to be updated when a real chat system is in place.
+    // For now, we can simulate an attempt or inform the user.
+    toast({ 
+        title: 'Navigate to Messages (Simulated)', 
+        description: `Attempting to open or start a chat with ${user.name}. This feature requires full backend integration.`, 
+        variant: "default" 
+    });
+    // Potential future navigation:
+    // router.push(`/messages/user/${user.id}`); // or to a specific chat if one can be determined
   };
 
   return (

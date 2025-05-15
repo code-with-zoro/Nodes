@@ -7,22 +7,23 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { CalendarClock, CheckCircle, Construction, FlaskConical, Rocket } from 'lucide-react';
+import { memo } from 'react';
 
 interface UpdateItemProps {
   update: AppUpdate;
 }
 
-export function UpdateItem({ update }: UpdateItemProps) {
+const UpdateItemComponent = ({ update }: UpdateItemProps) => {
   const getStatusBadgeVariant = (status: AppUpdate['status']) => {
     switch (status) {
       case 'Launched':
-        return 'default'; // bg-primary
+        return 'default';
       case 'Beta Testing':
         return 'secondary';
       case 'In Development':
         return 'outline';
       case 'Coming Soon':
-        return 'destructive'; // Using destructive for visibility, can be themed later
+        return 'destructive';
       default:
         return 'outline';
     }
@@ -91,3 +92,5 @@ export function UpdateItem({ update }: UpdateItemProps) {
     </Card>
   );
 }
+
+export const UpdateItem = memo(UpdateItemComponent);

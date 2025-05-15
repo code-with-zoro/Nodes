@@ -1,19 +1,19 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo, useCallback } from 'react';
 import type { StudyQuestion, Comment, User } from '@/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, MessageSquare, Play, SendHorizontal } from 'lucide-react'; // Added Play, SendHorizontal
+import { ChevronDown, ChevronUp, MessageSquare, Play, SendHorizontal } from 'lucide-react';
 import { CommentInput } from '@/components/feed/comment-input';
 import { CommentListItem } from '@/components/feed/comment-list-item';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockStudyQuestionComments } from '@/lib/mock-data'; 
+import { mockStudyQuestionComments } from '@/lib/mock-data';
 import { Separator } from '@/components/ui/separator';
-import { Label } from '@/components/ui/label'; // Added Label
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'; // Added Select components
-import { Textarea } from '@/components/ui/textarea'; // Added Textarea
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -21,7 +21,7 @@ interface QuestionCardProps {
   question: StudyQuestion;
 }
 
-export function QuestionCard({ question }: QuestionCardProps) {
+const QuestionCardComponent = ({ question }: QuestionCardProps) => {
   const [showAnswer, setShowAnswer] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -29,27 +29,24 @@ export function QuestionCard({ question }: QuestionCardProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
-  // Mock compiler state
   const [code, setCode] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
   const isCodeQuestion = ['DSA', 'Web Development'].includes(question.domain);
 
 
   useEffect(() => {
-    // Load initial mock comments for this question
     setComments(mockStudyQuestionComments[question.id] || []);
   }, [question.id]);
 
-  const handleCommentSubmit = async (commentText: string) => {
+  const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) return;
     setIsSubmittingComment(true);
 
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 500));
 
     const newComment: Comment = {
       id: `comment-${question.id}-${Date.now()}`,
-      postId: question.id, // Using postId to represent questionId for Comment type
+      postId: question.id,
       userId: currentUser.id,
       userName: currentUser.name || currentUser.displayName || "User",
       userAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/40/40`,
@@ -58,30 +55,30 @@ export function QuestionCard({ question }: QuestionCardProps) {
     };
 
     setComments(prevComments => [...prevComments, newComment]);
-    
+
     if (!mockStudyQuestionComments[question.id]) {
       mockStudyQuestionComments[question.id] = [];
     }
     mockStudyQuestionComments[question.id].push(newComment);
 
     setIsSubmittingComment(false);
-  };
+  }, [currentUser, question.id]);
 
-  const handleRunCode = () => {
+  const handleRunCode = useCallback(() => {
     toast({
       title: "Run Code (Simulated)",
       description: `Running ${selectedLanguage} code... (This is a UI demonstration)`,
     });
     console.log("Simulated Run Code:", { language: selectedLanguage, code });
-  };
+  }, [selectedLanguage, code, toast]);
 
-  const handleSubmitSolution = () => {
+  const handleSubmitSolution = useCallback(() => {
      toast({
       title: "Submit Solution (Simulated)",
       description: `Submitting ${selectedLanguage} solution... (This is a UI demonstration)`,
     });
     console.log("Simulated Submit Solution:", { language: selectedLanguage, code });
-  };
+  }, [selectedLanguage, code, toast]);
 
 
   return (
@@ -168,7 +165,7 @@ export function QuestionCard({ question }: QuestionCardProps) {
             )}
             {currentUser && (
                 <CommentInput
-                postId={question.id} // Effectively questionId
+                postId={question.id}
                 onCommentSubmit={handleCommentSubmit}
                 isSubmitting={isSubmittingComment}
                 />
@@ -181,3 +178,4 @@ export function QuestionCard({ question }: QuestionCardProps) {
   );
 }
 
+export const QuestionCard = memo(QuestionCardComponent);

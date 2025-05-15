@@ -6,13 +6,13 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck, ShieldAlert } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck as UserCheckIcon, ShieldAlert } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useEffect, useCallback } from 'react';
-import { mockUsers } from '@/lib/mock-data'; // mockChats removed
+import { useState, useEffect, useCallback, memo } from 'react';
+import { mockUsers } from '@/lib/mock-data';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -35,7 +35,7 @@ interface UserProfileCardProps {
   isPageContext?: boolean;
 }
 
-export function UserProfileCard({ user, className, isPageContext = false }: UserProfileCardProps) {
+const UserProfileCardComponent = ({ user, className, isPageContext = false }: UserProfileCardProps) => {
   const { user: currentUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -63,12 +63,10 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       const blockedUsers = getBlockedUsers();
       setIsBlockedByCurrentUser(blockedUsers.includes(user.id));
 
-      // Temporarily assume not connected unless it's the current user's own profile
-      // This logic will be replaced when Firestore connections are implemented.
       if (currentUser.id === user.id) {
-        setIsConnectedWithCurrentUser(true); // A user is "connected" to themselves for UI purposes
+        setIsConnectedWithCurrentUser(true);
       } else {
-        setIsConnectedWithCurrentUser(false); 
+        setIsConnectedWithCurrentUser(false);
       }
     }
   }, [currentUser, user, getBlockedUsers]);
@@ -99,30 +97,22 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
   const isCurrentUserProfile = currentUser?.id === user.id;
 
-  const handleConnect = () => {
+  const handleConnect = useCallback(() => {
     if (!currentUser) {
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    // Simulate connection request
-    setIsConnectedWithCurrentUser(true); // Optimistic update for UI, real state would come from backend
+    setIsConnectedWithCurrentUser(true);
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
-    // In a real app with Firestore, this would create a connection document/request.
-    // No mockChat creation here as mockChats is removed.
-  };
+  }, [currentUser, user.name, toast]);
 
-  const handleMessage = () => {
+  const handleMessage = useCallback(() => {
     if (!currentUser) {
       toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
       return;
     }
     if (isConnectedWithCurrentUser) {
-      // Since mockChats is removed, we can't find an existingChat.
-      // This will eventually redirect to a chat creation flow or an existing chat from Firestore.
-      // For now, let's simulate trying to find/create a chat.
-      // A real implementation would query Firestore for an existing chat or create one.
       toast({ title: 'Starting Chat (Simulated)', description: `Opening chat with ${user.name}... (Feature pending full chat backend integration)`, variant: "default" });
-      // router.push(`/messages/some-chat-id-or-user-id/${user.id}`); // Example redirect
     } else {
       toast({
         title: 'Not Connected',
@@ -131,9 +121,9 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         action: <Button onClick={handleConnect} disabled={isBlockedByCurrentUser}>Connect</Button>,
       });
     }
-  };
+  }, [currentUser, user.name, isConnectedWithCurrentUser, isBlockedByCurrentUser, handleConnect, toast]);
 
-  const performBlockToggle = () => {
+  const performBlockToggle = useCallback(() => {
     if (!currentUser) {
       toast({ title: 'Error', description: 'You must be logged in to block users.', variant: 'destructive' });
       return;
@@ -166,7 +156,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         }));
     }
     setIsBlockedByCurrentUser(!currentlyBlocked);
-  };
+  }, [currentUser, user.id, user.name, getBlockedUsers, toast]);
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
     return (
@@ -222,7 +212,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
             alt={`${user.name}'s background`}
             fill
             style={{objectFit: 'cover'}}
-            priority={true} // Prioritize loading for LCP on profile page
+            priority={true}
           />
         </div>
       )}
@@ -284,7 +274,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                 <div><span className="font-medium">Stream:</span> {user.stream}</div>
               </div>
-              {user.location && ( // Assuming location is still part of the user type for this context
+              {user.location && (
                 <div className="flex items-start gap-2">
                   <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                   <div><span className="font-medium">Location:</span> Approx. {user.radiusPreference}km radius</div>
@@ -337,85 +327,81 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
 
       </CardContent>
 
-      {!isCurrentUserProfile && (
+      {!isCurrentUserProfile && !isPageContext && ( // Action buttons only for non-page context (e.g., search results)
+        <CardFooter className="p-2 border-t bg-muted/20 flex items-center">
+          <Link href={`/user/${user.id}`} passHref className="flex-1">
+            <Button variant="outline" size="sm" className="w-full">
+              <ExternalLink className="mr-2 h-4 w-4" /> View Profile
+            </Button>
+          </Link>
+          <Button
+            size="icon"
+            variant={isConnectedWithCurrentUser ? "ghost" : "default"}
+            onClick={!isConnectedWithCurrentUser ? handleConnect : undefined}
+            disabled={isBlockedByCurrentUser || isConnectedWithCurrentUser}
+            title={isConnectedWithCurrentUser ? "Connected" : "Connect"}
+            className={cn("p-0 w-9 h-9 ml-2", isConnectedWithCurrentUser ? "cursor-default" : "")}
+          >
+            {isConnectedWithCurrentUser ?
+              <UserCheckIcon className="h-4 w-4 text-accent" /> :
+              <UserPlus className="h-4 w-4" />
+            }
+            <span className="sr-only">{isConnectedWithCurrentUser ? 'Connected' : 'Connect'}</span>
+          </Button>
+        </CardFooter>
+      )}
+
+      {!isCurrentUserProfile && isPageContext && ( // Action buttons for other user's profile page
         <CardFooter className={cn(
             "gap-2 border-t bg-muted/20 mt-auto",
-            isPageContext ? "p-3 flex-col sm:flex-row" : "p-2 flex items-center"
+            "p-3 flex-col sm:flex-row"
         )}>
-          {isPageContext ? (
-            // Full profile page context buttons
-            <>
-              <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
-                <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
-              </Button>
-              <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser || !isConnectedWithCurrentUser}>
-                <MessageSquare className="mr-2 h-4 w-4" /> Message
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    size="sm"
-                    variant={isBlockedByCurrentUser ? "secondary" : "destructive"}
-                    className="w-full sm:flex-1"
-                    disabled={isCurrentUserProfile}
-                  >
-                    {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
-                    {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center">
-                      <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/>
-                      {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {isBlockedByCurrentUser
-                        ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
-                        : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
-                      }
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={performBlockToggle}
-                      className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
-                    >
-                      {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          ) : (
-            // Card list / Suggestion context buttons
-            <>
-              <Link href={`/user/${user.id}`} passHref className="flex-1">
-                <Button variant="outline" size="sm" className="w-full">
-                  <ExternalLink className="mr-2 h-4 w-4" /> View Profile
-                </Button>
-              </Link>
+          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
+            <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
+          </Button>
+          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser || !isConnectedWithCurrentUser}>
+            <MessageSquare className="mr-2 h-4 w-4" /> Message
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
               <Button
-                size="icon"
-                variant={isConnectedWithCurrentUser ? "ghost" : "default"}
-                onClick={!isConnectedWithCurrentUser ? handleConnect : undefined}
-                disabled={isBlockedByCurrentUser || isConnectedWithCurrentUser}
-                title={isConnectedWithCurrentUser ? "Connected" : "Connect"}
-                className={cn("p-0 w-9 h-9", isConnectedWithCurrentUser ? "cursor-default" : "")}
+                size="sm"
+                variant={isBlockedByCurrentUser ? "secondary" : "destructive"}
+                className="w-full sm:flex-1"
+                disabled={isCurrentUserProfile}
               >
-                {isConnectedWithCurrentUser ?
-                  <UserCheck className="h-4 w-4 text-accent" /> :
-                  <UserPlus className="h-4 w-4" />
-                }
-                <span className="sr-only">{isConnectedWithCurrentUser ? 'Connected' : 'Connect'}</span>
+                {isBlockedByCurrentUser ? <ShieldCheck className="mr-2 h-4 w-4" /> : <ShieldBan className="mr-2 h-4 w-4" />}
+                {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
               </Button>
-            </>
-          )}
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center">
+                  <AlertTriangle className="mr-2 h-5 w-5 text-destructive"/>
+                  {isBlockedByCurrentUser ? 'Unblock User?' : 'Block User?'}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {isBlockedByCurrentUser
+                    ? `Are you sure you want to unblock ${user.name}? They will be able to see your profile and posts again, and you will see theirs.`
+                    : `Are you sure you want to block ${user.name}? You will no longer see their posts, and they won't be able to interact with you.`
+                  }
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={performBlockToggle}
+                  className={!isBlockedByCurrentUser ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' : ''}
+                >
+                  {isBlockedByCurrentUser ? 'Unblock' : 'Block'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardFooter>
       )}
     </Card>
   );
 }
 
-    
+export const UserProfileCard = memo(UserProfileCardComponent);

@@ -4,7 +4,7 @@ import type { Chat } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface ChatListItemProps {
@@ -12,12 +12,11 @@ interface ChatListItemProps {
   currentUserId: string;
 }
 
-export function ChatListItem({ chat, currentUserId }: ChatListItemProps) {
+const ChatListItemComponent = ({ chat, currentUserId }: ChatListItemProps) => {
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
   useEffect(() => {
     if (chat.lastMessage?.timestamp) {
-      // Ensure timestamp is a Date object before formatting
       const ts = chat.lastMessage.timestamp;
       const dateToFormat = typeof ts === 'string' ? new Date(ts) : ts instanceof Date ? ts : new Date();
       setFormattedTimestamp(formatDistanceToNow(dateToFormat, { addSuffix: true }));
@@ -34,8 +33,8 @@ export function ChatListItem({ chat, currentUserId }: ChatListItemProps) {
 
   const otherParticipant = chat.participants.find(p => p.id !== currentUserId) || chat.participants[0];
 
-  const unreadMessages = chat.unreadCount && chat.unreadCount[currentUserId] > 0 
-    ? chat.unreadCount[currentUserId] 
+  const unreadMessages = chat.unreadCount && chat.unreadCount[currentUserId] > 0
+    ? chat.unreadCount[currentUserId]
     : 0;
 
   return (
@@ -70,3 +69,5 @@ export function ChatListItem({ chat, currentUserId }: ChatListItemProps) {
     </Link>
   );
 }
+
+export const ChatListItem = memo(ChatListItemComponent);

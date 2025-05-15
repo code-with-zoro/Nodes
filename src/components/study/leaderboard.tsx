@@ -1,17 +1,18 @@
+
 "use client";
 
-import React from 'react';
+import React, { memo } from 'react';
 import type { LeaderboardEntry } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Trophy, BarChart2, Star } from 'lucide-react'; 
+import { Trophy, BarChart2, Star } from 'lucide-react';
 
 interface LeaderboardProps {
   entries: LeaderboardEntry[];
   title?: string;
 }
 
-export function Leaderboard({ entries, title = "Weekly Leaderboard" }: LeaderboardProps) {
+const LeaderboardComponent = ({ entries, title = "Weekly Leaderboard" }: LeaderboardProps) => {
   const getInitials = (name: string | null | undefined) => {
     if (!name) return "?";
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -35,9 +36,9 @@ export function Leaderboard({ entries, title = "Weekly Leaderboard" }: Leaderboa
               <li key={entry.userId} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
                 <div className="flex items-center gap-3">
                   <span className={`font-bold w-6 text-center ${
-                    index === 0 ? 'text-amber-500 text-lg' : 
-                    index === 1 ? 'text-slate-400 text-md' : 
-                    index === 2 ? 'text-orange-600 text-md' : 
+                    index === 0 ? 'text-amber-500 text-lg' :
+                    index === 1 ? 'text-slate-400 text-md' :
+                    index === 2 ? 'text-orange-600 text-md' :
                     'text-muted-foreground'
                   }`}>
                     {index + 1}
@@ -68,3 +69,5 @@ export function Leaderboard({ entries, title = "Weekly Leaderboard" }: Leaderboa
     </Card>
   );
 }
+
+export const Leaderboard = memo(LeaderboardComponent);

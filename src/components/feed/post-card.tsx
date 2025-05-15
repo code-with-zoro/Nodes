@@ -7,23 +7,24 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp, Link as LinkIcon, Users, Bookmark } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
-import { mockUsers, globalMockComments } from '@/lib/mock-data'; // Import globalMockComments
+import { mockUsers, globalMockComments } from '@/lib/mock-data'; 
 import { CommentListItem } from './comment-list-item';
 import { CommentInput } from './comment-input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { SharePostDialog } from './share-post-dialog';
+import dynamic from 'next/dynamic';
 
+const SharePostDialog = dynamic(() => import('./share-post-dialog').then(mod => mod.SharePostDialog));
 
 interface PostCardProps {
   post: Post;
 }
 
-export function PostCard({ post: initialPost }: PostCardProps) {
+const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [post, setPost] = useState<Post>(initialPost);
@@ -33,7 +34,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || []);
+  const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || globalMockComments[initialPost.id] || []);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
@@ -52,7 +53,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     if (initialPost.timestamp) {
         setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
     } else {
-        setFormattedTimestamp(''); // Or some placeholder like 'Date not available'
+        setFormattedTimestamp(''); 
     }
 
 
@@ -70,7 +71,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     }
   }, [currentUser, initialPost]);
 
-  const handleLikeToggle = () => {
+  const handleLikeToggle = useCallback(() => {
     if (!currentUser) {
       toast({
         title: "Authentication Required",
@@ -96,9 +97,9 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     }
     localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
     window.dispatchEvent(new CustomEvent('likesChanged', { detail: { postId: post.id, liked: !isLiked } }));
-  };
+  }, [currentUser, isLiked, post.id, toast]);
 
-  const handleSaveToggle = () => {
+  const handleSaveToggle = useCallback(() => {
     if (!currentUser) {
       toast({
         title: "Authentication Required",
@@ -121,10 +122,10 @@ export function PostCard({ post: initialPost }: PostCardProps) {
     }
     localStorage.setItem(savedPostsStorageKey, JSON.stringify(savedPosts));
     window.dispatchEvent(new CustomEvent('savedPostsChanged', { detail: { postId: post.id, saved: !isSaved } }));
-  };
+  }, [currentUser, isSaved, post.id, toast]);
 
 
-  const handleCommentSubmit = async (commentText: string) => {
+  const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) {
       toast({ title: "Authentication Required", description: "Please sign in to comment.", variant: "destructive" });
       return;
@@ -157,9 +158,9 @@ export function PostCard({ post: initialPost }: PostCardProps) {
       title: "Comment Posted",
       description: "Your comment has been added.",
     });
-  };
+  }, [currentUser, post.id, toast]);
 
-  const handleCopyLink = () => {
+  const handleCopyLink = useCallback(() => {
     const postUrl = `${window.location.origin}/post/${post.id}`; 
     navigator.clipboard.writeText(postUrl)
       .then(() => {
@@ -169,23 +170,23 @@ export function PostCard({ post: initialPost }: PostCardProps) {
         console.error("Failed to copy link: ", err);
         toast({ description: "Failed to copy link.", variant: "destructive" });
       });
-  };
+  }, [post.id, toast]);
 
-  const handleOpenShareDialog = () => {
+  const handleOpenShareDialog = useCallback(() => {
     if (!currentUser) {
       toast({ title: "Authentication Required", description: "Please sign in to share posts.", variant: "destructive" });
       return;
     }
     setIsShareDialogOpen(true);
-  };
+  }, [currentUser, toast]);
   
-  const handleActualShare = (selectedFriendIds: string[], message: string) => {
+  const handleActualShare = useCallback((selectedFriendIds: string[], message: string) => {
     console.log(`Sharing post ${post.id} with friends: ${selectedFriendIds.join(', ')}. Message: ${message}`);
     toast({
       title: "Post Shared",
       description: `Shared with ${selectedFriendIds.length} friend(s). (Simulated)`,
     });
-  };
+  }, [post.id, toast]);
   
   return (
     <>
@@ -318,7 +319,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
           )}
         </CardFooter>
       </Card>
-      {currentUser && (
+      {currentUser && isShareDialogOpen && (
         <SharePostDialog
           isOpen={isShareDialogOpen}
           onOpenChange={setIsShareDialogOpen}
@@ -331,4 +332,4 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   );
 }
 
-    
+export const PostCard = memo(PostCardComponent);

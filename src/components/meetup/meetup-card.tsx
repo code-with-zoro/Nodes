@@ -10,12 +10,13 @@ import { Users, ExternalLink, Hash, CalendarDays, Clock, MapPin, Tv2, UserCircle
 import Image from 'next/image';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { memo } from 'react';
 
 interface MeetupCardProps {
   meetup: Meetup;
 }
 
-export function MeetupCard({ meetup }: MeetupCardProps) {
+const MeetupCardComponent = ({ meetup }: MeetupCardProps) => {
   const getInitials = (name: string | null | undefined) => {
     if (!name) return "?";
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -88,3 +89,4 @@ export function MeetupCard({ meetup }: MeetupCardProps) {
     </Card>
   );
 }
+export const MeetupCard = memo(MeetupCardComponent);

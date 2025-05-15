@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -15,36 +15,37 @@ import {
   SidebarSeparator,
   SidebarMenuButton,
 } from '@/components/ui/sidebar';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { LogOut, UserCircle, Users, UserPlus } from 'lucide-react'; 
+import { LogOut, UserCircle, Users, UserPlus } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
+
+// Lazy load AlertDialog
+const AlertDialog = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialog));
+const AlertDialogAction = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogAction));
+const AlertDialogCancel = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogCancel));
+const AlertDialogContent = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogContent));
+const AlertDialogDescription = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogDescription));
+const AlertDialogFooter = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogFooter));
+const AlertDialogHeader = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogHeader));
+const AlertDialogTitle = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogTitle));
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, signOutUser, loading, addAccountRedirect } = useAuth(); 
+  const { user, signOutUser, loading, addAccountRedirect } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
 
-  if (pathname === "/signin" || pathname === "/signup") {
-    return <>{children}</>; 
+  if (pathname === "/signin" || pathname === "/signup" || pathname === "/accounts") {
+    return <>{children}</>;
   }
-  
+
   const getInitials = (name: string | null | undefined) => {
     if (!name) return "?";
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -54,14 +55,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     signOutUser();
     setIsAccountOptionsOpen(false);
   };
-  
+
   const handleSwitchAccounts = () => {
     router.push('/accounts');
     setIsAccountOptionsOpen(false);
   };
 
   const handleAddAccount = () => {
-    addAccountRedirect(); // This now handles setting user to null and redirecting
+    addAccountRedirect();
     setIsAccountOptionsOpen(false);
   }
 
@@ -99,7 +100,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </SidebarMenuButton>
                 </div>
              )}
-             {!user && !loading && ( 
+             {!user && !loading && (
                 <div className="mt-auto">
                     <SidebarMenuButton
                         tooltip={{ children: "Sign In / Sign Up", className: "capitalize" }}
@@ -137,28 +138,30 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarInset>
       </SidebarProvider>
 
-      <AlertDialog open={isAccountOptionsOpen} onOpenChange={setIsAccountOptionsOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Account Options</AlertDialogTitle>
-            <AlertDialogDescription>
-              Manage your account or sign out.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
-             <Button variant="outline" onClick={handleSwitchAccounts} className="w-full justify-start">
-              <Users className="mr-2 h-4 w-4" /> Switch or Manage Accounts
-            </Button>
-            <Button variant="outline" onClick={handleAddAccount} className="w-full justify-start">
-              <UserPlus className="mr-2 h-4 w-4" /> Add Account
-            </Button>
-            <Button variant="destructive" onClick={handleLogout} className="w-full justify-start">
-              <LogOut className="mr-2 h-4 w-4" /> Logout
-            </Button>
-            <AlertDialogCancel className="w-full mt-2 sm:mt-2">Cancel</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {isAccountOptionsOpen && (
+        <AlertDialog open={isAccountOptionsOpen} onOpenChange={setIsAccountOptionsOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Account Options</AlertDialogTitle>
+              <AlertDialogDescription>
+                Manage your account or sign out.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
+              <Button variant="outline" onClick={handleSwitchAccounts} className="w-full justify-start">
+                <Users className="mr-2 h-4 w-4" /> Switch or Manage Accounts
+              </Button>
+              <Button variant="outline" onClick={handleAddAccount} className="w-full justify-start">
+                <UserPlus className="mr-2 h-4 w-4" /> Add Account
+              </Button>
+              <Button variant="destructive" onClick={handleLogout} className="w-full justify-start">
+                <LogOut className="mr-2 h-4 w-4" /> Logout
+              </Button>
+              <AlertDialogCancel className="w-full mt-2 sm:mt-2">Cancel</AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

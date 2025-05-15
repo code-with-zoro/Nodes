@@ -8,12 +8,13 @@ import { Button } from '@/components/ui/button';
 import { Users, ExternalLink, Hash } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { memo } from 'react';
 
 interface CommunityCardProps {
   community: Community;
 }
 
-export function CommunityCard({ community }: CommunityCardProps) {
+const CommunityCardComponent = ({ community }: CommunityCardProps) => {
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow duration-300 flex flex-col overflow-hidden rounded-xl">
       {community.imageUrl && (
@@ -63,3 +64,5 @@ export function CommunityCard({ community }: CommunityCardProps) {
     </Card>
   );
 }
+
+export const CommunityCard = memo(CommunityCardComponent);

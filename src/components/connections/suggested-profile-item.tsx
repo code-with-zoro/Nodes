@@ -1,21 +1,21 @@
+
 import { UserProfileCard } from '@/components/profile/user-profile-card';
-import { mockUsers } from '@/lib/mock-data'; // For finding mock user by name
+import { mockUsers } from '@/lib/mock-data'; 
 import type { User } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UserPlus } from 'lucide-react';
+import { memo } from 'react';
 
 interface SuggestedProfileItemProps {
-  suggestedNameOrId: string; // Name or ID from AI suggestion
+  suggestedNameOrId: string;
 }
 
-// Helper to find a mock user by name (simplification for demo)
 const findMockUserByName = (name: string): User | undefined => {
   return mockUsers.find(user => user.name.toLowerCase() === name.toLowerCase());
 };
 
-export function SuggestedProfileItem({ suggestedNameOrId }: SuggestedProfileItemProps) {
-  // In a real app, you'd fetch user details by ID or a more robust identifier
+const SuggestedProfileItemComponent = ({ suggestedNameOrId }: SuggestedProfileItemProps) => {
   const user = findMockUserByName(suggestedNameOrId);
 
   if (!user) {
@@ -47,3 +47,5 @@ export function SuggestedProfileItem({ suggestedNameOrId }: SuggestedProfileItem
     </Card>
   );
 }
+
+export const SuggestedProfileItem = memo(SuggestedProfileItemComponent);

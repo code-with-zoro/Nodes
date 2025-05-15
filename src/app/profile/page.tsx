@@ -1,11 +1,11 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
-import { ProfileForm } from '@/components/profile/profile-form';
-import { UserPostsList } from '@/components/profile/user-posts-list';
-import { SavedPostsList } from '@/components/profile/saved-posts-list'; // Import SavedPostsList
+// import { ProfileForm } from '@/components/profile/profile-form'; // Lazy loaded
+// import { UserPostsList } from '@/components/profile/user-posts-list'; // Lazy loaded
+// import { SavedPostsList } from '@/components/profile/saved-posts-list'; // Lazy loaded
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,15 +17,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User } from '@/types';
-import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark } from 'lucide-react'; // Added Bookmark
+import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/components/auth/auth-provider'; 
+import { useAuth } from '@/components/auth/auth-provider';
+import dynamic from 'next/dynamic';
 
-type ProfileSection = "view" | "edit" | "posts" | "saved" | "communities" | "meetups"; // Added "saved"
+const ProfileForm = dynamic(() => import('@/components/profile/profile-form').then(mod => mod.ProfileForm));
+const UserPostsList = dynamic(() => import('@/components/profile/user-posts-list').then(mod => mod.UserPostsList));
+const SavedPostsList = dynamic(() => import('@/components/profile/saved-posts-list').then(mod => mod.SavedPostsList));
+
+type ProfileSection = "view" | "edit" | "posts" | "saved" | "communities" | "meetups";
 
 export default function ProfilePage() {
-  const { user: authUser, loading: authLoading } = useAuth(); 
+  const { user: authUser, loading: authLoading } = useAuth();
   const [activeSection, setActiveSection] = useState<ProfileSection>("view");
   const router = useRouter();
 
@@ -33,7 +38,7 @@ export default function ProfilePage() {
     view: "My Profile",
     edit: "Edit Profile",
     posts: "My Posts",
-    saved: "Saved Posts", // Added title for saved posts
+    saved: "Saved Posts",
     communities: "My Communities",
     meetups: "My Meetups"
   };
@@ -51,7 +56,7 @@ export default function ProfilePage() {
   }
 
   if (!authUser) {
-    return <div className="text-center p-10">Please sign in to view your profile.</div>; 
+    return <div className="text-center p-10">Please sign in to view your profile.</div>;
   }
 
   return (
@@ -101,7 +106,7 @@ export default function ProfilePage() {
       </div>
 
       {activeSection === "view" && <UserProfileCard user={authUser} isPageContext={true} />}
-      
+
       {activeSection === "edit" && (
         <Card className="shadow-lg">
           <CardHeader>
@@ -124,7 +129,7 @@ export default function ProfilePage() {
         </Card>
       )}
 
-      {activeSection === "saved" && ( 
+      {activeSection === "saved" && (
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle>Saved Posts</CardTitle>
@@ -198,4 +203,3 @@ function CardSkeleton() {
     </Card>
   );
 }
-

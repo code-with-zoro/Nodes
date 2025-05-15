@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface NotificationItemProps {
   notification: Notification;
 }
 
-export function NotificationItem({ notification }: NotificationItemProps) {
+const NotificationItemComponent = ({ notification }: NotificationItemProps) => {
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function NotificationItem({ notification }: NotificationItemProps) {
         <p className="text-sm">
           <strong className="font-semibold">{notification.actor.name}</strong> {notification.message}
         </p>
-        <div className="text-xs text-muted-foreground"> {/* Changed p to div */}
+        <div className="text-xs text-muted-foreground">
           {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
         </div>
       </div>
@@ -70,4 +70,4 @@ export function NotificationItem({ notification }: NotificationItemProps) {
   return <div className="block">{content}</div>;
 }
 
-    
+export const NotificationItem = memo(NotificationItemComponent);

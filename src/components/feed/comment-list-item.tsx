@@ -4,14 +4,14 @@
 import type { Comment } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface CommentListItemProps {
   comment: Comment;
 }
 
-export function CommentListItem({ comment }: CommentListItemProps) {
+const CommentListItemComponent = ({ comment }: CommentListItemProps) => {
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
   useEffect(() => {
@@ -35,9 +35,9 @@ export function CommentListItem({ comment }: CommentListItemProps) {
       <div className="flex-1 bg-muted/50 p-3 rounded-lg">
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm font-semibold text-foreground">{comment.userName}</p>
-          <p className="text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
-          </p>
+          </div>
         </div>
         <p className="text-sm text-foreground/90 whitespace-pre-wrap">{comment.content}</p>
       </div>
@@ -45,4 +45,4 @@ export function CommentListItem({ comment }: CommentListItemProps) {
   );
 }
 
-    
+export const CommentListItem = memo(CommentListItemComponent);

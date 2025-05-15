@@ -9,40 +9,35 @@ import { Button } from '@/components/ui/button';
 import { UserCircle, MessageSquare, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/auth-provider';
-// mockChats import removed
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
+import { memo, useCallback } from 'react';
 
 interface ConnectedUserCardProps {
   user: User;
 }
 
-export function ConnectedUserCard({ user }: ConnectedUserCardProps) {
+const ConnectedUserCardComponent = ({ user }: ConnectedUserCardProps) => {
   const { user: currentUser } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  
+
   const getInitials = (name: string) => {
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
   };
 
-  const handleMessage = () => {
+  const handleMessage = useCallback(() => {
     if (!currentUser) {
         toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
         return;
     }
-    // Since mockChats is removed, we cannot find an existing chat using it.
-    // This logic will need to be updated when a real chat system is in place.
-    // For now, we can simulate an attempt or inform the user.
-    toast({ 
-        title: 'Navigate to Messages (Simulated)', 
-        description: `Attempting to open or start a chat with ${user.name}. This feature requires full backend integration.`, 
-        variant: "default" 
+    toast({
+        title: 'Navigate to Messages (Simulated)',
+        description: `Attempting to open or start a chat with ${user.name}. This feature requires full backend integration.`,
+        variant: "default"
     });
-    // Potential future navigation:
-    // router.push(`/messages/user/${user.id}`); // or to a specific chat if one can be determined
-  };
+  }, [currentUser, user.name, toast]);
 
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden">
@@ -82,3 +77,5 @@ export function ConnectedUserCard({ user }: ConnectedUserCardProps) {
     </Card>
   );
 }
+
+export const ConnectedUserCard = memo(ConnectedUserCardComponent);

@@ -13,14 +13,14 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { User } from "@/types";
 import type { SuggestConnectionsInput } from '@/ai/flows/suggest-connections';
-import { Lightbulb, Heart, BookCopy } from "lucide-react"; // Changed SearchHeart to Heart
+import { Lightbulb, Heart, BookCopy } from "lucide-react";
 import { domainOptions } from "@/lib/constants";
 
 const connectionFormSchema = z.object({
   profileSummary: z.string().min(20, "Profile summary needs to be at least 20 characters.").max(1000, "Summary is too long."),
   radiusPreferences: z.number().min(1).max(100),
   targetInterests: z.string().optional(),
-  targetDomain: z.string().optional(),
+  targetDomain: z.string().optional(), // Stays optional
 });
 
 type ConnectionFormValues = z.infer<typeof connectionFormSchema>;
@@ -40,7 +40,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
       profileSummary: defaultProfileSummary.substring(0, 1000),
       radiusPreferences: currentUser.radiusPreference,
       targetInterests: "",
-      targetDomain: "",
+      targetDomain: undefined, // Changed default from "" to undefined
     },
   });
 
@@ -49,7 +49,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
       profileSummary: values.profileSummary,
       radiusPreferences: values.radiusPreferences.toString() + " km",
       targetInterests: values.targetInterests || undefined,
-      targetDomain: values.targetDomain || undefined,
+      targetDomain: values.targetDomain || undefined, // Will be undefined if placeholder is showing
     });
   };
 
@@ -95,16 +95,19 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
             render={({ field }) => (
                 <FormItem>
                 <FormLabel className="flex items-center gap-1.5"><BookCopy className="w-4 h-4"/> Target Domain (Optional)</FormLabel>
-                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                 <Select 
+                    onValueChange={field.onChange} 
+                    value={field.value || ""} // Ensure value is controlled, map undefined to "" for Select
+                 >
                     <FormControl>
                         <SelectTrigger>
-                        <SelectValue placeholder="Select a target domain" />
+                           <SelectValue placeholder="Select a target domain" />
                         </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                        <SelectItem value="">Any Domain</SelectItem>
+                        {/* Removed: <SelectItem value="">Any Domain</SelectItem> */}
                         {domainOptions.map(option => (
-                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                           <SelectItem key={option} value={option}>{option}</SelectItem>
                         ))}
                     </SelectContent>
                     </Select>

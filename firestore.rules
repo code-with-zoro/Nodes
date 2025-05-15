@@ -1,0 +1,85 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default: Deny all reads and writes if no specific rule matches.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Users Collection
+    // Users can read public profiles.
+    // Authenticated users can create their own profile.
+    // Authenticated users can only update their own profile.
+    match /users/{userId} {
+      allow read: if true; // Publicly readable profiles
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId;
+      // Generally, disallow direct deletion of user profiles from client.
+      allow delete: if false;
+    }
+
+    // Posts Collection
+    // Anyone can read posts.
+    // Authenticated users can create posts, ensuring the post's userId matches their own.
+    // Authenticated users can update or delete only their own posts.
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+
+      // Comments Subcollection (Anticipating this for later)
+      // Anyone can read comments.
+      // Authenticated users can create comments.
+      // Comment authors can update/delete their own comments.
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      }
+    }
+
+    // Communities Collection (Basic rules, can be expanded)
+    // Anyone can read communities.
+    // Authenticated users can create communities.
+    // (Updates/Deletes would typically require owner/admin roles, more complex for now)
+    match /communities/{communityId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false; // Placeholder - needs role-based logic
+    }
+
+    // Meetups Collection (Basic rules, can be expanded)
+    // Anyone can read meetups.
+    // Authenticated users can create meetups.
+    // (Updates/Deletes would typically require owner/admin roles, more complex for now)
+    match /meetups/{meetupId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false; // Placeholder - needs role-based logic
+    }
+
+    // Chats Collection (Placeholder - needs more specific rules for participants)
+    // This is a very basic rule and MUST be refined to only allow participants.
+    match /chats/{chatId} {
+      allow read, write: if request.auth != null; // DANGER: Too permissive, for initial setup only.
+                                                // Real rule: if request.auth.uid in resource.data.participantIds;
+
+      // Messages Subcollection (Placeholder - needs more specific rules for participants)
+      match /messages/{messageId} {
+        allow read, write: if request.auth != null; // DANGER: Too permissive.
+                                                  // Real rule: if get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]);
+      }
+    }
+
+     // Verification Requests Collection (Example - very restrictive)
+    // Only the user themselves can create their verification request.
+    // No one can read/update/delete directly (implies admin review process elsewhere).
+    match /verificationRequests/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read, update, delete: if false;
+    }
+  }
+}

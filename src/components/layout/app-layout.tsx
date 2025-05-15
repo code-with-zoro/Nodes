@@ -20,12 +20,13 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { LogOut, UserCircle, Users, UserPlus, ListChecks } from 'lucide-react'; // Added ListChecks
+import { LogOut, UserCircle, Users, UserPlus, ListChecks } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'; // Added Sheet related imports
-import { FloatingTodoList } from '@/components/todo/floating-todo-list'; // Import the new component
+// Alias imports from ui/sheet to avoid potential naming conflicts with dynamically imported AlertDialog parts
+import { Sheet, SheetContent, SheetHeader as ActualSheetHeader, SheetTitle as ActualSheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { FloatingTodoList } from '@/components/todo/floating-todo-list';
 
 // Lazy load AlertDialog
 const AlertDialog = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialog));
@@ -34,7 +35,9 @@ const AlertDialogCancel = dynamic(() => import('@/components/ui/alert-dialog').t
 const AlertDialogContent = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogContent));
 const AlertDialogDescription = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogDescription));
 const AlertDialogFooter = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogFooter));
-// AlertDialogHeader and AlertDialogTitle are already used by Sheet, so they are implicitly loaded if Sheet is.
+// AlertDialogHeader and AlertDialogTitle are implicitly part of the AlertDialog dynamic import
+const DynamicAlertDialogHeader = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogHeader));
+const DynamicAlertDialogTitle = dynamic(() => import('@/components/ui/alert-dialog').then(mod => mod.AlertDialogTitle));
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -133,14 +136,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <ScrollArea className="flex-1">
-            <main className="p-4 sm:p-6 lg:p-8 relative"> {/* Added relative positioning */}
+            <main className="p-4 sm:p-6 lg:p-8 relative">
               {children}
             </main>
           </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
 
-      {/* Floating To-Do List Trigger Button */}
       <Sheet open={isTodoListOpen} onOpenChange={setIsTodoListOpen}>
         <SheetTrigger asChild>
             <Button
@@ -153,21 +155,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </Button>
         </SheetTrigger>
         <SheetContent side="right" className="w-full sm:max-w-md p-0 border-l">
-          {/* SheetHeader and SheetTitle are part of FloatingTodoList now for better encapsulation */}
+          <ActualSheetHeader className="sr-only">
+            <ActualSheetTitle>To-Do List and Reminders</ActualSheetTitle>
+          </ActualSheetHeader>
           <FloatingTodoList />
         </SheetContent>
       </Sheet>
 
 
-      {isAccountOptionsOpen && (
+      {isAccountOptionsOpen && AlertDialog && AlertDialogContent && DynamicAlertDialogHeader && AlertDialogDescription && AlertDialogFooter && AlertDialogCancel && AlertDialogAction && DynamicAlertDialogTitle && (
         <AlertDialog open={isAccountOptionsOpen} onOpenChange={setIsAccountOptionsOpen}>
           <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Account Options</AlertDialogTitle>
+            <DynamicAlertDialogHeader>
+              <DynamicAlertDialogTitle>Account Options</DynamicAlertDialogTitle>
               <AlertDialogDescription>
                 Manage your account or sign out.
               </AlertDialogDescription>
-            </AlertDialogHeader>
+            </DynamicAlertDialogHeader>
             <AlertDialogFooter className="flex-col sm:flex-col sm:space-x-0 gap-2">
               <Button variant="outline" onClick={handleSwitchAccounts} className="w-full justify-start">
                 <Users className="mr-2 h-4 w-4" /> Switch or Manage Accounts

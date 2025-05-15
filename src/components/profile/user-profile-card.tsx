@@ -12,7 +12,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback } from 'react';
-import { mockChats, mockUsers } from '@/lib/mock-data';
+import { mockUsers } from '@/lib/mock-data'; // mockChats removed
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -63,10 +63,13 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       const blockedUsers = getBlockedUsers();
       setIsBlockedByCurrentUser(blockedUsers.includes(user.id));
 
-      const existingChat = mockChats.find(chat =>
-        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
-      );
-      setIsConnectedWithCurrentUser(!!existingChat);
+      // Temporarily assume not connected unless it's the current user's own profile
+      // This logic will be replaced when Firestore connections are implemented.
+      if (currentUser.id === user.id) {
+        setIsConnectedWithCurrentUser(true); // A user is "connected" to themselves for UI purposes
+      } else {
+        setIsConnectedWithCurrentUser(false); 
+      }
     }
   }, [currentUser, user, getBlockedUsers]);
 
@@ -101,34 +104,11 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    setIsConnectedWithCurrentUser(true);
+    // Simulate connection request
+    setIsConnectedWithCurrentUser(true); // Optimistic update for UI, real state would come from backend
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
-
-    const existingChat = mockChats.find(chat =>
-      chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
-    );
-    if(!existingChat) {
-      const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
-      const targetFullUser = mockUsers.find(u => u.id === user.id);
-      if (currentFullUser && targetFullUser) {
-        const newChatId = `chat-${Date.now()}`;
-        const newChat = {
-          id: newChatId,
-          participantIds: [currentUser.id, user.id],
-          participants: [
-            { id: currentFullUser.id, name: currentFullUser.name, avatarUrl: currentFullUser.avatarUrl, email: currentFullUser.email },
-            { id: targetFullUser.id, name: targetFullUser.name, avatarUrl: targetFullUser.avatarUrl, email: targetFullUser.email },
-          ],
-          lastMessage: {
-            content: `Connection established with ${user.name}.`,
-            timestamp: new Date().toISOString(),
-            senderId: currentUser.id,
-          },
-          unreadCount: 0,
-        };
-        mockChats.push(newChat);
-      }
-    }
+    // In a real app with Firestore, this would create a connection document/request.
+    // No mockChat creation here as mockChats is removed.
   };
 
   const handleMessage = () => {
@@ -137,44 +117,18 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
       return;
     }
     if (isConnectedWithCurrentUser) {
-      const existingChat = mockChats.find(chat =>
-        chat.participantIds.includes(currentUser.id) && chat.participantIds.includes(user.id)
-      );
-      if (existingChat) {
-        router.push(`/messages/${existingChat.id}`);
-      } else {
-        const currentFullUser = mockUsers.find(u => u.id === currentUser.id);
-        const targetFullUser = mockUsers.find(u => u.id === user.id);
-
-        if (!currentFullUser || !targetFullUser) {
-            toast({title: "Error", description: "User details not found for creating chat.", variant: "destructive"});
-            return;
-        }
-        const newChatId = `chat-${Date.now()}`;
-        const newChat = {
-          id: newChatId,
-          participantIds: [currentUser.id, user.id],
-          participants: [
-            { id: currentFullUser.id, name: currentFullUser.name, avatarUrl: currentFullUser.avatarUrl, email: currentFullUser.email },
-            { id: targetFullUser.id, name: targetFullUser.name, avatarUrl: targetFullUser.avatarUrl, email: targetFullUser.email },
-          ],
-          lastMessage: {
-            content: `Chat started with ${user.name}`,
-            timestamp: new Date().toISOString(),
-            senderId: currentUser.id,
-          },
-          unreadCount: 0,
-        };
-        mockChats.push(newChat);
-        router.push(`/messages/${newChatId}`);
-        toast({ title: 'New Chat Started', description: `You can now message ${user.name}.`});
-      }
+      // Since mockChats is removed, we can't find an existingChat.
+      // This will eventually redirect to a chat creation flow or an existing chat from Firestore.
+      // For now, let's simulate trying to find/create a chat.
+      // A real implementation would query Firestore for an existing chat or create one.
+      toast({ title: 'Starting Chat (Simulated)', description: `Opening chat with ${user.name}... (Feature pending full chat backend integration)`, variant: "default" });
+      // router.push(`/messages/some-chat-id-or-user-id/${user.id}`); // Example redirect
     } else {
       toast({
         title: 'Not Connected',
         description: `You need to be connected with ${user.name} to send messages. Please send a connection request first.`,
         variant: 'default',
-        action: <Button onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>Connect</Button>,
+        action: <Button onClick={handleConnect} disabled={isBlockedByCurrentUser}>Connect</Button>,
       });
     }
   };
@@ -330,7 +284,7 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
                 <Briefcase className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                 <div><span className="font-medium">Stream:</span> {user.stream}</div>
               </div>
-              {user.location && (
+              {user.location && ( // Assuming location is still part of the user type for this context
                 <div className="flex items-start gap-2">
                   <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                   <div><span className="font-medium">Location:</span> Approx. {user.radiusPreference}km radius</div>
@@ -463,3 +417,5 @@ export function UserProfileCard({ user, className, isPageContext = false }: User
     </Card>
   );
 }
+
+    

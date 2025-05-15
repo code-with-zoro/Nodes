@@ -8,58 +8,112 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Globe, Users, LayoutGrid, MessageSquareWarning } from 'lucide-react';
-import { mockChats, mockPosts as allMockPosts } from '@/lib/mock-data'; // Removed mockUsers as it wasn't used directly
+import { mockPosts as allMockPosts } from '@/lib/mock-data'; // Removed mockUsers as it wasn't used directly
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, orderBy, getDocs, Timestamp, limit } from 'firebase/firestore';
 
 type FeedTab = "everyone" | "friends" | "communities";
 
-// Reverted to using mock data
-async function getPostsForEveryone(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      let postsToDisplay = [...allMockPosts];
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        postsToDisplay = postsToDisplay.filter(post => !blockedUserIds.includes(post.userId));
-      }
-      resolve(postsToDisplay.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 100);
+async function getPostsForEveryone(currentUserId?: string | null, blockedUserIds?: string[], lastPostTimestamp?: Timestamp | null): Promise<Post[]> {
+  let postsQuery = query(
+    collection(db, "posts"),
+    orderBy("createdAt", "desc")
+  );
+
+  if (lastPostTimestamp) {
+    // postsQuery = query(postsQuery, startAfter(lastPostTimestamp)); // Re-enable when pagination is fully implemented
+  }
+  postsQuery = query(postsQuery, limit(10)); // Limit for now
+
+  const querySnapshot = await getDocs(postsQuery);
+  const fetchedPosts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    const post = {
+      id: doc.id,
+      ...data,
+      createdAt: (data.createdAt as Timestamp)?.toDate().toISOString(),
+      updatedAt: (data.updatedAt as Timestamp)?.toDate().toISOString(),
+    } as Post;
+
+    // Filter out blocked users
+    if (blockedUserIds && blockedUserIds.includes(post.userId)) {
+      return;
+    }
+    fetchedPosts.push(post);
   });
+  return fetchedPosts;
 }
 
-async function getPostsFromFriends(currentUserId: string, blockedUserIds: string[]): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const friendIds = new Set<string>();
-      mockChats.forEach(chat => {
-        if (chat.participantIds.includes(currentUserId)) {
-          chat.participantIds.forEach(pId => {
-            if (pId !== currentUserId) {
-              friendIds.add(pId);
-            }
-          });
-        }
-      });
+async function getPostsFromFriends(currentUserId: string, blockedUserIds: string[], lastPostTimestamp?: Timestamp | null): Promise<Post[]> {
+  // TODO: Replace with actual friend list fetching from Firestore once connections are implemented
+  console.warn("getPostsFromFriends is using a placeholder. Implement actual friend fetching.");
+  const friendIds: string[] = []; // Placeholder: No friends for now
 
-      let friendPosts = allMockPosts.filter(post => friendIds.has(post.userId));
+  if (friendIds.length === 0) {
+    return [];
+  }
 
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        friendPosts = friendPosts.filter(post => !blockedUserIds.includes(post.userId));
-      }
-      resolve(friendPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 100);
+  let postsQuery = query(
+    collection(db, "posts"),
+    where("userId", "in", friendIds),
+    orderBy("createdAt", "desc")
+  );
+  
+  if (lastPostTimestamp) {
+    // postsQuery = query(postsQuery, startAfter(lastPostTimestamp));
+  }
+  postsQuery = query(postsQuery, limit(10));
+
+  const querySnapshot = await getDocs(postsQuery);
+  const fetchedPosts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    const post = {
+      id: doc.id,
+      ...data,
+      createdAt: (data.createdAt as Timestamp)?.toDate().toISOString(),
+      updatedAt: (data.updatedAt as Timestamp)?.toDate().toISOString(),
+    } as Post;
+
+    if (blockedUserIds && blockedUserIds.includes(post.userId)) {
+      return;
+    }
+    fetchedPosts.push(post);
   });
+  return fetchedPosts;
 }
 
-async function getPostsFromCommunities(blockedUserIds: string[]): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      let communityPosts = allMockPosts.filter(post => !!post.communityId);
+async function getPostsFromCommunities(blockedUserIds: string[], lastPostTimestamp?: Timestamp | null): Promise<Post[]> {
+  let postsQuery = query(
+    collection(db, "posts"),
+    where("communityId", "!=", null), // Assuming posts in communities have a communityId
+    orderBy("communityId"), // Required for inequality filter, then order by time
+    orderBy("createdAt", "desc")
+  );
 
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        communityPosts = communityPosts.filter(post => !blockedUserIds.includes(post.userId));
-      }
-      resolve(communityPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 100);
+  if (lastPostTimestamp) {
+    // postsQuery = query(postsQuery, startAfter(lastPostTimestamp));
+  }
+  postsQuery = query(postsQuery, limit(10));
+
+  const querySnapshot = await getDocs(postsQuery);
+  const fetchedPosts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    const post = {
+      id: doc.id,
+      ...data,
+      createdAt: (data.createdAt as Timestamp)?.toDate().toISOString(),
+      updatedAt: (data.updatedAt as Timestamp)?.toDate().toISOString(),
+    } as Post;
+    
+    if (blockedUserIds && blockedUserIds.includes(post.userId)) {
+      return;
+    }
+    fetchedPosts.push(post);
   });
+  return fetchedPosts;
 }
 
 
@@ -93,25 +147,31 @@ export default function HomePage() {
     }
 
     let fetchedPosts: Post[] = [];
-    switch (activeTab) {
-      case "friends":
-        if (currentUser) {
-          fetchedPosts = await getPostsFromFriends(currentUser.id, currentBlockedIds);
-        } else {
-          fetchedPosts = [];
-        }
-        break;
-      case "communities":
-        fetchedPosts = await getPostsFromCommunities(currentBlockedIds);
-        break;
-      case "everyone":
-      default:
-        fetchedPosts = await getPostsForEveryone(currentUser?.id, currentBlockedIds);
-        break;
+    try {
+      switch (activeTab) {
+        case "friends":
+          if (currentUser) {
+            fetchedPosts = await getPostsFromFriends(currentUser.id, currentBlockedIds);
+          } else {
+            fetchedPosts = [];
+          }
+          break;
+        case "communities":
+          fetchedPosts = await getPostsFromCommunities(currentBlockedIds);
+          break;
+        case "everyone":
+        default:
+          fetchedPosts = await getPostsForEveryone(currentUser?.id, currentBlockedIds);
+          break;
+      }
+      setPosts(fetchedPosts);
+    } catch (error) {
+      console.error("Error fetching posts:", error);
+      // Optionally, set an error state to display to the user
+    } finally {
+      setIsLoading(false);
     }
-    setPosts(fetchedPosts);
-    setIsLoading(false);
-  }, [currentUser?.id, blockedIds, activeTab]);
+  }, [currentUser, blockedIds, activeTab]);
 
   useEffect(() => {
     fetchPosts();
@@ -120,20 +180,24 @@ export default function HomePage() {
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedIds();
+        fetchBlockedIds(); // This will in turn trigger fetchPosts due to dependency change
       }
     };
 
-    const handleMockPostsUpdated = () => {
+    // Custom event for when new posts are created locally (via create-post-form)
+    // This helps reflect new posts immediately if they match the current filter
+    const handlePostsUpdated = () => {
         fetchPosts();
     };
 
     window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('mockPostsUpdated', handleMockPostsUpdated);
+    window.addEventListener('mockPostsUpdated', handlePostsUpdated); // Keep for mock post updates
+    window.addEventListener('firestorePostsUpdated', handlePostsUpdated); // Add for Firestore updates
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
+      window.removeEventListener('mockPostsUpdated', handlePostsUpdated);
+      window.removeEventListener('firestorePostsUpdated', handlePostsUpdated);
     };
   }, [currentUser, fetchPosts, fetchBlockedIds]);
 
@@ -157,7 +221,7 @@ export default function HomePage() {
     if (posts.length === 0) {
       let emptyMessage = "No posts to show in this feed yet.";
       if (activeTab === "everyone") emptyMessage = "No posts yet. Be the first to share something or check back later!";
-      if (activeTab === "friends") emptyMessage = "No posts from your friends yet. Connect with more people!";
+      if (activeTab === "friends") emptyMessage = "No posts from your friends yet. Connect with more people or check back later!";
       if (activeTab === "communities") emptyMessage = "No community posts found. Explore communities and engage!";
 
       return (

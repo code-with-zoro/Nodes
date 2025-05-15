@@ -2,10 +2,10 @@
 import type { LucideIcon } from 'lucide-react';
 
 export interface User {
-  id: string; // Firebase UID
-  name: string; // Firebase displayName
-  email: string; // Firebase email (non-optional)
-  avatarUrl: string; // Firebase photoURL or placeholder
+  id: string; // Firebase UID or dummy ID
+  name: string;
+  email: string;
+  avatarUrl: string;
   backgroundUrl?: string;
   domain: string;
   stream: string;
@@ -16,16 +16,20 @@ export interface User {
     latitude: number;
     longitude: number;
   };
-  joinedDate: string; // ISO string, set on Firestore doc creation
+  joinedDate: string; // ISO string
   isVerified?: boolean;
   publicVisibility?: boolean; // New: true for public, false for private/friends-only (default true)
+
+  // For dummy auth, these might be present
+  displayName?: string;
+  photoURL?: string;
 }
 
-export type PostType = 'thought' | 'idea' | 'photo' | 'general';
+export type PostType = 'thought' | 'idea' | 'photo';
 
 export interface Comment {
   id: string;
-  postId: string;
+  postId: string; // Can also be questionId for study questions
   userId: string;
   userName: string;
   userAvatarUrl: string;
@@ -43,80 +47,81 @@ export interface Post {
   title?: string; // For 'idea' posts
   imageUrl?: string; // For 'photo' posts
   communityId?: string; // Optional: if post belongs to a community
-  likesCount: number;
+  likes: number; // Reverted to simple number for mock data
   commentsCount: number;
-  createdAt: string; // ISO string from serverTimestamp
-  updatedAt: string; // ISO string from serverTimestamp
-}
-
-export interface Message {
-  id:string;
-  chatId: string;
-  senderId: string;
-  senderName: string;
-  senderAvatarUrl: string;
-  content: string;
   timestamp: string; // ISO string
-  isRead?: boolean;
+  // comments?: Comment[]; // Reverted: comments array removed from Post type
 }
 
+
+// --- Real-time Chat Types ---
 export interface ChatParticipant extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
-export interface Chat {
-  id: string;
-  participantIds: string[]; // Array of user IDs
-  participants: ChatParticipant[]; // Denormalized participant details for easy display
-  lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>;
-  createdAt: string; // ISO string
-  updatedAt: string; // ISO string
-  unreadCount?: { [userId: string]: number }; // Unread count per participant
+export interface Message {
+  id: string; // Firestore document ID
+  chatId: string; // Parent chat document ID
+  senderId: string;
+  senderName: string; // Denormalized for display
+  senderAvatarUrl: string; // Denormalized for display
+  content: string;
+  timestamp: any; // Firestore Timestamp or serverTimestamp on write, Date on read
+  isRead?: boolean; // Optional: for read receipts
 }
+
+export interface Chat {
+  id: string; // Firestore document ID
+  participantIds: string[]; // Array of user IDs for querying
+  participants: ChatParticipant[]; // Denormalized participant details for easy display
+  lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>; // Snippet of the last message
+  createdAt: any; // Firestore Timestamp or serverTimestamp on write, Date on read
+  updatedAt: any; // Firestore Timestamp or serverTimestamp on write, Date on read
+  // Optional: unread counts per user in a map: { [userId: string]: number }
+  unreadCount?: { [userId: string]: number };
+}
+// --- End Real-time Chat Types ---
+
 
 export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
 export interface Notification {
   id: string;
-  recipientId: string; // User ID of the person receiving notification
+  // recipientId: string; // Implied by being in a user's subcollection
   actor: NotificationActor;
   message: string;
   targetLink?: string;
   timestamp: string; // ISO string
   isRead: boolean;
-  category: 'friend_activity' | 'general' | 'system';
-  icon?: LucideIcon; // Client-side rendering hint
+  category: 'friend_activity' | 'general' | 'system_message';
+  icon?: LucideIcon;
 }
 
 export interface Community {
   id: string;
-  creatorId: string; // User ID of the creator
+  creatorId: string;
   name: string;
   description: string;
   memberCount: number;
   tags: string[];
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
-  createdAt: string; // ISO string
-  updatedAt: string; // ISO string
-  // memberIds: string[]; // To manage membership efficiently
+  // memberIds?: string[];
 }
 
 export interface Meetup {
   id: string;
-  creatorId: string; // User ID of the organizer
+  creatorId: string;
   name: string;
   description: string;
   date: string; // ISO string for event date/time
   time: string; // Formatted time string e.g., "6:00 PM - 8:00 PM"
   location: string;
-  organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>; // Denormalized organizer info
+  isOnline?: boolean;
+  organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>;
   tags: string[];
   attendeeCount: number;
   imageUrl?: string;
-  isOnline?: boolean;
   requiredRadiusForDiscovery?: number;
-  createdAt: string; // ISO string
-  updatedAt: string; // ISO string
-  // rsvpUserIds: string[]; // To manage attendees
+  // rsvpUserIds?: string[];
 }
 
 export interface StudyQuestion {
@@ -124,7 +129,6 @@ export interface StudyQuestion {
   domain: string;
   questionText: string;
   answerText: string;
-  // commentsCount?: number; // Could be added
 }
 
 export interface LeaderboardEntry {
@@ -148,10 +152,10 @@ export interface AppUpdate {
 }
 
 export interface VerificationRequest {
-  userId: string; // Should match the document ID
-  documentUrl: string; // URL from Firebase Storage
+  userId: string;
+  documentUrl: string;
   status: 'pending' | 'approved' | 'rejected';
-  submittedAt: string; // ISO string serverTimestamp
-  reviewedAt?: string; // ISO string serverTimestamp
+  submittedAt: any; // Firestore Timestamp
+  reviewedAt?: any; // Firestore Timestamp
   reviewerNotes?: string;
 }

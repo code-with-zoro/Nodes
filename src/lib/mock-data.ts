@@ -80,7 +80,7 @@ export const mockUsers: User[] = [
   }
 ];
 
-export const mockCurrentUser: User = mockUsers[0];
+export const mockCurrentUser: User = mockUsers[0]; // This might be overridden by AuthProvider's dummy auth
 const friendUser = mockUsers[1];
 const otherUser = mockUsers[2];
 const anotherUser = mockUsers[3];
@@ -91,18 +91,18 @@ export const globalMockComments: { [postId: string]: Comment[] } = {
     {
       id: 'comment1-1',
       postId: 'post1',
-      userId: mockCurrentUser.id,
-      userName: mockCurrentUser.name,
-      userAvatarUrl: mockCurrentUser.avatarUrl,
+      userId: mockUsers[0].id, // Alice
+      userName: mockUsers[0].name,
+      userAvatarUrl: mockUsers[0].avatarUrl,
       content: 'This looks incredible, Bob! What material did you use?',
       timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
     },
     {
       id: 'comment1-2',
       postId: 'post1',
-      userId: otherUser.id,
-      userName: otherUser.name,
-      userAvatarUrl: otherUser.avatarUrl,
+      userId: mockUsers[2].id, // Charlie
+      userName: mockUsers[2].name,
+      userAvatarUrl: mockUsers[2].avatarUrl,
       content: 'Wow, impressive work!',
       timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
     },
@@ -111,9 +111,9 @@ export const globalMockComments: { [postId: string]: Comment[] } = {
     {
       id: 'comment2-1',
       postId: 'post2',
-      userId: friendUser.id,
-      userName: friendUser.name,
-      userAvatarUrl: friendUser.avatarUrl,
+      userId: mockUsers[1].id, // Bob
+      userName: mockUsers[1].name,
+      userAvatarUrl: mockUsers[1].avatarUrl,
       content: 'Fascinating! I\'ve been reading a bit about quantum entanglement. Any good resources you recommend?',
       timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
     },
@@ -133,20 +133,18 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
     commentsCount: globalMockComments['post1']?.length || 0,
-    // comments: globalMockComments['post1'] || [], // Reverted: comments array removed from Post type
     communityId: 'comm3',
   },
   {
     id: 'post2',
-    userId: mockCurrentUser.id,
-    authorName: mockCurrentUser.name,
-    authorAvatarUrl: mockCurrentUser.avatarUrl,
+    userId: mockUsers[0].id, // Alice
+    authorName: mockUsers[0].name,
+    authorAvatarUrl: mockUsers[0].avatarUrl,
     postType: 'thought',
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
     commentsCount: globalMockComments['post2']?.length || 0,
-    // comments: globalMockComments['post2'] || [], // Reverted
     communityId: 'comm1',
   },
   {
@@ -160,7 +158,6 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     likes: 30,
     commentsCount: 0,
-    // comments: [], // Reverted
     communityId: 'comm4',
   },
   {
@@ -174,7 +171,6 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 45,
     commentsCount: 0,
-    // comments: [], // Reverted
   },
   {
     id: 'post5',
@@ -186,21 +182,19 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 18,
     commentsCount: 0,
-    // comments: [], // Reverted
     communityId: 'comm3',
   },
   {
     id: 'post6',
-    userId: mockCurrentUser.id,
-    authorName: mockCurrentUser.name,
-    authorAvatarUrl: mockCurrentUser.avatarUrl,
+    userId: mockUsers[0].id, // Alice
+    authorName: mockUsers[0].name,
+    authorAvatarUrl: mockUsers[0].avatarUrl,
     postType: 'idea',
     title: 'New App Idea: Neighbourhood Skill Share',
     content: 'An app to connect people in the same locality for sharing skills like gardening, cooking, tech help etc. What do you guys think?',
     timestamp: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 32,
     commentsCount: 0,
-    // comments: [], // Reverted
   }
 ];
 
@@ -225,131 +219,18 @@ export function deleteMockPostById(postId: string) {
   }
 }
 
-
-export const mockChats: Chat[] = [
-  {
-    id: 'chat1',
-    participantIds: [mockCurrentUser.id, friendUser.id],
-    participants: [
-      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl, email: mockCurrentUser.email },
-      { id: friendUser.id, name: friendUser.name, avatarUrl: friendUser.avatarUrl, email: friendUser.email },
-    ],
-    lastMessage: {
-      content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-      senderId: mockCurrentUser.id,
-    },
-    unreadCount: 1,
-  },
-  {
-    id: 'chat2',
-    participantIds: [mockCurrentUser.id, otherUser.id],
-    participants: [
-      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl, email: mockCurrentUser.email },
-      { id: otherUser.id, name: otherUser.name, avatarUrl: otherUser.avatarUrl, email: otherUser.email },
-    ],
-    lastMessage: {
-      content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
-      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-      senderId: otherUser.id,
-    },
-    unreadCount: 0,
-  },
-   {
-    id: 'chat3',
-    participantIds: [mockCurrentUser.id, anotherUser.id],
-    participants: [
-      { id: mockCurrentUser.id, name: mockCurrentUser.name, avatarUrl: mockCurrentUser.avatarUrl, email: mockCurrentUser.email },
-      { id: anotherUser.id, name: anotherUser.name, avatarUrl: anotherUser.avatarUrl, email: anotherUser.email },
-    ],
-    lastMessage: {
-      content: `Let's discuss the marketing strategy for the new app idea.`,
-      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-      senderId: mockCurrentUser.id,
-    },
-    unreadCount: 2,
-  },
-];
-
-export const mockMessages: { [chatId: string]: Message[] } = {
-  chat1: [
-    {
-      id: 'msg1-1',
-      chatId: 'chat1',
-      senderId: friendUser.id,
-      senderName: friendUser.name,
-      senderAvatarUrl: friendUser.avatarUrl,
-      content: `Thanks ${mockCurrentUser.name}! Appreciate it.`,
-      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 'msg1-2',
-      chatId: 'chat1',
-      senderId: mockCurrentUser.id,
-      senderName: mockCurrentUser.name,
-      senderAvatarUrl: mockCurrentUser.avatarUrl,
-      content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-    },
-  ],
-  chat2: [
-    {
-      id: 'msg2-1',
-      chatId: 'chat2',
-      senderId: mockCurrentUser.id,
-      senderName: mockCurrentUser.name,
-      senderAvatarUrl: mockCurrentUser.avatarUrl,
-      content: `Loved your latest poem, ${otherUser.name}!`,
-      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 'msg2-2',
-      chatId: 'chat2',
-      senderId: otherUser.id,
-      senderName: otherUser.name,
-      senderAvatarUrl: otherUser.avatarUrl,
-      content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
-      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-    },
-  ],
-  chat3: [
-    {
-      id: 'msg3-1',
-      chatId: 'chat3',
-      senderId: mockCurrentUser.id,
-      senderName: mockCurrentUser.name,
-      senderAvatarUrl: mockCurrentUser.avatarUrl,
-      content: `Hey Diana, had an idea for an app and wanted to run it by you marketing-wise.`,
-      timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 'msg3-2',
-      chatId: 'chat3',
-      senderId: anotherUser.id,
-      senderName: anotherUser.name,
-      senderAvatarUrl: anotherUser.avatarUrl,
-      content: `Sounds interesting, Alice! Tell me more.`,
-      timestamp: new Date(Date.now() - 5.5 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 'msg3-3',
-      chatId: 'chat3',
-      senderId: mockCurrentUser.id,
-      senderName: mockCurrentUser.name,
-      senderAvatarUrl: mockCurrentUser.avatarUrl,
-      content: `Let's discuss the marketing strategy for the new app idea.`,
-      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-    },
-  ],
-};
+// ---- CHAT MOCK DATA IS NO LONGER USED ----
+// export const mockChats: Chat[] = [ ... ];
+// export const mockMessages: { [chatId: string]: Message[] } = { ... };
+// ---- END CHAT MOCK DATA ----
 
 
 export const mockNotifications: Notification[] = [
   {
     id: 'notif1',
     actor: friendUser,
-    message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
+    message: `liked your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
     isRead: false,
     category: 'friend_activity',
@@ -368,8 +249,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif3',
     actor: friendUser,
-    message: `commented: "Great insights!" on your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 25) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
+    message: `commented: "Great insights!" on your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 25) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
     isRead: false,
     category: 'friend_activity',
@@ -378,8 +259,8 @@ export const mockNotifications: Notification[] = [
   {
     id: 'notif4',
     actor: anotherUser,
-    message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
+    message: `liked your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 30) ?? "your post"}..."`,
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
     timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
     isRead: true,
     category: 'general',
@@ -387,11 +268,11 @@ export const mockNotifications: Notification[] = [
   },
   {
     id: 'notif5',
-    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200', email: 'system@nodes.app' },
+    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://placehold.co/200x200.png', email: 'system@nodes.app' },
     message: `Happy Anniversary! You've been with us for 1 year.`,
     timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
     isRead: true,
-    category: 'general',
+    category: 'system_message',
     icon: Gift,
   },
    {
@@ -409,38 +290,42 @@ export const mockNotifications: Notification[] = [
 export let mockCommunities: Community[] = [
   {
     id: 'comm1',
+    creatorId: mockUsers[0].id,
     name: 'AI Innovators Hub',
     description: 'A place for students passionate about Artificial Intelligence and Machine Learning to connect, share projects, and discuss the latest advancements.',
     memberCount: 125,
     tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
-    imageUrl: 'https://picsum.photos/seed/aihub/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 15,
   },
   {
     id: 'comm2',
+    creatorId: mockUsers[1].id,
     name: 'Web Dev Wizards',
     description: 'Join fellow web development enthusiasts to learn, collaborate on projects, and explore new frameworks and technologies.',
     memberCount: 210,
     tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
-    imageUrl: 'https://picsum.photos/seed/webwizards/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 5,
   },
   {
     id: 'comm3',
+    creatorId: mockUsers[0].id,
     name: 'Robotics & Automation Society',
     description: 'For students interested in robotics, automation, and mechatronics. Share your builds, get help, and find teammates.',
     memberCount: 95,
     tags: ['Robotics', 'Automation', 'Mechatronics', 'Arduino', 'Raspberry Pi'],
-    imageUrl: 'https://picsum.photos/seed/roboticsoc/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 10,
   },
   {
     id: 'comm4',
+    creatorId: mockUsers[2].id,
     name: 'Creative Writers Corner',
     description: 'A supportive community for aspiring and established student writers. Share your work, get feedback, and participate in writing challenges.',
     memberCount: 150,
     tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
-    imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 25,
   },
 ];
@@ -455,44 +340,47 @@ export function addMockCommunity(newCommunity: Community) {
 export let mockMeetups: Meetup[] = [
   {
     id: 'meetup1',
+    creatorId: mockUsers[0].id,
     name: 'Tech Talk: Future of AI',
     description: 'Join us for an insightful discussion on the future trends in Artificial Intelligence and its impact on various industries. Network with experts and enthusiasts.',
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     time: '6:00 PM - 8:00 PM',
     location: 'Online via Zoom',
     isOnline: true,
-    organizer: mockUsers[0],
+    organizer: {id: mockUsers[0].id, name: mockUsers[0].name, avatarUrl: mockUsers[0].avatarUrl},
     tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
     attendeeCount: 75,
-    imageUrl: 'https://picsum.photos/seed/aimeetup/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 50,
   },
   {
     id: 'meetup2',
+    creatorId: mockUsers[1].id,
     name: 'Indie Game Dev Showcase',
     description: 'Local indie game developers gather to showcase their latest projects, share experiences, and collaborate. Pizza and refreshments provided!',
     date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     time: '2:00 PM - 5:00 PM',
     location: 'Community Hall, Downtown',
     isOnline: false,
-    organizer: mockUsers[1],
+    organizer: {id: mockUsers[1].id, name: mockUsers[1].name, avatarUrl: mockUsers[1].avatarUrl},
     tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
     attendeeCount: 40,
-    imageUrl: 'https://picsum.photos/seed/gamedevmeetup/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 10,
   },
   {
     id: 'meetup3',
+    creatorId: mockUsers[2].id,
     name: 'Creative Writing Workshop',
     description: 'Unlock your storytelling potential in this interactive workshop. We\'ll cover character development, plot structuring, and more. All levels welcome.',
     date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
     time: '10:00 AM - 1:00 PM',
     location: 'University Library, Room 3B',
     isOnline: false,
-    organizer: mockUsers[2],
+    organizer: {id: mockUsers[2].id, name: mockUsers[2].name, avatarUrl: mockUsers[2].avatarUrl},
     tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
     attendeeCount: 25,
-    imageUrl: 'https://picsum.photos/seed/writingmeetup/400/200',
+    imageUrl: 'https://placehold.co/400x200.png',
     requiredRadiusForDiscovery: 5,
   },
 ];
@@ -674,4 +562,3 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
-

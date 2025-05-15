@@ -4,272 +4,169 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is authenticated
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Helper function to check if the requesting user owns the document
-    function isOwner(docUserId) {
-      return isAuthenticated() && request.auth.uid == docUserId;
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Helper function to check for admin role (requires custom claims setup)
+    function getRole(roleName) {
+      return request.auth.token[roleName] == true;
+    }
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return getRole('admin'); // Assumes 'admin' custom claim is set
     }
 
-    // Helper function to check required fields for user creation
-    function isValidUserCreateData(data) {
-      return data.name is string && data.name.size() > 0 &&
-             data.email is string && data.email == request.auth.token.email &&
-             data.domain is string && data.domain.size() > 0 &&
-             data.stream is string && data.stream.size() > 0 &&
-             data.radiusPreference is number &&
-             data.bio is string &&
-             data.joinedDate == request.time &&
-             data.isVerified == false && // Users cannot verify themselves on creation
-             (!('publicVisibility' in data) || data.publicVisibility is bool); // Optional, defaults true in app
-    }
-
-    // Helper function to check valid user update data
-    function isValidUserUpdateData(data) {
-      return !('email'셔血data) && // Cannot update email directly
-             !('isVerified' in data) && // Cannot update verification status directly
-             !('joinedDate' in data) && // Cannot update joined date
-             data.name is string && data.name.size() > 0 &&
-             data.domain is string && data.domain.size() > 0 &&
-             data.stream is string && data.stream.size() > 0 &&
-             data.radiusPreference is number &&
-             data.bio is string &&
-             (!('publicVisibility' in data) || data.publicVisibility is bool);
-    }
-    
-    // Helper function for required fields in post creation
-    function isValidPostCreateData(data) {
-      return data.userId == request.auth.uid &&
-             data.authorName is string && data.authorName.size() > 0 &&
-             data.authorAvatarUrl is string &&
-             data.content is string && // Can be empty for photo posts with caption
-             data.postType is string && (data.postType == 'thought' || data.postType == 'idea' || data.postType == 'photo' || data.postType == 'general') &&
-             data.createdAt == request.time &&
-             data.updatedAt == request.time &&
-             data.likesCount == 0 &&
-             data.commentsCount == 0 &&
-             (!('title' in data) || data.title is string) && // Optional
-             (!('imageUrl' in data) || data.imageUrl is string) && // Optional
-             (!('communityId' in data) || data.communityId is string); // Optional
-    }
-
-    // Helper function for valid post update data
-    function isValidPostUpdateData(data) {
-      return !('userId' in data) &&
-             !('authorName' in data) &&
-             !('authorAvatarUrl' in data) &&
-             !('createdAt' in data) &&
-             !('likesCount' in data) && // Likes handled by backend/subcollection
-             !('commentsCount' in data) && // Comments handled by backend/subcollection
-             data.updatedAt == request.time &&
-             data.content is string &&
-             data.postType is string &&
-             (!('title' in data) || data.title is string) &&
-             (!('imageUrl' in data) || data.imageUrl is string) &&
-             (!('communityId' in data) || data.communityId is string);
-    }
-
-    // Helper function for required fields in comment creation
-    function isValidCommentCreateData(data, postId) {
-      return data.userId == request.auth.uid &&
-             data.postId == postId &&
-             data.userName is string && data.userName.size() > 0 &&
-             data.userAvatarUrl is string &&
-             data.content is string && data.content.size() > 0 &&
-             data.timestamp == request.time;
-    }
-    
-    // Helper function for required fields in community creation
-    function isValidCommunityCreateData(data) {
-        return data.creatorId == request.auth.uid &&
-               data.name is string && data.name.size() > 2 &&
-               data.description is string && data.description.size() > 9 &&
-               data.memberCount == 1 &&
-               data.tags is list &&
-               data.createdAt == request.time &&
-               data.updatedAt == request.time &&
-               (!('imageUrl' in data) || data.imageUrl is string) &&
-               (!('requiredRadiusForDiscovery' in data) || data.requiredRadiusForDiscovery is number);
-    }
-
-    // Helper function for valid community update
-    function isValidCommunityUpdateData(data) {
-        return !('creatorId' in data) &&
-               !('createdAt' in data) &&
-               !('memberCount' in data) && // Member count managed by backend/specific actions
-               data.updatedAt == request.time &&
-               data.name is string && data.name.size() > 2 &&
-               data.description is string && data.description.size() > 9 &&
-               data.tags is list &&
-               (!('imageUrl' in data) || data.imageUrl is string) &&
-               (!('requiredRadiusForDiscovery' in data) || data.requiredRadiusForDiscovery is number);
-    }
-
-    // Helper function for required fields in meetup creation
-    function isValidMeetupCreateData(data) {
-        return data.creatorId == request.auth.uid &&
-               data.name is string && data.name.size() > 2 &&
-               data.description is string && data.description.size() > 9 &&
-               data.date is string && // Validate format further in app
-               data.time is string &&
-               data.location is string &&
-               data.organizer.id == request.auth.uid && // Ensure organizer sub-object matches
-               data.tags is list &&
-               data.attendeeCount == 1 &&
-               data.createdAt == request.time &&
-               data.updatedAt == request.time &&
-               (!('isOnline' in data) || data.isOnline is bool) &&
-               (!('imageUrl' in data) || data.imageUrl is string) &&
-               (!('requiredRadiusForDiscovery' in data) || data.requiredRadiusForDiscovery is number);
-    }
-    
-    // Helper function for valid meetup update
-    function isValidMeetupUpdateData(data) {
-        return !('creatorId' in data) &&
-               !('createdAt' in data) &&
-               !('attendeeCount' in data) && // Attendee count managed by backend/specific actions
-               !('organizer' in data) && // Organizer shouldn't change post-creation easily
-               data.updatedAt == request.time &&
-               data.name is string && data.name.size() > 2 &&
-               data.description is string && data.description.size() > 9 &&
-               data.date is string &&
-               data.time is string &&
-               data.location is string &&
-               data.tags is list &&
-               (!('isOnline' in data) || data.isOnline is bool) &&
-               (!('imageUrl' in data) || data.imageUrl is string) &&
-               (!('requiredRadiusForDiscovery' in data) || data.requiredRadiusForDiscovery is number);
-    }
-
-    // Default deny all access unless explicitly allowed by other rules
+    // Default deny all reads and writes
     match /{document=**} {
       allow read, write: if false;
     }
 
     // Users collection
     match /users/{userId} {
-      allow read: if resource.data.publicVisibility == true || isOwner(userId) || isAuthenticated(); // Allow read if public, owner, or any authenticated user (can be refined)
-      allow create: if isOwner(userId) && isValidUserCreateData(request.resource.data);
-      allow update: if isOwner(userId) && isValidUserUpdateData(request.resource.data);
-      // Deleting users should typically be an admin/backend process
-      allow delete: if false; // Or if isAdmin();
+      // Publicly readable if publicVisibility is true or not set (defaults to public)
+      // Authenticated users can read any profile (consider if this is desired or if only friends should)
+      allow read: if isAuthenticated() && (resource.data.publicVisibility == true || resource.data.publicVisibility == null);
+                 // Allow reading own profile regardless of publicVisibility
+                 // || (isAuthenticated() && request.auth.uid == userId);
+
+      // Users can create their own profile document
+      allow create: if isOwner(userId)
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.name == request.auth.token.name
+                    && request.resource.data.id == userId
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time
+                    && request.resource.data.isVerified == false // Cannot verify themselves
+                    && request.resource.data.keys().hasAll(['id', 'name', 'email', 'avatarUrl', 'domain', 'stream', 'interests', 'radiusPreference', 'bio', 'joinedDate', 'isVerified', 'createdAt', 'updatedAt'])
+                    && request.resource.data.size() >= 12; // Ensure all required fields are present
+
+      // Users can update their own profile
+      allow update: if isOwner(userId)
+                    && request.resource.data.updatedAt == request.time
+                    // Prevent users from changing critical/protected fields directly
+                    && request.resource.data.id == resource.data.id
+                    && request.resource.data.email == resource.data.email // Email shouldn't be changed by user here
+                    && request.resource.data.joinedDate == resource.data.joinedDate
+                    && (request.resource.data.isVerified == resource.data.isVerified || isAdmin()) // Only admin can change verification
+                    && !(request.resource.data.containsKey('admin')) // User cannot make themselves admin
+                    && request.resource.data.keys().hasAll(['id', 'name', 'email', 'avatarUrl', 'domain', 'stream', 'interests', 'radiusPreference', 'bio', 'joinedDate', 'isVerified', 'createdAt', 'updatedAt']);
     }
 
     // Posts collection
     match /posts/{postId} {
-      allow read: if true; // Posts are generally public
-      allow create: if isAuthenticated() && isValidPostCreateData(request.resource.data);
-      allow update: if isOwner(resource.data.userId) && isValidPostUpdateData(request.resource.data);
-      allow delete: if isOwner(resource.data.userId); // Or if isAdmin() || isModeratorForPost(postId);
+      allow read: if true; // Posts are public
 
-      // Comments subcollection
+      allow create: if isAuthenticated()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.authorName is string
+                    && request.resource.data.authorAvatarUrl is string
+                    && request.resource.data.content is string && request.resource.data.content.size() <= 1000
+                    && request.resource.data.postType in ['thought', 'idea', 'photo']
+                    && (request.resource.data.postType != 'idea' || (request.resource.data.title is string && request.resource.data.title.size() > 0))
+                    && (request.resource.data.postType != 'photo' || request.resource.data.imageUrl is string)
+                    && request.resource.data.likesCount == 0
+                    && request.resource.data.commentsCount == 0
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid // Only owner can update
+                    && request.resource.data.updatedAt == request.time
+                    // Allow updating content, title, imageUrl, but not ownership or counts
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.authorName == resource.data.authorName
+                    && request.resource.data.authorAvatarUrl == resource.data.authorAvatarUrl
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && request.resource.data.likesCount == resource.data.likesCount // Likes handled by a separate function/transaction
+                    && request.resource.data.commentsCount == resource.data.commentsCount; // Comments count handled by a separate function/transaction
+
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid; // Only owner can delete
+
+      // Subcollection for comments
       match /comments/{commentId} {
-        allow read: if true; // Comments are public with posts
-        allow create: if isAuthenticated() && isValidCommentCreateData(request.resource.data, postId);
-        allow update: if isOwner(resource.data.userId); // Only comment author can update their own comment
-        allow delete: if isOwner(resource.data.userId) || isOwner(get(/databases/$(database)/documents/posts/$(postId)).data.userId); // Post author can also delete comments
+        allow read: if true; // Comments are public
+        allow create: if isAuthenticated()
+                      && request.resource.data.userId == request.auth.uid
+                      && request.resource.data.postId == postId
+                      && request.resource.data.userName is string
+                      && request.resource.data.content is string && request.resource.data.content.size() <= 500
+                      && request.resource.data.timestamp == request.time;
+        allow update: if isAuthenticated() && resource.data.userId == request.auth.uid // Only comment owner can update
+                      && request.resource.data.timestamp == request.time;
+        allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid; // Only comment owner can delete
       }
-      // Likes: Typically handled by a subcollection or Cloud Function to prevent race conditions / direct count manipulation.
-      // For example: /posts/{postId}/likes/{userId}
-      // allow create, delete: if isOwner(userId);
+      // (Eventually, add a dedicated "likes" subcollection for posts for more scalability)
     }
 
     // Communities collection
     match /communities/{communityId} {
       allow read: if true; // Communities are public
-      allow create: if isAuthenticated() && isValidCommunityCreateData(request.resource.data);
-      // Update: Only creator or an admin (via custom claims or admin subcollection)
-      allow update: if isAuthenticated() && 
-                      (resource.data.creatorId == request.auth.uid || 
-                       get(/databases/$(database)/documents/communities/$(communityId)/admins/$(request.auth.uid)).exists == true || // Example admin check
-                       isAdmin()) &&
-                      isValidCommunityUpdateData(request.resource.data);
-      allow delete: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated()
+                    && request.resource.data.creatorId == request.auth.uid
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0
+                    && request.resource.data.description is string && request.resource.data.description.size() > 0
+                    && request.resource.data.memberCount == 1 // Starts with creator
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
 
-      // Members subcollection (example)
-      // match /members/{userId} {
-      //   allow read: if true;
-      //   allow create: if isAuthenticated() && request.auth.uid == userId; // User can join
-      //   allow delete: if isAuthenticated() && (request.auth.uid == userId || get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid); // User can leave, or creator can remove
-      // }
+      // Update/delete typically handled by owner or admin; more complex logic needed
+      allow update: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin())
+                    && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin());
     }
-    
+
     // Meetups collection
     match /meetups/{meetupId} {
       allow read: if true; // Meetups are public
-      allow create: if isAuthenticated() && isValidMeetupCreateData(request.resource.data);
-      allow update: if isAuthenticated() && 
-                      (resource.data.creatorId == request.auth.uid || isAdmin()) &&
-                      isValidMeetupUpdateData(request.resource.data);
-      allow delete: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated()
+                    && request.resource.data.creatorId == request.auth.uid
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0
+                    && request.resource.data.organizer.id == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
 
-      // Attendees subcollection (example)
-      // match /attendees/{userId} {
-      //  allow read: if true;
-      //  allow create: if isAuthenticated() && request.auth.uid == userId; // User can RSVP
-      //  allow delete: if isAuthenticated() && request.auth.uid == userId; // User can cancel RSVP
-      // }
+      allow update: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin())
+                    && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin());
     }
 
     // Chats collection
     match /chats/{chatId} {
-      function isChatParticipant() {
-        return request.auth.uid in resource.data.participantIds;
-      }
-      function isNewChatParticipant() {
-         return request.auth.uid in request.resource.data.participantIds &&
-                request.resource.data.participantIds.size() == 2; // Example for 1-to-1
-      }
-
-      allow read, update: if isAuthenticated() && isChatParticipant(); // Update for lastMessage etc.
-      allow create: if isAuthenticated() && isNewChatParticipant() && 
-                      request.resource.data.createdAt == request.time &&
-                      request.resource.data.updatedAt == request.time;
-      // Deleting chats needs careful consideration, maybe only if all participants agree or by admin
-      allow delete: if false; 
+      // Allow read, create, update if the authenticated user is part of the chat
+      allow read, update: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow create: if isAuthenticated()
+                    && request.auth.uid in request.resource.data.participantIds
+                    && request.resource.data.participantIds.size() == 2 // For now, only 1-on-1 chats
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+                    // lastMessage will be updated via a transaction/batch when a message is sent
 
       // Messages subcollection
       match /messages/{messageId} {
-        function isMessageSender() {
-          return request.auth.uid == resource.data.senderId;
-        }
-        function isValidMessageCreate() {
-            return request.resource.data.senderId == request.auth.uid &&
-                   request.resource.data.chatId == chatId &&
-                   request.resource.data.content is string && request.resource.data.content.size() > 0 &&
-                   request.resource.data.timestamp == request.time;
-        }
-
-        allow read: if isAuthenticated() && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]); // Check parent chat doc
-        allow create: if isAuthenticated() && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]) && isValidMessageCreate();
-        allow update, delete: if isAuthenticated() && isMessageSender() && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]); // Only sender can edit/delete
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow create: if isAuthenticated()
+                      && request.resource.data.senderId == request.auth.uid
+                      && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
+                      && request.resource.data.chatId == chatId
+                      && request.resource.data.content is string && request.resource.data.content.size() > 0
+                      && request.resource.data.timestamp == request.time;
+        // Messages are typically immutable
+        allow update, delete: if false;
       }
     }
 
     // Verification Requests collection
     match /verificationRequests/{userId} {
-        function isValidVerificationRequestCreateData(data) {
-            return data.userId == request.auth.uid &&
-                   data.documentUrl is string && data.documentUrl.size() > 0 &&
-                   data.status == 'pending' &&
-                   data.submittedAt == request.time;
-        }
-      allow create: if isOwner(userId) && isValidVerificationRequestCreateData(request.resource.data);
-      allow read: if isOwner(userId) || isAdmin(); // User can read their own, admin can read all
-      // Updates (e.g., status change to 'approved'/'rejected') should be admin-only
-      allow update: if isAdmin() && 
-                      request.resource.data.status is string && (request.resource.data.status == 'approved' || request.resource.data.status == 'rejected') &&
-                      request.resource.data.reviewedAt == request.time &&
-                      (!('reviewerNotes' in request.resource.data) || request.resource.data.reviewerNotes is string);
-      allow delete: if isAdmin(); // Or if isOwner(userId) && resource.data.status == 'pending'; (allow user to cancel pending)
+      allow create: if isOwner(userId)
+                    && request.resource.data.userId == userId
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.submittedAt == request.time;
+      allow read, update: if isAdmin(); // Only admins can read all or update status
+      allow delete: if false; // Requests are not deleted by users or admins directly from client
     }
+
   }
 }

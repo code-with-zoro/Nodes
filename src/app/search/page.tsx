@@ -1,5 +1,4 @@
 
-
 "use client"; 
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -9,7 +8,7 @@ import type { User, Community, Meetup } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
-import { Search as SearchIcon, Users2 as CommunitiesIcon, Users as StudentsIcon, CalendarClock } from 'lucide-react';
+import { Search as SearchIcon, Users2 as CommunitiesIcon, Users as StudentsIcon, CalendarClock, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,7 +20,6 @@ type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const { mockUsers } = await import('@/lib/mock-data');
-  // console.log("Searching users with filters:", filters, "Blocked IDs:", blockedUserIds);
   return new Promise((resolve) => {
     setTimeout(() => {
       let filteredUsers = mockUsers.filter(u => u.id !== currentUserId ); 
@@ -57,7 +55,6 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 }
 
 async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
-  // Import dynamically to get latest data if it's mutable
   const { mockCommunities } = await import('@/lib/mock-data');
   return new Promise((resolve) => {
     setTimeout(() => {
@@ -66,14 +63,13 @@ async function getFilteredCommunities(userRadiusPreference?: number): Promise<Co
           community.requiredRadiusForDiscovery === undefined || community.requiredRadiusForDiscovery <= userRadiusPreference
         ));
       } else {
-        resolve(mockCommunities); // No preference, show all
+        resolve(mockCommunities); 
       }
     }, 200);
   });
 }
 
 async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
-  // Import dynamically to get latest data
   const { mockMeetups } = await import('@/lib/mock-data');
    return new Promise((resolve) => {
     setTimeout(() => {
@@ -82,7 +78,7 @@ async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup
           meetup.requiredRadiusForDiscovery === undefined || meetup.requiredRadiusForDiscovery <= userRadiusPreference
         ));
       } else {
-        resolve(mockMeetups); // No preference, show all
+        resolve(mockMeetups); 
       }
     }, 200);
   });
@@ -161,6 +157,8 @@ export default function SearchPage() {
      if (activeTab === "students") {
       fetchUsers(filters); 
     }
+    // For communities and meetups, the filters in DiscoverFilters are not directly applied.
+    // Their filtering is based on currentUser.radiusPreference, re-fetched when tab changes.
   };
   
   useEffect(() => {
@@ -227,12 +225,12 @@ export default function SearchPage() {
                 ))}
                 </div>
             ) : (
-                <Card className="shadow-sm">
-                <CardContent className="p-10 text-center">
-                    <SearchIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-                    <h3 className="text-xl font-semibold mb-2 text-foreground">No Students Found</h3>
-                    <p className="text-muted-foreground">
-                    Try adjusting your filters or search term.
+                <Card className="shadow-sm border-dashed border-muted-foreground/30">
+                <CardContent className="p-10 text-center flex flex-col items-center">
+                    <SearchIcon className="mx-auto h-20 w-20 text-muted-foreground/70 mb-6" />
+                    <h3 className="text-2xl font-semibold mb-2 text-foreground">No Students Found</h3>
+                    <p className="text-muted-foreground max-w-md">
+                    Try adjusting your search term or filters. Broaden your criteria to discover more students.
                     </p>
                 </CardContent>
                 </Card>
@@ -255,12 +253,12 @@ export default function SearchPage() {
                 ))}
               </div>
             ) : (
-              <Card className="shadow-sm">
-                <CardContent className="p-10 text-center">
-                  <CommunitiesIcon className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Communities Found</h3>
-                  <p className="text-muted-foreground">
-                    No communities match your radius preference or there are none available.
+              <Card className="shadow-sm border-dashed border-muted-foreground/30">
+                <CardContent className="p-10 text-center flex flex-col items-center">
+                  <AlertTriangle className="mx-auto h-20 w-20 text-amber-500/70 mb-6" />
+                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Communities Nearby</h3>
+                  <p className="text-muted-foreground max-w-md">
+                    No communities currently match your radius preference, or none are available. Try updating your radius in your profile settings or check back later!
                   </p>
                 </CardContent>
               </Card>
@@ -283,12 +281,12 @@ export default function SearchPage() {
                 ))}
               </div>
             ) : (
-              <Card className="shadow-sm">
-                <CardContent className="p-10 text-center">
-                  <CalendarClock className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-                  <h3 className="text-xl font-semibold mb-2 text-foreground">No Meetups Found</h3>
-                  <p className="text-muted-foreground">
-                    No meetups match your radius preference or there are none scheduled.
+              <Card className="shadow-sm border-dashed border-muted-foreground/30">
+                <CardContent className="p-10 text-center flex flex-col items-center">
+                  <AlertTriangle className="mx-auto h-20 w-20 text-amber-500/70 mb-6" />
+                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Meetups Nearby</h3>
+                  <p className="text-muted-foreground max-w-md">
+                    No meetups currently match your radius preference, or none are scheduled. Consider expanding your radius preference in profile settings.
                   </p>
                 </CardContent>
               </Card>
@@ -300,7 +298,7 @@ export default function SearchPage() {
   );
 }
 
-function UserCardSkeleton() { // Renamed from CardSkeleton for clarity
+function UserCardSkeleton() { 
   return (
     <div className="p-4 border rounded-lg shadow-sm bg-card">
       <div className="flex flex-col items-center">
@@ -325,7 +323,7 @@ function UserCardSkeleton() { // Renamed from CardSkeleton for clarity
   );
 }
 
-function ContentCardSkeleton() { // For Communities and Meetups
+function ContentCardSkeleton() { 
   return (
     <Card className="shadow-sm overflow-hidden rounded-xl">
       <Skeleton className="h-32 w-full" /> 
@@ -346,5 +344,3 @@ function ContentCardSkeleton() { // For Communities and Meetups
     </Card>
   );
 }
-
-

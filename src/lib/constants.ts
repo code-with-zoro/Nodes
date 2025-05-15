@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { 
   Home, Users, MessageSquare, UserCircle, Settings, Search, Compass, Bell, 
   Palette, UserCog, PlusSquare, Users2, Lightbulb, PenSquare, CalendarPlus, 
-  Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut 
+  Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut, UserPlus as UserPlusIcon // Renamed to avoid conflict with component
 } from 'lucide-react';
 
 export interface NavItem {
@@ -44,12 +44,26 @@ export const mainNavItems: NavItem[] = [
 export const userNavItems: NavItem[] = [
   { href: '/profile', label: 'My Profile', icon: UserCircle, tooltip: 'My Profile', requiresAuth: true },
   { href: '/settings', label: 'Settings', icon: Settings, tooltip: 'Account Settings', requiresAuth: true },
-  // Logout is now handled by the account options dialog in AppLayout, but we can keep a nav item for "Accounts" for dummy auth.
   { href: '/accounts', label: 'Manage Accounts', icon: Users, tooltip: 'Switch or add accounts', requiresAuth: false }, 
 ];
 
 
 export const APP_NAME = 'Nodes';
 
+export const domainOptions = [
+  "Computer Science", "Mechanical Engineering", "Electrical Engineering", "Civil Engineering",
+  "Arts & Humanities", "Business", "Fine Arts", "Science", "Medicine", "Law",
+  "Social Sciences", "Education", "Architecture", "Agriculture", "Environmental Science", 
+  "DSA", "Web Development", "Other"
+];
+
+export const streamOptions = [
+  "Software Engineering", "Data Science", "AI/ML", "Cybersecurity", "Robotics", "Product Design",
+  "Marketing", "Finance", "Human Resources", "Creative Writing", "Journalism", "Visual Arts",
+  "Theoretical Physics", "Organic Chemistry", "Clinical Psychology", "Biotechnology", "General Management",
+  "Research", "Consulting", "Entrepreneurship", "Other"
+];
+
+
 // Exporting icons that might be used in settings or other specific places
-export { Palette, UserCog, Bookmark, ShieldCheck as VerificationIcon };
+export { Palette, UserCog, Bookmark, ShieldCheck as VerificationIcon, UserPlusIcon };

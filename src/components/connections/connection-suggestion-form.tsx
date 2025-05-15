@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,14 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { User } from "@/types";
 import type { SuggestConnectionsInput } from '@/ai/flows/suggest-connections';
-import { Lightbulb } from "lucide-react";
+import { Lightbulb, SearchHeart, BookCopy } from "lucide-react";
+import { domainOptions } from "@/lib/constants";
 
 const connectionFormSchema = z.object({
   profileSummary: z.string().min(20, "Profile summary needs to be at least 20 characters.").max(1000, "Summary is too long."),
   radiusPreferences: z.number().min(1).max(100),
+  targetInterests: z.string().optional(),
+  targetDomain: z.string().optional(),
 });
 
 type ConnectionFormValues = z.infer<typeof connectionFormSchema>;
@@ -33,13 +39,17 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
     defaultValues: {
       profileSummary: defaultProfileSummary.substring(0, 1000),
       radiusPreferences: currentUser.radiusPreference,
+      targetInterests: "",
+      targetDomain: "",
     },
   });
 
   const handleSubmit = (values: ConnectionFormValues) => {
     onSubmit({
       profileSummary: values.profileSummary,
-      radiusPreferences: values.radiusPreferences.toString() + " km", // AI model expects string
+      radiusPreferences: values.radiusPreferences.toString() + " km",
+      targetInterests: values.targetInterests || undefined,
+      targetDomain: values.targetDomain || undefined,
     });
   };
 
@@ -59,10 +69,51 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
                   {...field}
                 />
               </FormControl>
+              <FormDescription>This helps the AI understand your background.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField
+            control={form.control}
+            name="targetInterests"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel className="flex items-center gap-1.5"><SearchHeart className="w-4 h-4"/> Target Interests (Optional)</FormLabel>
+                <FormControl>
+                    <Input placeholder="e.g., AI, Web Dev, Hiking" {...field} />
+                </FormControl>
+                <FormDescription>Comma-separated list of interests you&apos;re looking for in connections.</FormDescription>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+            control={form.control}
+            name="targetDomain"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel className="flex items-center gap-1.5"><BookCopy className="w-4 h-4"/> Target Domain (Optional)</FormLabel>
+                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                        <SelectTrigger>
+                        <SelectValue placeholder="Select a target domain" />
+                        </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                        <SelectItem value="">Any Domain</SelectItem>
+                        {domainOptions.map(option => (
+                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                        ))}
+                    </SelectContent>
+                    </Select>
+                <FormDescription>A specific academic domain you&apos;d like to connect with.</FormDescription>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+        </div>
         <FormField
           control={form.control}
           name="radiusPreferences"
@@ -79,6 +130,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
                   {...restField}
                 />
               </FormControl>
+              <FormDescription>How far out should the AI look for connections?</FormDescription>
               <FormMessage />
             </FormItem>
           )}

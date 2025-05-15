@@ -1,8 +1,8 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { UserProfileCard } from '@/components/profile/user-profile-card';
+import React, { useState, useEffect, Suspense } from 'react';
+// import { UserProfileCard } from '@/components/profile/user-profile-card'; // Not needed if activeSection starts at 'view' and UserProfileCard is directly rendered
 // import { ProfileForm } from '@/components/profile/profile-form'; // Lazy loaded
 // import { UserPostsList } from '@/components/profile/user-posts-list'; // Lazy loaded
 // import { SavedPostsList } from '@/components/profile/saved-posts-list'; // Lazy loaded
@@ -17,17 +17,40 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User } from '@/types';
-import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark } from 'lucide-react';
+import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark, BookmarkX, Info, MessageSquarePlus } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/auth-provider';
 import dynamic from 'next/dynamic';
+import { UserProfileCard } from '@/components/profile/user-profile-card'; // Import directly for initial view
+import Link from 'next/link';
 
-const ProfileForm = dynamic(() => import('@/components/profile/profile-form').then(mod => mod.ProfileForm));
-const UserPostsList = dynamic(() => import('@/components/profile/user-posts-list').then(mod => mod.UserPostsList));
-const SavedPostsList = dynamic(() => import('@/components/profile/saved-posts-list').then(mod => mod.SavedPostsList));
+
+const ProfileForm = dynamic(() => import('@/components/profile/profile-form').then(mod => mod.ProfileForm), {
+  loading: () => <ProfileSectionSkeleton title="Edit Profile" />
+});
+const UserPostsList = dynamic(() => import('@/components/profile/user-posts-list').then(mod => mod.UserPostsList), {
+  loading: () => <ProfileSectionSkeleton title="Manage Your Posts" description="Loading your posts..." />
+});
+const SavedPostsList = dynamic(() => import('@/components/profile/saved-posts-list').then(mod => mod.SavedPostsList), {
+  loading: () => <ProfileSectionSkeleton title="Saved Posts" description="Loading your saved content..." />
+});
 
 type ProfileSection = "view" | "edit" | "posts" | "saved" | "communities" | "meetups";
+
+function ProfileSectionSkeleton({ title, description }: { title: string, description?: string }) {
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <Skeleton className="h-7 w-48 mb-1" />
+        {description && <Skeleton className="h-4 w-64" />}
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-40 w-full" />
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function ProfilePage() {
   const { user: authUser, loading: authLoading } = useAuth();
@@ -50,13 +73,21 @@ export default function ProfilePage() {
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-10 w-40" />
         </div>
-        <CardSkeleton />
+        <PageSkeleton />
       </div>
     );
   }
 
   if (!authUser) {
-    return <div className="text-center p-10">Please sign in to view your profile.</div>;
+     return (
+        <div className="text-center p-10 flex flex-col items-center gap-4">
+            <UserCircle className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+            <p className="text-lg text-muted-foreground">Please sign in to view your profile.</p>
+            <Button asChild>
+                <Link href="/signin">Sign In</Link>
+            </Button>
+        </div>
+     );
   }
 
   return (
@@ -82,7 +113,7 @@ export default function ProfilePage() {
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setActiveSection("posts")} className={activeSection === 'posts' ? 'bg-muted' : ''}>
               <ListChecks className="mr-2 h-4 w-4" />
-              Manage My Posts
+              My Posts
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setActiveSection("saved")} className={activeSection === 'saved' ? 'bg-muted' : ''}>
               <Bookmark className="mr-2 h-4 w-4" />
@@ -104,71 +135,70 @@ export default function ProfilePage() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      
+      <Suspense fallback={<ProfileSectionSkeleton title="Loading Profile..." />}>
+        {activeSection === "view" && <UserProfileCard user={authUser} isPageContext={true} />}
 
-      {activeSection === "view" && <UserProfileCard user={authUser} isPageContext={true} />}
+        {activeSection === "edit" && (
+          <ProfileForm user={authUser} />
+        )}
 
-      {activeSection === "edit" && (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Edit Your Profile</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ProfileForm user={authUser} />
-          </CardContent>
-        </Card>
-      )}
+        {activeSection === "posts" && (
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle>Manage Your Posts</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <UserPostsList userId={authUser.id} />
+            </CardContent>
+          </Card>
+        )}
 
-      {activeSection === "posts" && (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Manage Your Posts</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <UserPostsList userId={authUser.id} />
-          </CardContent>
-        </Card>
-      )}
+        {activeSection === "saved" && (
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle>Saved Posts</CardTitle>
+              <CardDescription>View and manage posts you have saved.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SavedPostsList userId={authUser.id} />
+            </CardContent>
+          </Card>
+        )}
 
-      {activeSection === "saved" && (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Saved Posts</CardTitle>
-            <CardDescription>View and manage posts you have saved.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SavedPostsList userId={authUser.id} />
-          </CardContent>
-        </Card>
-      )}
+        {activeSection === "communities" && (
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle>My Communities</CardTitle>
+              <CardDescription>Communities you have created or are a part of.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-center py-10 text-muted-foreground flex flex-col items-center gap-4">
+              <Users className="mx-auto h-16 w-16 opacity-50" />
+              <p>Your created and joined communities will appear here.</p>
+              <p className="text-sm italic">(Feature coming soon)</p>
+            </CardContent>
+          </Card>
+        )}
 
-      {activeSection === "communities" && (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>My Communities</CardTitle>
-            <CardDescription>Communities you have created or are a part of.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">Your created and joined communities will appear here. (Coming Soon)</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {activeSection === "meetups" && (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>My Meetups</CardTitle>
-            <CardDescription>Meetups you have organized or are attending.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">Your organized and rsvp'd meetups will appear here. (Coming Soon)</p>
-          </CardContent>
-        </Card>
-      )}
+        {activeSection === "meetups" && (
+          <Card className="shadow-lg">
+            <CardHeader>
+              <CardTitle>My Meetups</CardTitle>
+              <CardDescription>Meetups you have organized or are attending.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-center py-10 text-muted-foreground flex flex-col items-center gap-4">
+              <CalendarDays className="mx-auto h-16 w-16 opacity-50" />
+              <p>Your organized and RSVP'd meetups will appear here.</p>
+              <p className="text-sm italic">(Feature coming soon)</p>
+            </CardContent>
+          </Card>
+        )}
+      </Suspense>
     </div>
   );
 }
 
-function CardSkeleton() {
+function PageSkeleton() {
   return (
     <Card>
       <CardHeader className="flex flex-col items-center text-center p-6">

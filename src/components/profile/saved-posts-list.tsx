@@ -6,7 +6,7 @@ import { PostCard } from '@/components/feed/post-card';
 import { mockPosts } from '@/lib/mock-data';
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BookmarkX } from 'lucide-react';
+import { BookmarkX, Info } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 
@@ -21,21 +21,21 @@ export function SavedPostsList({ userId }: SavedPostsListProps) {
   const { toast } = useToast();
 
   const fetchSavedPosts = useCallback(() => {
-    if (!currentUser || currentUser.id !== userId) { // Only fetch for the current logged-in user
+    if (!currentUser || currentUser.id !== userId) { 
       setIsLoading(false);
       setSavedPosts([]);
       return;
     }
     setIsLoading(true);
     
-    setTimeout(() => { // Simulate API delay
+    setTimeout(() => { 
       try {
         const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
         const savedPostIds: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
         
         const postsDetails = mockPosts
           .filter(post => savedPostIds.includes(post.id))
-          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()); // Show newest first
+          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()); 
         
         setSavedPosts(postsDetails);
       } catch (error) {
@@ -56,7 +56,6 @@ export function SavedPostsList({ userId }: SavedPostsListProps) {
       }
     };
     
-    // Listen for changes in saved posts (e.g., if a post is unsaved from the list itself)
     const handleSavedPostsChanged = () => {
       fetchSavedPosts();
     };
@@ -81,15 +80,22 @@ export function SavedPostsList({ userId }: SavedPostsListProps) {
   }
 
   if (!currentUser || currentUser.id !== userId) {
-    return <p className="text-muted-foreground text-center py-6">You can only view your own saved posts.</p>;
+    return (
+        <div className="text-center py-10 flex flex-col items-center gap-4">
+            <Info className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+            <p className="text-muted-foreground text-lg">You can only view your own saved posts.</p>
+        </div>
+    );
   }
 
   if (savedPosts.length === 0) {
     return (
-      <div className="text-center py-10">
-        <BookmarkX className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+      <div className="text-center py-10 flex flex-col items-center gap-4">
+        <BookmarkX className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
         <p className="text-xl font-semibold text-foreground">No Saved Posts</p>
-        <p className="text-muted-foreground">You haven't saved any posts yet. Look for the bookmark icon to save posts for later!</p>
+        <p className="text-muted-foreground max-w-md">
+          You haven&apos;t saved any posts yet. Look for the bookmark icon <Bookmark className="inline-block h-4 w-4 text-primary" /> on posts to save them for later!
+        </p>
       </div>
     );
   }

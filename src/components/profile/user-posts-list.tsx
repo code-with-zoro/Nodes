@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import { Button } from '@/components/ui/button';
 import type { Post } from '@/types';
-import { Trash2, Edit, ListChecks } from 'lucide-react';
+import { Trash2, Edit, ListChecks, MessageSquarePlus } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,17 +20,16 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import { mockPosts as allMockPosts, deleteMockPostById } from '@/lib/mock-data'; // Import deleteMockPostById
+import { mockPosts as allMockPosts, deleteMockPostById } from '@/lib/mock-data'; 
 
 interface UserPostsListProps {
   userId: string;
 }
 
-// Reverted to using mock data
 async function getUserPosts(userId: string): Promise<Post[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      const userPosts = allMockPosts // Use the directly imported array
+      const userPosts = allMockPosts 
         .filter(post => post.userId === userId)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(userPosts);
@@ -68,9 +67,8 @@ export function UserPostsList({ userId }: UserPostsListProps) {
   }, [fetchPosts]);
 
   const handleDeletePost = async (postId: string) => {
-    deleteMockPostById(postId); // Call the function from mock-data.ts
+    deleteMockPostById(postId); 
     
-    // Optimistic UI update (optional, as the event listener will also trigger fetchPosts)
     setPosts(prevPosts => prevPosts.filter(post => post.id !== postId)); 
     toast({
       title: "Post Deleted",
@@ -98,11 +96,11 @@ export function UserPostsList({ userId }: UserPostsListProps) {
 
   if (posts.length === 0) {
     return (
-      <div className="text-center py-10">
-        <ListChecks className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+      <div className="text-center py-10 flex flex-col items-center gap-4">
+        <MessageSquarePlus className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
         <p className="text-xl font-semibold text-foreground">No Posts Yet</p>
-        <p className="text-muted-foreground">You haven't shared any thoughts, ideas, or photos.</p>
-        <Button variant="link" className="mt-2" asChild>
+        <p className="text-muted-foreground">You haven&apos;t shared any thoughts, ideas, or photos.</p>
+        <Button asChild>
           <Link href="/create-post">Create Your First Post</Link>
         </Button>
       </div>
@@ -172,4 +170,3 @@ function PostCardSkeleton() {
       </div>
     )
   }
-

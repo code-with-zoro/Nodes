@@ -12,12 +12,11 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
-import { Save } from "lucide-react"; // UploadCloud removed as it's for Firebase Storage
+import { Save } from "lucide-react"; 
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-// Firebase Storage imports removed: import { storage } from "@/lib/firebase/client";
-// import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { domainOptions, streamOptions } from "@/lib/constants"; // Import from constants
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters.").max(50, "Name is too long."),
@@ -26,11 +25,8 @@ const profileSchema = z.object({
   interests: z.string().min(2, "Please list at least one interest.").max(200, "Interests list is too long."),
   radiusPreference: z.number().min(1).max(100),
   bio: z.string().max(500, "Bio is too long.").optional(),
-  // File inputs removed for dummy auth
-  // profilePictureFile: z.custom<FileList>().optional(), 
-  // backgroundPictureFile: z.custom<FileList>().optional(),
-  avatarUrl: z.string().url("Invalid avatar URL").optional().or(z.literal('')), // For direct URL input
-  backgroundUrl: z.string().url("Invalid background URL").optional().or(z.literal('')), // For direct URL input
+  avatarUrl: z.string().url("Invalid avatar URL").optional().or(z.literal('')), 
+  backgroundUrl: z.string().url("Invalid background URL").optional().or(z.literal('')), 
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -38,19 +34,6 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 interface ProfileFormProps {
   user: User; 
 }
-
-const domainOptions = [
-  "Computer Science", "Mechanical Engineering", "Electrical Engineering", "Civil Engineering",
-  "Arts & Humanities", "Business", "Fine Arts", "Science", "Medicine", "Law",
-  "Social Sciences", "Education", "Architecture", "Agriculture", "Environmental Science", "Other"
-];
-
-const streamOptions = [
-  "Software Engineering", "Data Science", "AI/ML", "Cybersecurity", "Robotics", "Product Design",
-  "Marketing", "Finance", "Human Resources", "Creative Writing", "Journalism", "Visual Arts",
-  "Theoretical Physics", "Organic Chemistry", "Clinical Psychology", "Biotechnology", "General Management",
-  "Research", "Consulting", "Entrepreneurship", "Other"
-];
 
 export function ProfileForm({ user: initialUser }: ProfileFormProps) {
   const { toast } = useToast();

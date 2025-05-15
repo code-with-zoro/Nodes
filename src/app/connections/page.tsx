@@ -7,7 +7,7 @@ import { mockUsers } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users2, Lightbulb, Search } from 'lucide-react';
+import { Users2, Lightbulb, Search, UserPlus } from 'lucide-react'; // Added UserPlus
 import { ConnectedUserCard } from '@/components/connections/connected-user-card';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,15 +29,15 @@ export default function ConnectionsPage() {
     }
 
     setIsLoading(true);
-    // Simulate fetching connections
-    // Since mockChats is removed, this will result in an empty list of friends
-    // In a real app, this would fetch connections from Firestore.
     setTimeout(() => {
       const friendIds = new Set<string>();
-      // Logic that used mockChats to populate friendIds has been removed.
-      // Example of how it might work with a real connections system:
-      // const userConnections = await getConnectionsForUser(currentUser.id); // Fetch from Firestore
-      // userConnections.forEach(conn => friendIds.add(conn.friendId));
+      // This logic is now a placeholder as mockChats was removed.
+      // In a real app, this would fetch connections from Firestore.
+      // For demo, let's assume user1 is friends with user2 and user3
+      // if (currentUser.id === 'user1') {
+      //   friendIds.add('user2');
+      //   friendIds.add('user3');
+      // }
 
       const friendsDetails = mockUsers.filter(user => friendIds.has(user.id));
       setConnectedFriends(friendsDetails);
@@ -62,7 +62,15 @@ export default function ConnectionsPage() {
   }
 
   if (!currentUser && !authLoading) {
-     return <div className="text-center p-10">Please sign in to view your connections.</div>;
+     return (
+        <div className="text-center p-10 flex flex-col items-center gap-4">
+            <Users2 className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+            <p className="text-lg text-muted-foreground">Please sign in to view your connections.</p>
+            <Button asChild>
+                <Link href="/signin">Sign In</Link>
+            </Button>
+        </div>
+     );
   }
 
 
@@ -87,20 +95,24 @@ export default function ConnectionsPage() {
           ))}
         </div>
       ) : (
-        <Card className="shadow-md">
-          <CardContent className="p-10 text-center">
-            <Search className="mx-auto h-16 w-16 text-muted-foreground mb-6" />
-            <h3 className="text-xl font-semibold mb-2 text-foreground">No Connections Yet</h3>
-            <p className="text-muted-foreground mb-6">
-              You haven&apos;t connected with anyone. Find students to connect with!
+        <Card className="shadow-md border-dashed border-muted-foreground/30">
+          <CardContent className="p-10 text-center flex flex-col items-center">
+            <UserPlus className="mx-auto h-20 w-20 text-muted-foreground/70 mb-6" />
+            <h3 className="text-2xl font-semibold mb-2 text-foreground">Find Your Peers</h3>
+            <p className="text-muted-foreground mb-8 max-w-md">
+              You haven&apos;t connected with anyone yet. Expand your network by searching for students or getting AI-powered suggestions.
             </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-3">
-                <Link href="/search" passHref>
-                    <Button><Search className="mr-2 h-4 w-4" /> Search Students</Button>
-                </Link>
-                <Link href="/connections/suggest" passHref>
-                    <Button variant="secondary"><Lightbulb className="mr-2 h-4 w-4" /> AI Suggestions</Button>
-                </Link>
+            <div className="flex flex-col sm:flex-row justify-center gap-4">
+                <Button size="lg" asChild>
+                    <Link href="/search">
+                        <Search className="mr-2 h-5 w-5" /> Search Students
+                    </Link>
+                </Button>
+                <Button variant="secondary" size="lg" asChild>
+                    <Link href="/connections/suggest">
+                        <Lightbulb className="mr-2 h-5 w-5" /> AI Suggestions
+                    </Link>
+                </Button>
             </div>
           </CardContent>
         </Card>

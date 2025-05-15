@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { Post, User } from '@/types';
-import { mockUsers, mockChats } from '@/lib/mock-data';
+import { mockUsers } from '@/lib/mock-data'; // mockChats removed
 import { useState, useEffect } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -39,19 +39,21 @@ export function SharePostDialog({ isOpen, onOpenChange, post, currentUser, onSha
       return;
     }
 
+    // Placeholder: Since mockChats is removed, we'll simulate an empty friends list.
+    // In a real app, this would fetch connections from Firestore.
     const friendIds = new Set<string>();
-    mockChats.forEach(chat => {
-      if (chat.participantIds.includes(currentUser.id)) {
-        chat.participantIds.forEach(pId => {
-          if (pId !== currentUser.id) {
-            friendIds.add(pId);
-          }
-        });
-      }
-    });
+    // mockChats.forEach(chat => { // This logic is removed
+    //   if (chat.participantIds.includes(currentUser.id)) {
+    //     chat.participantIds.forEach(pId => {
+    //       if (pId !== currentUser.id) {
+    //         friendIds.add(pId);
+    //       }
+    //     });
+    //   }
+    // });
     
     const friendsDetails = mockUsers.filter(user => friendIds.has(user.id));
-    setConnectedFriends(friendsDetails);
+    setConnectedFriends(friendsDetails); // This will be an empty array for now
   }, [currentUser, isOpen]);
 
   const handleToggleFriend = (friendId: string) => {

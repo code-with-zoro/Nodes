@@ -18,6 +18,7 @@ export interface User {
   };
   joinedDate: string; // ISO string, set on Firestore doc creation
   isVerified?: boolean;
+  publicVisibility?: boolean; // New: true for public, false for private/friends-only (default true)
 }
 
 export type PostType = 'thought' | 'idea' | 'photo' | 'general';
@@ -29,7 +30,7 @@ export interface Comment {
   userName: string;
   userAvatarUrl: string;
   content: string;
-  timestamp: string;
+  timestamp: string; // ISO string
 }
 
 export interface Post {
@@ -38,15 +39,14 @@ export interface Post {
   authorName: string;
   authorAvatarUrl: string;
   content: string;
-  timestamp: string;
-  likes: number; // Reverted from likesCount
-  commentsCount: number; // Kept for simple display, but comments array is source
-  comments?: Comment[]; // Reverted to array of Comment
   postType?: PostType;
-  title?: string;
-  imageUrl?: string;
-  isLiked?: boolean;
-  communityId?: string;
+  title?: string; // For 'idea' posts
+  imageUrl?: string; // For 'photo' posts
+  communityId?: string; // Optional: if post belongs to a community
+  likesCount: number;
+  commentsCount: number;
+  createdAt: string; // ISO string from serverTimestamp
+  updatedAt: string; // ISO string from serverTimestamp
 }
 
 export interface Message {
@@ -56,57 +56,67 @@ export interface Message {
   senderName: string;
   senderAvatarUrl: string;
   content: string;
-  timestamp: string;
+  timestamp: string; // ISO string
   isRead?: boolean;
 }
 
 export interface ChatParticipant extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
-
 export interface Chat {
   id: string;
-  participantIds: string[];
-  participants: ChatParticipant[];
+  participantIds: string[]; // Array of user IDs
+  participants: ChatParticipant[]; // Denormalized participant details for easy display
   lastMessage?: Pick<Message, 'content' | 'timestamp' | 'senderId'>;
-  unreadCount?: number;
+  createdAt: string; // ISO string
+  updatedAt: string; // ISO string
+  unreadCount?: { [userId: string]: number }; // Unread count per participant
 }
 
 export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
 
 export interface Notification {
   id: string;
+  recipientId: string; // User ID of the person receiving notification
   actor: NotificationActor;
   message: string;
   targetLink?: string;
-  timestamp: string;
+  timestamp: string; // ISO string
   isRead: boolean;
-  category: 'friend_activity' | 'general';
-  icon?: LucideIcon;
+  category: 'friend_activity' | 'general' | 'system';
+  icon?: LucideIcon; // Client-side rendering hint
 }
 
 export interface Community {
   id: string;
+  creatorId: string; // User ID of the creator
   name: string;
   description: string;
   memberCount: number;
   tags: string[];
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
+  createdAt: string; // ISO string
+  updatedAt: string; // ISO string
+  // memberIds: string[]; // To manage membership efficiently
 }
 
 export interface Meetup {
   id: string;
+  creatorId: string; // User ID of the organizer
   name: string;
   description: string;
-  date: string;
-  time: string;
+  date: string; // ISO string for event date/time
+  time: string; // Formatted time string e.g., "6:00 PM - 8:00 PM"
   location: string;
-  organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>;
+  organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>; // Denormalized organizer info
   tags: string[];
   attendeeCount: number;
   imageUrl?: string;
   isOnline?: boolean;
   requiredRadiusForDiscovery?: number;
+  createdAt: string; // ISO string
+  updatedAt: string; // ISO string
+  // rsvpUserIds: string[]; // To manage attendees
 }
 
 export interface StudyQuestion {
@@ -114,6 +124,7 @@ export interface StudyQuestion {
   domain: string;
   questionText: string;
   answerText: string;
+  // commentsCount?: number; // Could be added
 }
 
 export interface LeaderboardEntry {
@@ -134,4 +145,13 @@ export interface AppUpdate {
   imageUrl?: string;
   tags?: string[];
   version?: string;
+}
+
+export interface VerificationRequest {
+  userId: string; // Should match the document ID
+  documentUrl: string; // URL from Firebase Storage
+  status: 'pending' | 'approved' | 'rejected';
+  submittedAt: string; // ISO string serverTimestamp
+  reviewedAt?: string; // ISO string serverTimestamp
+  reviewerNotes?: string;
 }

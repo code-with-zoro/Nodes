@@ -12,7 +12,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
-import { mockUsers, mockComments as globalMockComments } from '@/lib/mock-data'; // Import globalMockComments
+import { mockUsers, globalMockComments } from '@/lib/mock-data'; // Import globalMockComments
 import { CommentListItem } from './comment-list-item';
 import { CommentInput } from './comment-input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,7 +29,7 @@ export function PostCard({ post: initialPost }: PostCardProps) {
   const [post, setPost] = useState<Post>(initialPost);
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
-  const [currentLikes, setCurrentLikes] = useState(post.likes);
+  const [currentLikes, setCurrentLikes] = useState(initialPost.likes);
   const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);

@@ -1,6 +1,6 @@
 
 import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
-import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react'; // Added Users2 and ListChecks
+import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react';
 
 export const mockUsers: User[] = [
   {
@@ -9,12 +9,12 @@ export const mockUsers: User[] = [
     email: 'alice@example.com',
     avatarUrl: 'https://picsum.photos/seed/alice/200/200',
     backgroundUrl: 'https://picsum.photos/seed/alice-bg/800/300',
-    domain: 'Computer Science', // Alice's general domain
+    domain: 'Computer Science',
     stream: 'Software Engineering',
     interests: ['AI', 'Web Development', 'Hiking'],
-    radiusPreference: 10, 
+    radiusPreference: 10,
     bio: 'Aspiring full-stack developer. Love building cool stuff and exploring nature.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, 
+    location: { latitude: 34.0522, longitude: -118.2437 },
     joinedDate: new Date(2023, 0, 15).toISOString(),
     isVerified: true,
   },
@@ -27,9 +27,9 @@ export const mockUsers: User[] = [
     domain: 'Mechanical Engineering',
     stream: 'Robotics',
     interests: ['Robotics', '3D Printing', 'DIY Projects'],
-    radiusPreference: 5, 
+    radiusPreference: 5,
     bio: 'Building the future, one robot at a time. Keen on collaborating on innovative projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, 
+    location: { latitude: 34.0522, longitude: -118.2437 },
     joinedDate: new Date(2023, 1, 20).toISOString(),
     isVerified: false,
   },
@@ -39,12 +39,12 @@ export const mockUsers: User[] = [
     email: 'charlie@example.com',
     avatarUrl: 'https://picsum.photos/seed/charlie/200/200',
     backgroundUrl: 'https://picsum.photos/seed/charlie-bg/800/300',
-    domain: 'Arts & Humanities', 
+    domain: 'Arts & Humanities',
     stream: 'Creative Writing',
     interests: ['Poetry', 'Short Stories', 'Philosophy'],
-    radiusPreference: 20, 
+    radiusPreference: 20,
     bio: 'Weaving words into worlds. Always looking for inspiration and fellow storytellers.',
-    location: { latitude: 34.1522, longitude: -118.3437 }, 
+    location: { latitude: 34.1522, longitude: -118.3437 },
     joinedDate: new Date(2023, 2, 10).toISOString(),
     isVerified: true,
   },
@@ -54,12 +54,12 @@ export const mockUsers: User[] = [
     email: 'diana@example.com',
     avatarUrl: 'https://picsum.photos/seed/diana/200/200',
     backgroundUrl: 'https://picsum.photos/seed/diana-bg/800/300',
-    domain: 'Business', 
+    domain: 'Business',
     stream: 'Marketing',
     interests: ['Digital Marketing', 'Social Media Strategy', 'Branding'],
     radiusPreference: 15,
     bio: 'Passionate about creating impactful marketing campaigns. Let\'s connect and grow!',
-    location: { latitude: 34.0022, longitude: -118.1437 }, 
+    location: { latitude: 34.0022, longitude: -118.1437 },
     joinedDate: new Date(2023, 3, 5).toISOString(),
     isVerified: false,
   },
@@ -74,19 +74,19 @@ export const mockUsers: User[] = [
     interests: ['Topiary', 'Ice Sculpting', 'Gothic Art'],
     radiusPreference: 8,
     bio: 'Creating beauty with a delicate touch. Interested in collaborative art projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 }, 
+    location: { latitude: 34.0522, longitude: -118.2437 },
     joinedDate: new Date(2023, 4, 12).toISOString(),
     isVerified: true,
   }
 ];
 
 export const mockCurrentUser: User = mockUsers[0];
-const friendUser = mockUsers[1]; 
-const otherUser = mockUsers[2]; 
-const anotherUser = mockUsers[3]; 
+const friendUser = mockUsers[1];
+const otherUser = mockUsers[2];
+const anotherUser = mockUsers[3];
 const yetAnotherUser = mockUsers[4];
 
-export const mockComments: { [postId: string]: Comment[] } = {
+export const globalMockComments: { [postId: string]: Comment[] } = { // Renamed from mockComments
   'post1': [
     {
       id: 'comment1-1',
@@ -121,7 +121,7 @@ export const mockComments: { [postId: string]: Comment[] } = {
 };
 
 
-export let mockPosts: Post[] = [ 
+export let mockPosts: Post[] = [
   {
     id: 'post1',
     userId: friendUser.id,
@@ -129,12 +129,12 @@ export let mockPosts: Post[] = [
     authorAvatarUrl: friendUser.avatarUrl,
     postType: 'photo',
     imageUrl: 'https://picsum.photos/seed/robot/600/400',
-    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation', 
+    content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation',
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
-    commentsCount: mockComments['post1']?.length || 0,
-    comments: mockComments['post1'] || [],
-    communityId: 'comm3', 
+    commentsCount: globalMockComments['post1']?.length || 0,
+    comments: globalMockComments['post1'] || [],
+    communityId: 'comm3',
   },
   {
     id: 'post2',
@@ -145,13 +145,13 @@ export let mockPosts: Post[] = [
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
-    commentsCount: mockComments['post2']?.length || 0,
-    comments: mockComments['post2'] || [],
-    communityId: 'comm1', 
+    commentsCount: globalMockComments['post2']?.length || 0,
+    comments: globalMockComments['post2'] || [],
+    communityId: 'comm1',
   },
   {
     id: 'post3',
-    userId: otherUser.id, 
+    userId: otherUser.id,
     authorName: otherUser.name,
     authorAvatarUrl: otherUser.avatarUrl,
     postType: 'idea',
@@ -161,7 +161,7 @@ export let mockPosts: Post[] = [
     likes: 30,
     commentsCount: 0,
     comments: [],
-    communityId: 'comm4', 
+    communityId: 'comm4',
   },
   {
     id: 'post4',
@@ -171,7 +171,7 @@ export let mockPosts: Post[] = [
     postType: 'photo',
     imageUrl: 'https://picsum.photos/seed/campaign/600/400',
     content: 'Behind the scenes of our latest marketing campaign shoot! #marketing #branding',
-    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
+    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 45,
     commentsCount: 0,
     comments: [],
@@ -205,7 +205,14 @@ export let mockPosts: Post[] = [
 ];
 
 export function addMockPost(newPost: Post) {
-  mockPosts.unshift(newPost); 
+  // Ensure the new post adheres to the reverted structure
+  const postToAdd: Post = {
+    ...newPost,
+    likes: newPost.likes || 0, // Ensure likes exists
+    comments: newPost.comments || [], // Ensure comments array exists
+    commentsCount: (newPost.comments || []).length, // Recalculate commentsCount
+  };
+  mockPosts.unshift(postToAdd);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
   }
@@ -221,7 +228,7 @@ export const mockChats: Chat[] = [
     ],
     lastMessage: {
       content: `Hey ${friendUser.name}, saw your new prototype. Looks amazing!`,
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), 
+      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
       senderId: mockCurrentUser.id,
     },
     unreadCount: 1,
@@ -235,7 +242,7 @@ export const mockChats: Chat[] = [
     ],
     lastMessage: {
       content: `Thanks for the feedback on my poem, ${mockCurrentUser.name}!`,
-      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), 
+      timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
       senderId: otherUser.id,
     },
     unreadCount: 0,
@@ -249,7 +256,7 @@ export const mockChats: Chat[] = [
     ],
     lastMessage: {
       content: `Let's discuss the marketing strategy for the new app idea.`,
-      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(), 
+      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
       senderId: mockCurrentUser.id,
     },
     unreadCount: 2,
@@ -332,59 +339,59 @@ export const mockMessages: { [chatId: string]: Message[] } = {
 export const mockNotifications: Notification[] = [
   {
     id: 'notif1',
-    actor: friendUser, 
+    actor: friendUser,
     message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
     targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
-    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(), 
+    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
     isRead: false,
     category: 'friend_activity',
     icon: ThumbsUp,
   },
   {
     id: 'notif2',
-    actor: otherUser, 
+    actor: otherUser,
     message: `started following you.`,
     targetLink: `/user/${otherUser.id}`,
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), 
+    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     isRead: true,
     category: 'general',
     icon: UserPlus,
   },
   {
     id: 'notif3',
-    actor: friendUser, 
+    actor: friendUser,
     message: `commented: "Great insights!" on your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 25) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`, 
-    timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(), 
+    targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
+    timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
     isRead: false,
     category: 'friend_activity',
     icon: MessageCircle,
   },
   {
     id: 'notif4',
-    actor: anotherUser, 
+    actor: anotherUser,
     message: `liked your post: "${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.content?.substring(0, 30) ?? "your post"}..."`,
     targetLink: `/post/${mockPosts.find(p=>p.userId === mockCurrentUser.id)?.id ?? 'default-post-id'}`,
-    timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), 
+    timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
     isRead: true,
     category: 'general',
     icon: ThumbsUp,
   },
   {
     id: 'notif5',
-    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200', email: 'system@nodes.app' }, 
+    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://picsum.photos/seed/system/200/200', email: 'system@nodes.app' },
     message: `Happy Anniversary! You've been with us for 1 year.`,
-    timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), 
+    timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
     isRead: true,
     category: 'general',
     icon: Gift,
   },
    {
     id: 'notif6',
-    actor: yetAnotherUser, 
+    actor: yetAnotherUser,
     message: `sent you a friend request.`,
-    targetLink: `/user/${yetAnotherUser.id}`, 
-    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
+    targetLink: `/user/${yetAnotherUser.id}`,
+    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
     isRead: false,
     category: 'general',
     icon: UserPlus,
@@ -399,7 +406,7 @@ export let mockCommunities: Community[] = [
     memberCount: 125,
     tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
     imageUrl: 'https://picsum.photos/seed/aihub/400/200',
-    requiredRadiusForDiscovery: 15, 
+    requiredRadiusForDiscovery: 15,
   },
   {
     id: 'comm2',
@@ -408,7 +415,7 @@ export let mockCommunities: Community[] = [
     memberCount: 210,
     tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
     imageUrl: 'https://picsum.photos/seed/webwizards/400/200',
-    requiredRadiusForDiscovery: 5, 
+    requiredRadiusForDiscovery: 5,
   },
   {
     id: 'comm3',
@@ -426,7 +433,7 @@ export let mockCommunities: Community[] = [
     memberCount: 150,
     tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
     imageUrl: 'https://picsum.photos/seed/writerscorner/400/200',
-    requiredRadiusForDiscovery: 25, 
+    requiredRadiusForDiscovery: 25,
   },
 ];
 
@@ -442,43 +449,43 @@ export let mockMeetups: Meetup[] = [
     id: 'meetup1',
     name: 'Tech Talk: Future of AI',
     description: 'Join us for an insightful discussion on the future trends in Artificial Intelligence and its impact on various industries. Network with experts and enthusiasts.',
-    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), 
+    date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     time: '6:00 PM - 8:00 PM',
     location: 'Online via Zoom',
     isOnline: true,
-    organizer: mockUsers[0], 
+    organizer: mockUsers[0],
     tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
     attendeeCount: 75,
     imageUrl: 'https://picsum.photos/seed/aimeetup/400/200',
-    requiredRadiusForDiscovery: 50, 
+    requiredRadiusForDiscovery: 50,
   },
   {
     id: 'meetup2',
     name: 'Indie Game Dev Showcase',
     description: 'Local indie game developers gather to showcase their latest projects, share experiences, and collaborate. Pizza and refreshments provided!',
-    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), 
+    date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     time: '2:00 PM - 5:00 PM',
     location: 'Community Hall, Downtown',
     isOnline: false,
-    organizer: mockUsers[1], 
+    organizer: mockUsers[1],
     tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
     attendeeCount: 40,
     imageUrl: 'https://picsum.photos/seed/gamedevmeetup/400/200',
-    requiredRadiusForDiscovery: 10, 
+    requiredRadiusForDiscovery: 10,
   },
   {
     id: 'meetup3',
     name: 'Creative Writing Workshop',
     description: 'Unlock your storytelling potential in this interactive workshop. We\'ll cover character development, plot structuring, and more. All levels welcome.',
-    date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(), 
+    date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
     time: '10:00 AM - 1:00 PM',
     location: 'University Library, Room 3B',
     isOnline: false,
-    organizer: mockUsers[2], 
+    organizer: mockUsers[2],
     tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
     attendeeCount: 25,
     imageUrl: 'https://picsum.photos/seed/writingmeetup/400/200',
-    requiredRadiusForDiscovery: 5, 
+    requiredRadiusForDiscovery: 5,
   },
 ];
 
@@ -528,14 +535,14 @@ export const mockStudyQuestions: StudyQuestion[] = [
     answerText: 'Event delegation is a technique where you add a single event listener to a parent element to manage events for multiple child elements. This is efficient, especially for dynamically added elements, as it avoids attaching many individual listeners.',
   },
   {
-    id: 'cse-q-oop', 
+    id: 'cse-q-oop',
     domain: 'Computer Science', // General CS question
     questionText: 'What are the four main principles of Object-Oriented Programming (OOP)?',
     answerText: 'Encapsulation, Abstraction, Inheritance, and Polymorphism.',
   },
   {
     id: 'ca-q1',
-    domain: 'Business', 
+    domain: 'Business',
     questionText: 'What is the basic accounting equation?',
     answerText: 'Assets = Liabilities + Equity',
   },
@@ -574,10 +581,10 @@ export const mockLeaderboardData: LeaderboardEntry[] = [
 ];
 
 export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
-  'dsa-q1': [ 
+  'dsa-q1': [
     {
-      id: 'sqc-dsa-q1-1', 
-      postId: 'dsa-q1', 
+      id: 'sqc-dsa-q1-1',
+      postId: 'dsa-q1',
       userId: 'user2',
       userName: 'Bob The Builder',
       userAvatarUrl: mockUsers[1].avatarUrl,
@@ -659,6 +666,3 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
-
-
-

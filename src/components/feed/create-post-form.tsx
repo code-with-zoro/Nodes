@@ -20,10 +20,10 @@ import { useRouter } from "next/navigation";
 
 const createPostSchema = z.object({
   postType: z.enum(["thought", "idea", "photo"]),
-  content: z.string().max(1000).optional(), // For thought content or photo caption
-  ideaTitle: z.string().max(100).optional(), // For idea title
-  ideaDescription: z.string().max(1000).optional(), // For idea description
-  photo: z.custom<FileList>((val) => val instanceof FileList, "Please select a file").optional(), // For photo
+  content: z.string().max(1000).optional(),
+  ideaTitle: z.string().max(100).optional(),
+  ideaDescription: z.string().max(1000).optional(),
+  photo: z.custom<FileList>((val) => val instanceof FileList, "Please select a file").optional(),
 }).superRefine((data, ctx) => {
   switch (data.postType) {
     case "thought":
@@ -43,7 +43,6 @@ const createPostSchema = z.object({
       if (!data.photo || data.photo.length === 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select a photo.", path: ["photo"] });
       }
-      // Content (caption) for photo is optional
       break;
   }
 });
@@ -77,63 +76,42 @@ export function CreatePostForm() {
       return;
     }
 
-    // Simulate API call
+    // Simulate API call delay
     await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    let newPost: Post;
-    const photoFile = values.photo?.[0];
 
-    switch(values.postType) {
-      case "thought":
-        newPost = {
-          id: `post-${Date.now()}`,
-          userId: currentUser.id,
-          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
-          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
-          content: values.content || "",
-          timestamp: new Date().toISOString(),
-          likes: 0,
-          commentsCount: 0,
-          comments: [],
-          postType: "thought",
-        };
-        break;
-      case "idea":
-        newPost = {
-          id: `post-${Date.now()}`,
-          userId: currentUser.id,
-          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
-          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
-          title: values.ideaTitle || "Untitled Idea",
-          content: values.ideaDescription || "",
-          timestamp: new Date().toISOString(),
-          likes: 0,
-          commentsCount: 0,
-          comments: [],
-          postType: "idea",
-        };
-        break;
-      case "photo":
-        newPost = {
-          id: `post-${Date.now()}`,
-          userId: currentUser.id,
-          authorName: currentUser.name || currentUser.displayName || "Anonymous User",
-          authorAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/200/200`,
-          content: values.content || "", // Caption
-          imageUrl: photoFile ? `https://picsum.photos/seed/${Date.now()}/600/400` : undefined,
-          timestamp: new Date().toISOString(),
-          likes: 0,
-          commentsCount: 0,
-          comments: [],
-          postType: "photo",
-        };
-        break;
-      default:
-        toast({ title: "Error", description: "Invalid post type.", variant: "destructive"});
-        return;
+    let newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount' | 'comments'> = {
+      userId: currentUser.id,
+      authorName: currentUser.name || "Anonymous User",
+      authorAvatarUrl: currentUser.avatarUrl || `https://picsum.photos/seed/${currentUser.id}/200/200`,
+      content: values.content || "",
+      postType: values.postType,
+    };
+
+    if (values.postType === "idea") {
+      newPostData = {
+        ...newPostData,
+        title: values.ideaTitle || "Untitled Idea",
+        content: values.ideaDescription || "",
+      };
+    } else if (values.postType === "photo") {
+      // For photo posts, we'll use a placeholder image for now, as Firebase Storage was part of the reverted changes.
+      newPostData = {
+        ...newPostData,
+        content: values.content || "", // Caption
+        imageUrl: values.photo?.[0] ? `https://picsum.photos/seed/${Date.now()}/600/400` : undefined,
+      };
     }
 
-    addMockPost(newPost);
+    const finalNewPost: Post = {
+      ...newPostData,
+      id: `post-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      likes: 0,
+      commentsCount: 0,
+      comments: [],
+    };
+
+    addMockPost(finalNewPost);
 
     toast({
       title: `${values.postType.charAt(0).toUpperCase() + values.postType.slice(1)} Shared!`,
@@ -141,7 +119,7 @@ export function CreatePostForm() {
       variant: "default",
     });
     form.reset({
-      postType: activeTab, 
+      postType: activeTab,
       content: "",
       ideaTitle: "",
       ideaDescription: "",
@@ -150,13 +128,14 @@ export function CreatePostForm() {
     const fileInput = document.getElementById('photo-input') as HTMLInputElement | null;
     if (fileInput) fileInput.value = '';
 
-    router.push('/'); // Navigate to home page to see the new post
+    router.push('/');
   };
 
   const handleTabChange = (value: string) => {
     const newTab = value as PostType;
     setActiveTab(newTab);
     form.setValue("postType", newTab);
+    // Reset other fields based on tab
     if (newTab === 'thought') {
       form.resetField("ideaTitle");
       form.resetField("ideaDescription");
@@ -167,6 +146,7 @@ export function CreatePostForm() {
     } else if (newTab === 'photo') {
       form.resetField("ideaTitle");
       form.resetField("ideaDescription");
+      // content for photo (caption) is fine to persist or reset based on preference
     }
   }
 
@@ -188,7 +168,7 @@ export function CreatePostForm() {
                 </TabsTrigger>
               </TabsList>
             </CardHeader>
-            
+
             <CardContent className="pt-6">
               <TabsContent value="thought" className="m-0 space-y-4">
                 <FormField
@@ -251,12 +231,12 @@ export function CreatePostForm() {
                     <FormItem>
                       <FormLabel>Upload Photo</FormLabel>
                       <FormControl>
-                        <Input 
+                        <Input
                           id="photo-input"
-                          type="file" 
+                          type="file"
                           accept="image/*"
                           onChange={(e) => onChange(e.target.files)}
-                          {...rest} 
+                          {...rest}
                         />
                       </FormControl>
                       <FormMessage />
@@ -265,7 +245,7 @@ export function CreatePostForm() {
                 />
                 <FormField
                   control={form.control}
-                  name="content" 
+                  name="content"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Caption (Optional)</FormLabel>
@@ -283,7 +263,7 @@ export function CreatePostForm() {
               </TabsContent>
             </CardContent>
           </Tabs>
-          
+
           <CardFooter className="flex justify-end pt-0">
             <Button type="submit" disabled={form.formState.isSubmitting || !currentUser}>
               <Send className="mr-2 h-4 w-4" />
@@ -295,4 +275,3 @@ export function CreatePostForm() {
     </Card>
   );
 }
-

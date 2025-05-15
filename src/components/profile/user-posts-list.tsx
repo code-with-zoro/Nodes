@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import { Button } from '@/components/ui/button';
 import type { Post } from '@/types';
-import { Trash2, Edit, ListChecks } from 'lucide-react'; 
+import { Trash2, Edit, ListChecks } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,22 +20,21 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-
+import { mockPosts as globalMockPosts, addMockPost } from '@/lib/mock-data'; // Reverted to use global mockPosts
 
 interface UserPostsListProps {
   userId: string;
 }
 
+// Reverted to using mock data
 async function getUserPosts(userId: string): Promise<Post[]> {
-  // Import mockPosts dynamically to get the latest mutated version
-  const { mockPosts } = await import('@/lib/mock-data');
   return new Promise((resolve) => {
     setTimeout(() => {
-      const userPosts = mockPosts 
+      const userPosts = globalMockPosts
         .filter(post => post.userId === userId)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(userPosts);
-    }, 100); // Reduced delay for faster updates
+    }, 100);
   });
 }
 
@@ -60,7 +59,7 @@ export function UserPostsList({ userId }: UserPostsListProps) {
     if (typeof window !== "undefined") {
       window.addEventListener('mockPostsUpdated', handleMockPostsUpdated);
     }
-    
+
     return () => {
       if (typeof window !== "undefined") {
         window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
@@ -69,18 +68,8 @@ export function UserPostsList({ userId }: UserPostsListProps) {
   }, [fetchPosts]);
 
   const handleDeletePost = async (postId: string) => {
-    // This is a mock deletion. In a real app, call an API.
-    // For mock data, we'll filter it out from the global mockPosts array.
-    const { mockPosts, addMockPost } = await import('@/lib/mock-data');
-    const updatedMockPosts = mockPosts.filter(p => p.id !== postId);
-    // To make this change global for other components, we might need to re-assign mockPosts
-    // This is a hack for mock data. A real backend/state management would handle this better.
-    // For now, we'll update the local state and dispatch the event.
-    
-    // Reflect change in global mock data (very hacky for demo)
-    let globalMP = await import('@/lib/mock-data');
-    globalMP.mockPosts = updatedMockPosts;
-
+    // This is a mock deletion.
+    globalMockPosts = globalMockPosts.filter(p => p.id !== postId); // Directly modify the imported mockPosts array
 
     setPosts(prevPosts => prevPosts.filter(post => post.id !== postId));
     toast({
@@ -128,8 +117,6 @@ export function UserPostsList({ userId }: UserPostsListProps) {
       {posts.map((post) => (
         <div key={post.id} className="relative group">
           <PostCard post={post} />
-          {/* Edit/Delete controls only if this list is for the current user's posts */}
-          {/* We assume UserPostsList on profile page is for the current user */}
           <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 p-1 bg-card/80 backdrop-blur-sm rounded-md">
             <Button variant="outline" size="icon" className="h-8 w-8 hover:bg-blue-100 dark:hover:bg-blue-800" onClick={() => handleEditPost(post.id)}>
               <Edit className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -188,4 +175,3 @@ function PostCardSkeleton() {
       </div>
     )
   }
-

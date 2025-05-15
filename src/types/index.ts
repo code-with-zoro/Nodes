@@ -6,13 +6,13 @@ export interface User {
   name: string; // Firebase displayName
   email: string; // Firebase email (non-optional)
   avatarUrl: string; // Firebase photoURL or placeholder
-  backgroundUrl?: string; 
+  backgroundUrl?: string;
   domain: string;
   stream: string;
   interests: string[];
-  radiusPreference: number; 
+  radiusPreference: number;
   bio: string;
-  location?: { 
+  location?: {
     latitude: number;
     longitude: number;
   };
@@ -24,12 +24,12 @@ export type PostType = 'thought' | 'idea' | 'photo' | 'general';
 
 export interface Comment {
   id: string;
-  postId: string; 
+  postId: string;
   userId: string;
   userName: string;
   userAvatarUrl: string;
   content: string;
-  timestamp: string; 
+  timestamp: string;
 }
 
 export interface Post {
@@ -37,16 +37,16 @@ export interface Post {
   userId: string;
   authorName: string;
   authorAvatarUrl: string;
-  content: string; 
-  timestamp: string; 
-  likes: number;
-  commentsCount: number;
-  comments?: Comment[]; 
-  postType?: PostType; 
-  title?: string; 
-  imageUrl?: string; 
-  isLiked?: boolean; 
-  communityId?: string; 
+  content: string;
+  timestamp: string;
+  likes: number; // Reverted from likesCount
+  commentsCount: number; // Kept for simple display, but comments array is source
+  comments?: Comment[]; // Reverted to array of Comment
+  postType?: PostType;
+  title?: string;
+  imageUrl?: string;
+  isLiked?: boolean;
+  communityId?: string;
 }
 
 export interface Message {
@@ -56,7 +56,7 @@ export interface Message {
   senderName: string;
   senderAvatarUrl: string;
   content: string;
-  timestamp: string; 
+  timestamp: string;
   isRead?: boolean;
 }
 
@@ -76,12 +76,12 @@ export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl
 export interface Notification {
   id: string;
   actor: NotificationActor;
-  message: string; 
-  targetLink?: string; 
-  timestamp: string; 
+  message: string;
+  targetLink?: string;
+  timestamp: string;
   isRead: boolean;
   category: 'friend_activity' | 'general';
-  icon?: LucideIcon; 
+  icon?: LucideIcon;
 }
 
 export interface Community {
@@ -90,28 +90,28 @@ export interface Community {
   description: string;
   memberCount: number;
   tags: string[];
-  imageUrl?: string; 
-  requiredRadiusForDiscovery?: number; 
+  imageUrl?: string;
+  requiredRadiusForDiscovery?: number;
 }
 
 export interface Meetup {
   id: string;
   name: string;
   description: string;
-  date: string; 
-  time: string; 
-  location: string; 
+  date: string;
+  time: string;
+  location: string;
   organizer: Pick<User, 'id' | 'name' | 'avatarUrl'>;
   tags: string[];
   attendeeCount: number;
   imageUrl?: string;
   isOnline?: boolean;
-  requiredRadiusForDiscovery?: number; 
+  requiredRadiusForDiscovery?: number;
 }
 
 export interface StudyQuestion {
   id: string;
-  domain: string; 
+  domain: string;
   questionText: string;
   answerText: string;
 }
@@ -120,8 +120,8 @@ export interface LeaderboardEntry {
   userId: string;
   userName: string;
   avatarUrl: string;
-  score: number; 
-  participation: number; 
+  score: number;
+  participation: number;
 }
 
 export interface AppUpdate {
@@ -129,9 +129,9 @@ export interface AppUpdate {
   title: string;
   description: string;
   status: 'Coming Soon' | 'In Development' | 'Beta Testing' | 'Launched';
-  estimatedDate?: string; 
+  estimatedDate?: string;
   icon?: LucideIcon;
   imageUrl?: string;
-  tags?: string[]; 
-  version?: string; 
+  tags?: string[];
+  version?: string;
 }

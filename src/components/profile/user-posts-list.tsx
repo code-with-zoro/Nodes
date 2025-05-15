@@ -20,7 +20,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import { mockPosts as globalMockPosts, addMockPost } from '@/lib/mock-data'; // Reverted to use global mockPosts
+import { mockPosts as allMockPosts, deleteMockPostById } from '@/lib/mock-data'; // Import deleteMockPostById
 
 interface UserPostsListProps {
   userId: string;
@@ -30,7 +30,7 @@ interface UserPostsListProps {
 async function getUserPosts(userId: string): Promise<Post[]> {
   return new Promise((resolve) => {
     setTimeout(() => {
-      const userPosts = globalMockPosts
+      const userPosts = allMockPosts // Use the directly imported array
         .filter(post => post.userId === userId)
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       resolve(userPosts);
@@ -68,18 +68,15 @@ export function UserPostsList({ userId }: UserPostsListProps) {
   }, [fetchPosts]);
 
   const handleDeletePost = async (postId: string) => {
-    // This is a mock deletion.
-    globalMockPosts = globalMockPosts.filter(p => p.id !== postId); // Directly modify the imported mockPosts array
-
-    setPosts(prevPosts => prevPosts.filter(post => post.id !== postId));
+    deleteMockPostById(postId); // Call the function from mock-data.ts
+    
+    // Optimistic UI update (optional, as the event listener will also trigger fetchPosts)
+    setPosts(prevPosts => prevPosts.filter(post => post.id !== postId)); 
     toast({
       title: "Post Deleted",
       description: "Your post has been successfully deleted.",
       variant: "default",
     });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent('mockPostsUpdated')); // Notify other components
-    }
   };
 
   const handleEditPost = (postId: string) => {
@@ -175,3 +172,4 @@ function PostCardSkeleton() {
       </div>
     )
   }
+

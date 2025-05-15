@@ -86,7 +86,7 @@ const otherUser = mockUsers[2];
 const anotherUser = mockUsers[3];
 const yetAnotherUser = mockUsers[4];
 
-export const globalMockComments: { [postId: string]: Comment[] } = { // Renamed from mockComments
+export const globalMockComments: { [postId: string]: Comment[] } = {
   'post1': [
     {
       id: 'comment1-1',
@@ -133,7 +133,7 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
     commentsCount: globalMockComments['post1']?.length || 0,
-    comments: globalMockComments['post1'] || [],
+    // comments: globalMockComments['post1'] || [], // Reverted: comments array removed from Post type
     communityId: 'comm3',
   },
   {
@@ -146,7 +146,7 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
     commentsCount: globalMockComments['post2']?.length || 0,
-    comments: globalMockComments['post2'] || [],
+    // comments: globalMockComments['post2'] || [], // Reverted
     communityId: 'comm1',
   },
   {
@@ -160,7 +160,7 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     likes: 30,
     commentsCount: 0,
-    comments: [],
+    // comments: [], // Reverted
     communityId: 'comm4',
   },
   {
@@ -174,7 +174,7 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 45,
     commentsCount: 0,
-    comments: [],
+    // comments: [], // Reverted
   },
   {
     id: 'post5',
@@ -186,7 +186,7 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 18,
     commentsCount: 0,
-    comments: [],
+    // comments: [], // Reverted
     communityId: 'comm3',
   },
   {
@@ -200,23 +200,31 @@ export let mockPosts: Post[] = [
     timestamp: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
     likes: 32,
     commentsCount: 0,
-    comments: [],
+    // comments: [], // Reverted
   }
 ];
 
-export function addMockPost(newPost: Post) {
-  // Ensure the new post adheres to the reverted structure
-  const postToAdd: Post = {
-    ...newPost,
-    likes: newPost.likes || 0, // Ensure likes exists
-    comments: newPost.comments || [], // Ensure comments array exists
-    commentsCount: (newPost.comments || []).length, // Recalculate commentsCount
+export function addMockPost(newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount'>) {
+  const finalNewPost: Post = {
+    ...newPostData,
+    id: `post-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    likes: 0,
+    commentsCount: 0,
   };
-  mockPosts.unshift(postToAdd);
+  mockPosts.unshift(finalNewPost);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
   }
 }
+
+export function deleteMockPostById(postId: string) {
+  mockPosts = mockPosts.filter(p => p.id !== postId);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
+  }
+}
+
 
 export const mockChats: Chat[] = [
   {
@@ -666,3 +674,4 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
+

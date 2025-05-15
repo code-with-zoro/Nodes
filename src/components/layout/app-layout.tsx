@@ -30,13 +30,13 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
-import { LogOut, UserCircle, Users } from 'lucide-react'; 
+import { LogOut, UserCircle, Users, UserPlus } from 'lucide-react'; 
 import { useAuth } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, signOutUser, loading, addAccountRedirect } = useAuth(); // Added addAccountRedirect
+  const { user, signOutUser, loading, addAccountRedirect } = useAuth(); 
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
@@ -61,7 +61,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const handleAddAccount = () => {
-    addAccountRedirect();
+    addAccountRedirect(); // This now handles setting user to null and redirecting
     setIsAccountOptionsOpen(false);
   }
 

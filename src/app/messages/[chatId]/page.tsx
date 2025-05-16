@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from '@/components/messages/message-bubble';
 import { MessageInput } from '@/components/messages/message-input';
-import type { Chat, Message, User as AuthUserType } from '@/types';
+import type { Chat, Message as MessageType, User as AuthUserType } from '@/types'; // Renamed Message to MessageType to avoid conflict
 import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -37,26 +37,40 @@ export default function ChatPage() {
   const { toast } = useToast();
 
   const [chatDetails, setChatDetails] = useState<Chat | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<MessageType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
+  // Flags to track if initial data loads are complete
+  const initialChatDetailsLoaded = useRef(false);
+  const initialMessagesLoaded = useRef(false);
+
+  const attemptSetLoadingFalse = useCallback(() => {
+    if (initialChatDetailsLoaded.current && initialMessagesLoaded.current) {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!chatId || !currentUser) {
-      setIsLoading(false);
+      setIsLoading(false); // No data to load if no chatId or user
+      initialChatDetailsLoaded.current = true; // Mark as "loaded" to prevent blocking
+      initialMessagesLoaded.current = true;   // Mark as "loaded" to prevent blocking
       return;
     }
 
     setIsLoading(true);
+    initialChatDetailsLoaded.current = false;
+    initialMessagesLoaded.current = false;
+
     const chatDocRef = doc(db, 'chats', chatId);
 
     // Fetch chat details once
-    getDoc(chatDocRef).then((docSnap) => {
+    const unsubscribeChatDetails = getDoc(chatDocRef).then((docSnap) => {
       if (docSnap.exists()) {
         const chatData = docSnap.data() as Omit<Chat, 'id'>;
         const participants = chatData.participants.map(p => ({
             ...p,
-            // ensure email is at least an empty string if undefined for ChatParticipant type
             email: p.email || '' 
         }));
         setChatDetails({ id: docSnap.id, ...chatData, participants });
@@ -67,6 +81,9 @@ export default function ChatPage() {
     }).catch(error => {
       console.error("Error fetching chat details:", error);
       toast({ title: "Error", description: "Could not load chat details.", variant: "destructive" });
+    }).finally(() => {
+      initialChatDetailsLoaded.current = true;
+      attemptSetLoadingFalse();
     });
 
     // Listen for real-time messages
@@ -76,7 +93,7 @@ export default function ChatPage() {
     );
 
     const unsubscribeMessages = onSnapshot(messagesQuery, (querySnapshot) => {
-      const fetchedMessages: Message[] = [];
+      const fetchedMessages: MessageType[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
         fetchedMessages.push({
@@ -86,21 +103,27 @@ export default function ChatPage() {
           senderName: data.senderName,
           senderAvatarUrl: data.senderAvatarUrl,
           content: data.content,
-          timestamp: data.timestamp as Timestamp, // Assume it's a Firestore Timestamp
+          timestamp: data.timestamp as Timestamp,
         });
       });
       setMessages(fetchedMessages);
-      setIsLoading(false);
+      if (!initialMessagesLoaded.current) {
+        initialMessagesLoaded.current = true;
+        attemptSetLoadingFalse();
+      }
     }, (error) => {
       console.error("Error fetching messages:", error);
       toast({ title: "Error", description: "Could not load messages.", variant: "destructive" });
-      setIsLoading(false);
+      initialMessagesLoaded.current = true;
+      attemptSetLoadingFalse();
     });
 
     return () => {
+      // unsubscribeChatDetails is a promise, no direct unsubscribe method here.
+      // The effect cleanup will handle the message listener.
       unsubscribeMessages();
     };
-  }, [chatId, currentUser, router, toast]);
+  }, [chatId, currentUser, router, toast, attemptSetLoadingFalse]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -117,18 +140,27 @@ export default function ChatPage() {
       return;
     }
 
+    // Determine sender's name and avatar based on AuthUserType (Firebase Auth) or User (dummy auth)
+    let senderName = "User";
+    if (currentUser.name) senderName = currentUser.name;
+    else if (currentUser.displayName) senderName = currentUser.displayName;
+
+    let senderAvatarUrl = `https://placehold.co/40x40.png`;
+    if (currentUser.avatarUrl) senderAvatarUrl = currentUser.avatarUrl;
+    else if (currentUser.photoURL) senderAvatarUrl = currentUser.photoURL;
+
+
     const newMessageData = {
       chatId: chatId,
       senderId: currentUser.id,
-      senderName: currentUser.name || currentUser.displayName || "User",
-      senderAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://placehold.co/40x40.png`,
+      senderName: senderName,
+      senderAvatarUrl: senderAvatarUrl,
       content,
       timestamp: serverTimestamp(),
     };
 
     try {
       await addDoc(collection(db, 'chats', chatId, 'messages'), newMessageData);
-      // Update the lastMessage and updatedAt in the parent chat document
       const chatDocRef = doc(db, 'chats', chatId);
       await updateDoc(chatDocRef, {
         lastMessage: {
@@ -149,6 +181,7 @@ export default function ChatPage() {
   }
 
   if (!chatDetails || !currentUser) {
+    // This case should ideally be handled by the routing/toast in useEffect if chat not found
     return <div className="text-center p-10">Chat not found or user not logged in.</div>;
   }
 
@@ -230,3 +263,4 @@ function ChatPageSkeleton() {
     </div>
   );
 }
+

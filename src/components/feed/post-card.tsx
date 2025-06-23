@@ -12,11 +12,25 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
-import { mockUsers, globalMockComments } from '@/lib/mock-data'; 
+import { mockUsers } from '@/lib/mock-data';
 import { CommentListItem } from './comment-list-item';
 import { CommentInput } from './comment-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import dynamic from 'next/dynamic';
+import { db } from '@/lib/firebase/client';
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  doc,
+  updateDoc,
+  increment,
+  type Timestamp
+} from 'firebase/firestore';
+
 
 const SharePostDialog = dynamic(() => import('./share-post-dialog').then(mod => mod.SharePostDialog));
 
@@ -34,7 +48,8 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const [postComments, setPostComments] = useState<Comment[]>(initialPost.comments || globalMockComments[initialPost.id] || []);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
 
@@ -48,7 +63,6 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   useEffect(() => {
     setPost(initialPost);
     setCurrentLikes(initialPost.likes);
-    setPostComments(initialPost.comments || globalMockComments[initialPost.id] || []);
     
     if (initialPost.timestamp) {
         setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
@@ -70,6 +84,42 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
       setIsSaved(savedPosts.includes(initialPost.id));
     }
   }, [currentUser, initialPost]);
+
+  useEffect(() => {
+    if (!showComments) {
+      return;
+    }
+    setCommentsLoading(true);
+    const commentsQuery = query(
+      collection(db, 'posts', post.id, 'comments'),
+      orderBy('timestamp', 'asc')
+    );
+
+    const unsubscribe = onSnapshot(commentsQuery, (snapshot) => {
+      const fetchedComments: Comment[] = [];
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedComments.push({
+          id: doc.id,
+          postId: post.id,
+          userId: data.userId,
+          userName: data.userName,
+          userAvatarUrl: data.userAvatarUrl,
+          content: data.content,
+          timestamp: data.timestamp as Timestamp,
+        });
+      });
+      setComments(fetchedComments);
+      setCommentsLoading(false);
+    }, (error) => {
+        console.error("Error fetching comments: ", error);
+        toast({ title: "Error", description: "Could not load comments.", variant: "destructive" });
+        setCommentsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [showComments, post.id, toast]);
+
 
   const handleLikeToggle = useCallback(() => {
     if (!currentUser) {
@@ -131,33 +181,34 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
       return;
     }
     setIsSubmittingComment(true);
-    
-    await new Promise(resolve => setTimeout(resolve, 700));
 
-    const newComment: Comment = {
-      id: `comment-${post.id}-${Date.now()}`,
-      postId: post.id,
-      userId: currentUser.id,
-      userName: currentUser.name || currentUser.displayName || "Anonymous",
-      userAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/40/40`,
-      content: commentText,
-      timestamp: new Date().toISOString(),
-    };
+    try {
+        const newCommentData = {
+            postId: post.id,
+            userId: currentUser.id,
+            userName: currentUser.name || "Anonymous",
+            userAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
+            content: commentText,
+            timestamp: serverTimestamp(),
+        };
 
-    if (!globalMockComments[post.id]) {
-      globalMockComments[post.id] = [];
+        const commentsColRef = collection(db, 'posts', post.id, 'comments');
+        await addDoc(commentsColRef, newCommentData);
+        
+        const postDocRef = doc(db, 'posts', post.id);
+        await updateDoc(postDocRef, {
+            commentsCount: increment(1)
+        });
+
+        setPost(prevPost => ({...prevPost, commentsCount: prevPost.commentsCount + 1}));
+
+        toast({ title: "Comment Posted", description: "Your comment has been added." });
+    } catch (error) {
+        console.error("Error posting comment:", error);
+        toast({ title: "Error", description: "Failed to post comment.", variant: "destructive" });
+    } finally {
+        setIsSubmittingComment(false);
     }
-    globalMockComments[post.id].push(newComment);
-    
-    setPostComments(prevComments => [...prevComments, newComment]);
-    setPost(prevPost => ({ ...prevPost, commentsCount: (prevPost.commentsCount || 0) + 1 }));
-
-
-    setIsSubmittingComment(false);
-    toast({
-      title: "Comment Posted",
-      description: "Your comment has been added.",
-    });
   }, [currentUser, post.id, toast]);
 
   const handleCopyLink = useCallback(() => {
@@ -301,9 +352,14 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
           {showComments && (
             <div className="mt-4 pt-4 border-t">
               <h4 className="text-sm font-semibold mb-2 text-foreground">Comments</h4>
-              {postComments.length > 0 ? (
+              {commentsLoading ? (
+                 <div className="space-y-3">
+                    <div className="flex items-start gap-3"><Skeleton className="h-8 w-8 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /></div></div>
+                    <div className="flex items-start gap-3"><Skeleton className="h-8 w-8 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/3" /></div></div>
+                 </div>
+              ) : comments.length > 0 ? (
                 <div className="space-y-1 max-h-60 overflow-y-auto pr-2">
-                  {postComments.map(comment => (
+                  {comments.map(comment => (
                     <CommentListItem key={comment.id} comment={comment} />
                   ))}
                 </div>

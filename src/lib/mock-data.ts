@@ -86,41 +86,6 @@ const otherUser = mockUsers[2];
 const anotherUser = mockUsers[3];
 const yetAnotherUser = mockUsers[4];
 
-export const globalMockComments: { [postId: string]: Comment[] } = {
-  'post1': [
-    {
-      id: 'comment1-1',
-      postId: 'post1',
-      userId: mockUsers[0].id, // Alice
-      userName: mockUsers[0].name,
-      userAvatarUrl: mockUsers[0].avatarUrl,
-      content: 'This looks incredible, Bob! What material did you use?',
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 'comment1-2',
-      postId: 'post1',
-      userId: mockUsers[2].id, // Charlie
-      userName: mockUsers[2].name,
-      userAvatarUrl: mockUsers[2].avatarUrl,
-      content: 'Wow, impressive work!',
-      timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    },
-  ],
-  'post2': [
-    {
-      id: 'comment2-1',
-      postId: 'post2',
-      userId: mockUsers[1].id, // Bob
-      userName: mockUsers[1].name,
-      userAvatarUrl: mockUsers[1].avatarUrl,
-      content: 'Fascinating! I\'ve been reading a bit about quantum entanglement. Any good resources you recommend?',
-      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    },
-  ],
-};
-
-
 export let mockPosts: Post[] = [
   {
     id: 'post1',
@@ -132,7 +97,7 @@ export let mockPosts: Post[] = [
     content: 'Just finished a new 3D printed prototype! Super excited about its potential. #robotics #innovation',
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     likes: 15,
-    commentsCount: globalMockComments['post1']?.length || 0,
+    commentsCount: 2,
     communityId: 'comm3',
   },
   {
@@ -144,7 +109,7 @@ export let mockPosts: Post[] = [
     content: 'Exploring new concepts in quantum computing. Mind-bending stuff! Anyone else diving into this field?',
     timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     likes: 25,
-    commentsCount: globalMockComments['post2']?.length || 0,
+    commentsCount: 1,
     communityId: 'comm1',
   },
   {

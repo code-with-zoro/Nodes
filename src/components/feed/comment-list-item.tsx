@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
 import { useEffect, useState, memo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { Timestamp } from 'firebase/firestore';
 
 interface CommentListItemProps {
   comment: Comment;
@@ -16,7 +17,15 @@ const CommentListItemComponent = ({ comment }: CommentListItemProps) => {
 
   useEffect(() => {
     if (comment.timestamp) {
-      setFormattedTimestamp(formatDistanceToNow(new Date(comment.timestamp), { addSuffix: true }));
+      let date: Date;
+      if (typeof comment.timestamp === 'string') {
+        date = new Date(comment.timestamp);
+      } else if ('toDate' in comment.timestamp) { // Check if it's a Firestore Timestamp
+        date = (comment.timestamp as Timestamp).toDate();
+      } else {
+        date = comment.timestamp as Date;
+      }
+      setFormattedTimestamp(formatDistanceToNow(date, { addSuffix: true }));
     }
   }, [comment.timestamp]);
 

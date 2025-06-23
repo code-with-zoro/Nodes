@@ -34,7 +34,7 @@ export interface Comment {
   userName: string;
   userAvatarUrl: string;
   content: string;
-  timestamp: string; // ISO string
+  timestamp: Timestamp | Date | string; // Updated for Firestore
 }
 
 export interface Post {
@@ -73,8 +73,8 @@ export interface Chat {
   participants: ChatParticipant[]; // Denormalized participant details for easy display
   lastMessage?: {
     content: string;
-    timestamp: Timestamp | Date | string;
     senderId: string;
+    timestamp: Timestamp | Date | string;
   };
   createdAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   updatedAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read

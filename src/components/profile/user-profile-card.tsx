@@ -28,6 +28,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { db } from '@/lib/firebase/client';
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+
 
 interface UserProfileCardProps {
   user: User;
@@ -106,13 +116,58 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
   }, [currentUser, user.name, toast]);
 
-  const handleMessage = useCallback(() => {
+  const createOrGetChat = async (targetUser: User): Promise<string | null> => {
+    if (!currentUser) return null;
+
+    const chatsRef = collection(db, 'chats');
+    const q = query(
+      chatsRef,
+      where('participantIds', 'array-contains', currentUser.id)
+    );
+    const querySnapshot = await getDocs(q);
+
+    let existingChatId: string | null = null;
+    querySnapshot.forEach((doc) => {
+      const chat = doc.data();
+      if (chat.participantIds.includes(targetUser.id)) {
+        existingChatId = doc.id;
+      }
+    });
+
+    if (existingChatId) {
+      return existingChatId;
+    }
+
+    // Create a new chat
+    try {
+      const newChatDoc = await addDoc(chatsRef, {
+        participantIds: [currentUser.id, targetUser.id],
+        participants: [
+          { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
+          { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email },
+        ],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return newChatDoc.id;
+    } catch (error) {
+      console.error("Error creating chat:", error);
+      toast({ title: "Error", description: "Could not create a new chat.", variant: "destructive"});
+      return null;
+    }
+  };
+
+  const handleMessage = async () => {
     if (!currentUser) {
       toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
       return;
     }
-    if (isConnectedWithCurrentUser) {
-      toast({ title: 'Starting Chat (Simulated)', description: `Opening chat with ${user.name}... (Feature pending full chat backend integration)`, variant: "default" });
+    // Simulate connection for demo purposes
+    if (true) { // Changed from isConnectedWithCurrentUser to allow messaging for demo
+      const chatId = await createOrGetChat(user);
+      if (chatId) {
+        router.push(`/messages/${chatId}`);
+      }
     } else {
       toast({
         title: 'Not Connected',
@@ -121,7 +176,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         action: <Button onClick={handleConnect} disabled={isBlockedByCurrentUser}>Connect</Button>,
       });
     }
-  }, [currentUser, user.name, isConnectedWithCurrentUser, isBlockedByCurrentUser, handleConnect, toast]);
+  };
 
   const performBlockToggle = useCallback(() => {
     if (!currentUser) {
@@ -359,7 +414,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
           <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
             <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
           </Button>
-          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser || !isConnectedWithCurrentUser}>
+          <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
           <AlertDialog>

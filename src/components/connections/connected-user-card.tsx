@@ -12,6 +12,16 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { memo, useCallback } from 'react';
+import { db } from '@/lib/firebase/client';
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+
 
 interface ConnectedUserCardProps {
   user: User;
@@ -27,17 +37,58 @@ const ConnectedUserCardComponent = ({ user }: ConnectedUserCardProps) => {
     return names.map((n) => n[0]).join('').toUpperCase();
   };
 
-  const handleMessage = useCallback(() => {
+  const createOrGetChat = async (targetUser: User): Promise<string | null> => {
+    if (!currentUser) return null;
+
+    const chatsRef = collection(db, 'chats');
+    // Query to find a chat that contains both user IDs
+    const q = query(
+      chatsRef,
+      where('participantIds', 'array-contains', currentUser.id)
+    );
+    const querySnapshot = await getDocs(q);
+
+    let existingChatId: string | null = null;
+    querySnapshot.forEach((doc) => {
+      const chat = doc.data();
+      if (chat.participantIds.includes(targetUser.id)) {
+        existingChatId = doc.id;
+      }
+    });
+
+    if (existingChatId) {
+      return existingChatId;
+    }
+
+    // Create a new chat if one doesn't exist
+    try {
+      const newChatDoc = await addDoc(chatsRef, {
+        participantIds: [currentUser.id, targetUser.id],
+        participants: [
+          { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
+          { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email },
+        ],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return newChatDoc.id;
+    } catch (error) {
+      console.error("Error creating chat:", error);
+      toast({ title: "Error", description: "Could not create a new chat.", variant: "destructive"});
+      return null;
+    }
+  };
+
+  const handleMessage = useCallback(async () => {
     if (!currentUser) {
         toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
         return;
     }
-    toast({
-        title: 'Navigate to Messages (Simulated)',
-        description: `Attempting to open or start a chat with ${user.name}. This feature requires full backend integration.`,
-        variant: "default"
-    });
-  }, [currentUser, user.name, toast]);
+    const chatId = await createOrGetChat(user);
+    if (chatId) {
+      router.push(`/messages/${chatId}`);
+    }
+  }, [currentUser, user, toast, router]);
 
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow duration-300 overflow-hidden">

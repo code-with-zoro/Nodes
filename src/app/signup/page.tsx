@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useAuth } from "@/components/auth/auth-provider";
 import { UserPlus, Mail, KeyRound, User as UserIcon, AlertTriangle } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

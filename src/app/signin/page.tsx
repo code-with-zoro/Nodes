@@ -9,11 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from "@/components/auth/auth-provider";
-import { LogIn, Mail, KeyRound, AlertTriangle } from "lucide-react";
+import { LogIn, Mail, KeyRound, AlertTriangle, Wifi } from "lucide-react";
 import { Logo } from "@/components/icons/logo";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
+import { db } from "@/lib/firebase/client";
+import { collection, getDocs, limit } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
+
 
 const signInSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -37,6 +41,8 @@ export default function SignInPage() {
   const { signInWithEmail, loading: authLoading } = useAuth(); // signInWithGoogle removed as it's a dummy
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const { toast } = useToast();
 
   const form = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
@@ -66,6 +72,38 @@ export default function SignInPage() {
     alert("Google Sign-In is part of the full Firebase integration. This is a dummy auth system.");
     setIsSubmitting(false);
   };
+  
+  const handleTestConnection = async () => {
+    setIsTestingConnection(true);
+    toast({
+      title: "Testing Connection...",
+      description: "Attempting to connect to your Firebase project.",
+    });
+    try {
+      // Attempt to read a single document from a collection (e.g., 'chats')
+      // This is a safe, read-only operation.
+      const testQuery = collection(db, "chats");
+      await getDocs(limit(testQuery, 1));
+      
+      toast({
+        title: "Success!",
+        description: "Successfully connected to Firebase. Your API keys are working.",
+        variant: "default", // Use a different variant for success, maybe 'success' if you define it
+      });
+
+    } catch (e: any) {
+      console.error("Firebase connection test failed:", e);
+       toast({
+        title: "Connection Failed",
+        description: `Could not connect to Firebase. Error: ${e.code || e.message}. Please check your .env.local file and restart the server.`,
+        variant: "destructive",
+        duration: 9000,
+      });
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
+
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/40 p-4">
@@ -82,6 +120,11 @@ export default function SignInPage() {
           <CardDescription>Enter your email to access your account. (Password field is optional for dummy login)</CardDescription>
         </CardHeader>
         <CardContent>
+           <Button variant="outline" onClick={handleTestConnection} disabled={isTestingConnection} className="w-full mb-4">
+              <Wifi className="mr-2 h-4 w-4" />
+              {isTestingConnection ? "Testing..." : "Test Firebase Connection"}
+            </Button>
+
           {error && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />

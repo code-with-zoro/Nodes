@@ -55,9 +55,11 @@ export default function SignUpPage() {
     try {
       await signUpWithEmail(values.name, values.email, values.password);
     } catch (e: any) {
-      let friendlyMessage = "An unexpected error occurred.";
+      let friendlyMessage = "An unexpected error occurred. Please check the server logs.";
       if (e.code === 'auth/email-already-in-use') {
         friendlyMessage = "This email is already in use. Please try signing in.";
+      } else if (e.code === 'permission-denied') {
+        friendlyMessage = "Database permission denied. Please check your Firestore security rules.";
       }
       setError(friendlyMessage);
     } finally {

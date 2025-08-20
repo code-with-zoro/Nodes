@@ -27,7 +27,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const AUTH_PAGES = ["/signin", "/signup", "/accounts"];
+const AUTH_PAGES = ["/signin", "/signup"];
+const PUBLIC_PAGES = ["/accounts"]; // Pages accessible to both logged-in and logged-out users
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -44,28 +45,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (userDocSnap.exists()) {
           const userData = userDocSnap.data() as Omit<User, 'id'>;
-          setUser({ ...userData, id: firebaseUser.uid });
+          setUser({ id: firebaseUser.uid, ...userData });
         } else {
-          // This case can happen if a user is created in Auth but not in Firestore,
-          // for example, if the signup process is interrupted. We'll treat them as
-          // partially logged in but prompt them to complete their profile.
           setUser({
             id: firebaseUser.uid,
             email: firebaseUser.email || "",
             name: firebaseUser.displayName || "New User",
             avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
-            // Provide sensible defaults for other required fields
             domain: "Not Set",
             stream: "Not Set",
             interests: [],
             radiusPreference: 10,
             bio: "Profile not fully set up.",
             joinedDate: new Date().toISOString(),
-          });
-           toast({
-            title: "Profile Incomplete",
-            description: "Please complete your profile information in the settings.",
-            variant: "destructive",
           });
         }
       } else {
@@ -75,13 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, [toast]);
+  }, []);
   
   useEffect(() => {
-    if (loading) return; // Don't do anything until initial auth state is determined.
+    if (loading) return;
+    
     const isAuthPage = AUTH_PAGES.includes(pathname);
+    const isPublicPage = PUBLIC_PAGES.includes(pathname);
 
-    if (!user && !isAuthPage) {
+    if (!user && !isAuthPage && !isPublicPage) {
       router.push("/signin");
     } else if (user && isAuthPage) {
       router.push("/");
@@ -94,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await signInWithEmailAndPassword(auth, email, password);
     toast({ title: "Signed In", description: `Welcome back!` });
-    // No need to router.push here, the useEffect will handle it.
+    router.push('/');
   };
 
   const signUpWithEmail = async (name: string, email: string, password?: string) => {
@@ -125,13 +119,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       description: "You have been successfully signed up.",
       variant: "default",
     });
-     // No need to router.push here, the useEffect will handle it.
+    router.push('/');
   };
 
   const signOutUser = async () => {
     await signOut(auth);
     toast({ title: "Signed Out", description: "You have been signed out." });
-    // No need to router.push here, the useEffect will handle it.
+    router.push('/signin');
   };
 
   const updateUserProfile = async (updatedDetails: Partial<User>) => {
@@ -144,8 +138,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
   };
 
+  const shouldShowLoadingScreen = loading && !AUTH_PAGES.includes(pathname) && !PUBLIC_PAGES.includes(pathname);
 
-  if (loading && !AUTH_PAGES.includes(pathname)) {
+  if (shouldShowLoadingScreen) {
      return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background">
         <Skeleton className="h-12 w-12 rounded-full mb-4" />

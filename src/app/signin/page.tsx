@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 import { db } from "@/lib/firebase/client";
-import { collection, getDocs, limit } from "firebase/firestore";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 
 
@@ -82,8 +82,8 @@ export default function SignInPage() {
     try {
       // Attempt to read a single document from a collection (e.g., 'chats')
       // This is a safe, read-only operation.
-      const testQuery = collection(db, "chats");
-      await getDocs(limit(testQuery, 1));
+      const testQuery = query(collection(db, "chats"), limit(1));
+      await getDocs(testQuery);
       
       toast({
         title: "Success!",

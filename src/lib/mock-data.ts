@@ -1,6 +1,6 @@
 
 import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
-import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, PaintBrush } from 'lucide-react';
+import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react';
 
 export const mockUsers: User[] = [
   {
@@ -485,7 +485,7 @@ export const mockAppUpdates: AppUpdate[] = [
     status: 'Launched',
     version: 'v1.1.0',
     estimatedDate: 'May 10, 2024',
-    icon: PaintBrush,
+    icon: Paintbrush,
     tags: ['Profile', 'UX Improvement'],
   },
   {
@@ -527,3 +527,4 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
+

@@ -22,10 +22,12 @@ interface AuthContextType {
   signInWithEmail: (email: string, password?: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password?: string) => Promise<void>;
   signOutUser: () => Promise<void>;
-  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>; // This function will need a rewrite later
+  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const AUTH_PAGES = ["/signin", "/signup", "/accounts"];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -36,18 +38,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      setLoading(true);
       if (firebaseUser) {
-        // User is signed in, get their profile from Firestore
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         const userDocSnap = await getDoc(userDocRef);
 
         if (userDocSnap.exists()) {
-          const userData = userDocSnap.data() as User;
-          setUser({ ...firebaseUser, ...userData, id: firebaseUser.uid });
+          const userData = userDocSnap.data() as Omit<User, 'id'>;
+          setUser({ ...userData, id: firebaseUser.uid });
         } else {
-          // This case can happen if a user is created in Auth but not in Firestore.
-          // For now, we'll treat them as partially logged in without full profile data.
+          // This case can happen if a user is created in Auth but not in Firestore,
+          // for example, if the signup process is interrupted. We'll treat them as
+          // partially logged in but prompt them to complete their profile.
           setUser({
             id: firebaseUser.uid,
             email: firebaseUser.email || "",
@@ -58,23 +59,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             stream: "Not Set",
             interests: [],
             radiusPreference: 10,
-            bio: "",
+            bio: "Profile not fully set up.",
             joinedDate: new Date().toISOString(),
+          });
+           toast({
+            title: "Profile Incomplete",
+            description: "Please complete your profile information in the settings.",
+            variant: "destructive",
           });
         }
       } else {
-        // User is signed out
         setUser(null);
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
   
   useEffect(() => {
-    if (loading) return;
-    const isAuthPage = pathname === "/signin" || pathname === "/signup";
+    if (loading) return; // Don't do anything until initial auth state is determined.
+    const isAuthPage = AUTH_PAGES.includes(pathname);
 
     if (!user && !isAuthPage) {
       router.push("/signin");
@@ -89,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await signInWithEmailAndPassword(auth, email, password);
     toast({ title: "Signed In", description: `Welcome back!` });
-    router.push("/");
+    // No need to router.push here, the useEffect will handle it.
   };
 
   const signUpWithEmail = async (name: string, email: string, password?: string) => {
@@ -99,18 +104,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
 
-    // Now create the user profile document in Firestore
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     const newUserProfile: Omit<User, 'id'> = {
       name,
       email,
       avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
       backgroundUrl: `https://placehold.co/800x300.png`,
-      domain: 'Computer Science', // Default value
-      stream: 'Software Engineering', // Default value
-      interests: ['AI', 'Web Development'], // Default values
-      radiusPreference: 10, // Default value
-      bio: 'New user! Excited to connect.', // Default value
+      domain: 'Computer Science',
+      stream: 'Software Engineering',
+      interests: ['AI', 'Web Development'],
+      radiusPreference: 10,
+      bio: 'New user! Excited to connect.',
       joinedDate: new Date().toISOString(),
       isVerified: false,
     };
@@ -121,22 +125,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       description: "You have been successfully signed up.",
       variant: "default",
     });
-    router.push("/");
+     // No need to router.push here, the useEffect will handle it.
   };
 
   const signOutUser = async () => {
     await signOut(auth);
     toast({ title: "Signed Out", description: "You have been signed out." });
-    router.push("/signin");
+    // No need to router.push here, the useEffect will handle it.
   };
 
-  // This will need a proper implementation later to update Firestore
   const updateUserProfile = async (updatedDetails: Partial<User>) => {
-    toast({ title: "Note", description: "Updating user profiles in Firestore is not yet fully implemented.", variant: "default" });
+    if (!user) {
+      toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
+      return;
+    }
+    const userDocRef = doc(db, 'users', user.id);
+    await setDoc(userDocRef, updatedDetails, { merge: true });
+    setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
   };
 
 
-  if (loading && (pathname !== "/signin" && pathname !== "/signup" )) {
+  if (loading && !AUTH_PAGES.includes(pathname)) {
      return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background">
         <Skeleton className="h-12 w-12 rounded-full mb-4" />

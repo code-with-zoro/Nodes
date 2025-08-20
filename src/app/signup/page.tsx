@@ -54,12 +54,13 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       await signUpWithEmail(values.name, values.email, values.password);
+      // The redirect is now handled by the AuthProvider's useEffect hook
     } catch (e: any) {
-      let friendlyMessage = "An unexpected error occurred. Please check the server logs.";
+      let friendlyMessage = "An unexpected error occurred. Please check your Firestore security rules and .env.local file.";
       if (e.code === 'auth/email-already-in-use') {
-        friendlyMessage = "This email is already in use. Please try signing in.";
+        friendlyMessage = "This email is already registered. Please sign in instead.";
       } else if (e.code === 'permission-denied') {
-        friendlyMessage = "Database permission denied. Please check your Firestore security rules.";
+        friendlyMessage = "Database permission denied. This is likely a Firestore security rule issue. Please check the console for more details.";
       }
       setError(friendlyMessage);
     } finally {

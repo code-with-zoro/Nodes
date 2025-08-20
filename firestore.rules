@@ -1,75 +1,71 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users Collection
-    // Rules for user profiles.
+    // Helper functions
+    function isUserAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isUserAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isCreatingOwnProfile(userId) {
+      // Allow creation if the user is creating their own document.
+      // This is crucial for the signup process.
+      return request.auth.uid == userId;
+    }
+
+    function canUpdateProfile(currentData, newData) {
+      // Users cannot change their ID, email, or verification status.
+      return newData.id == currentData.id
+          && newData.email == currentData.email
+          && newData.isVerified == currentData.isVerified;
+    }
+
+    // USERS Collection
     match /users/{userId} {
-      // Create: A user can create their own profile document, but cannot set themselves as verified.
-      allow create: if request.auth.uid == userId && !("isVerified" in request.resource.data);
+      // CREATE: A user can create their own profile document.
+      allow create: if isCreatingOwnProfile(userId);
 
-      // Read: Any authenticated user can read any user's profile.
-      allow read: if request.auth != null;
-
-      // Update: A user can only update their own profile, and cannot make themselves verified.
-      allow update: if request.auth.uid == userId && !("isVerified" in request.resource.data);
-
-      // Delete: Disallow client-side deletion of user profiles for safety.
+      // READ: Any authenticated user can read any user's profile.
+      allow read: if isUserAuthenticated();
+      
+      // UPDATE: A user can only update their own profile with valid data.
+      allow update: if isOwner(userId) && canUpdateProfile(resource.data, request.resource.data);
+      
+      // DELETE: Deleting user documents is not allowed from the client.
       allow delete: if false;
     }
 
-    // Posts Collection
-    // Rules for posts.
-    match /posts/{postId} {
-      // Read: Any authenticated user can read any post.
-      allow read: if request.auth != null;
+    // CHATS Collection
+    match /chats/{chatId} {
+      allow read, create: if isUserAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow update: if isUserAuthenticated() && request.auth.uid in resource.data.participantIds;
       
-      // Create: Any authenticated user can create a post.
-      // The `request.resource.data` checks ensure the user ID matches the creator's UID.
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-
-      // Update: Users can only update their own posts.
-      // We can also prevent them from changing the author ID.
-      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
-      
-      // Delete: Users can only delete their own posts.
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      
-      // --- Comments Subcollection ---
-      match /comments/{commentId} {
-        // Read: Any authenticated user can read comments.
-        allow read: if request.auth != null;
-        
-        // Create: Any authenticated user can create a comment.
-        // The userId in the new comment must match the person making the request.
-        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-        
-        // Update/Delete: Generally, users should only be able to edit/delete their own comments.
-        allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      // MESSAGES Subcollection
+      match /messages/{messageId} {
+        allow read, create: if isUserAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow update, delete: if isUserAuthenticated() && request.resource.data.senderId == request.auth.uid;
       }
     }
     
-    // Chats Collection
-    // Rules for real-time chat messages.
-    match /chats/{chatId} {
-      // Read, Create, Update: A user can read, create, or update a chat document
-      // only if their user ID is in the `participantIds` array of that chat.
-      allow read, create, update: if request.auth.uid in resource.data.participantIds;
-      
-      // Delete: Disallow client-side chat deletion for now.
-      allow delete: if false;
-      
-      // --- Messages Subcollection ---
-      match /messages/{messageId} {
-        // Read, Create: A user can read or create a message in a chat
-        // only if they are a participant of that chat.
-        // This is checked by getting the parent chat document (`get(/databases/$(database)/documents/chats/$(chatId))`)
-        // and verifying the user's UID is in its `participantIds`.
-        allow read, create: if request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
-        
-        // Update/Delete: Prevent users from editing or deleting messages after they are sent.
-        allow update, delete: if false;
+    // POSTS Collection
+    match /posts/{postId} {
+      allow read: if isUserAuthenticated();
+      allow create: if isUserAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isUserAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isUserAuthenticated() && resource.data.userId == request.auth.uid;
+
+      // COMMENTS Subcollection
+      match /comments/{commentId} {
+        allow read: if isUserAuthenticated();
+        allow create: if isUserAuthenticated() && request.resource.data.userId == request.auth.uid;
+        // Optional: Allow comment owners to delete their own comments
+        allow delete: if isUserAuthenticated() && resource.data.userId == request.auth.uid;
       }
     }
   }

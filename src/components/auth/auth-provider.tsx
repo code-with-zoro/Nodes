@@ -23,12 +23,13 @@ interface AuthContextType {
   signUpWithEmail: (name: string, email: string, password?: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
+  addAccountRedirect: () => void; // Added for completeness
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_PAGES = ["/signin", "/signup"];
-const PUBLIC_PAGES = ["/accounts"]; // Pages accessible to both logged-in and logged-out users
+const isAuthPage = (pathname: string) => AUTH_PAGES.some(page => pathname.startsWith(page));
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -47,18 +48,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const userData = userDocSnap.data() as Omit<User, 'id'>;
           setUser({ id: firebaseUser.uid, ...userData });
         } else {
-          setUser({
-            id: firebaseUser.uid,
-            email: firebaseUser.email || "",
+          // This case might happen if doc creation fails after signup, or for social auth users on first login
+          // We create a basic profile to prevent the app from breaking.
+          const newUserProfile: Omit<User, 'id'> & {email: string} = {
             name: firebaseUser.displayName || "New User",
+            email: firebaseUser.email || "", // Email is guaranteed from firebaseUser
             avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
+            backgroundUrl: `https://placehold.co/800x300.png`,
             domain: "Not Set",
             stream: "Not Set",
             interests: [],
             radiusPreference: 10,
-            bio: "Profile not fully set up.",
+            bio: "",
             joinedDate: new Date().toISOString(),
-          });
+            isVerified: false,
+          };
+          await setDoc(userDocRef, newUserProfile);
+          setUser({ id: firebaseUser.uid, ...newUserProfile });
         }
       } else {
         setUser(null);
@@ -71,14 +77,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   
   useEffect(() => {
     if (loading) return;
-    
-    const isAuthPage = AUTH_PAGES.includes(pathname);
-    const isPublicPage = PUBLIC_PAGES.includes(pathname);
 
-    if (!user && !isAuthPage && !isPublicPage) {
+    if (!user && !isAuthPage(pathname)) {
       router.push("/signin");
-    } else if (user && isAuthPage) {
-      router.push("/");
     }
   }, [user, loading, pathname, router]);
 
@@ -99,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const firebaseUser = userCredential.user;
 
     const userDocRef = doc(db, 'users', firebaseUser.uid);
-    const newUserProfile: Omit<User, 'id'> = {
+    const newUserProfile: Omit<User, 'id'> & {email: string} = {
       name,
       email,
       avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
@@ -112,8 +113,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       joinedDate: new Date().toISOString(),
       isVerified: false,
     };
+    // This 'setDoc' is now allowed by our new security rules
     await setDoc(userDocRef, newUserProfile);
     
+    // The onAuthStateChanged listener will handle setting the user state and redirection
     toast({ 
       title: "Account Created!", 
       description: "You have been successfully signed up.",
@@ -137,10 +140,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await setDoc(userDocRef, updatedDetails, { merge: true });
     setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
   };
+  
+  const addAccountRedirect = () => {
+      signOut().then(() => {
+          router.push('/signup');
+      });
+  }
 
-  const shouldShowLoadingScreen = loading && !AUTH_PAGES.includes(pathname) && !PUBLIC_PAGES.includes(pathname);
-
-  if (shouldShowLoadingScreen) {
+  if (loading && !isAuthPage(pathname)) {
      return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background">
         <Skeleton className="h-12 w-12 rounded-full mb-4" />
@@ -158,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUpWithEmail, 
       signOutUser, 
       updateUserProfile,
+      addAccountRedirect,
     }}>
       {children}
     </AuthContext.Provider>

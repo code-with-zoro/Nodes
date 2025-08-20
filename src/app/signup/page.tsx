@@ -35,7 +35,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signUpWithEmail, loading: authLoading } = useAuth();
+  const { signUpWithEmail, loading: authLoading, user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -48,6 +48,13 @@ export default function SignUpPage() {
       password: "",
     },
   });
+
+  useEffect(() => {
+    if(user) {
+      router.push('/');
+    }
+  }, [user, router]);
+
 
   const onSubmit = async (values: SignUpFormValues) => {
     setError(null);
@@ -75,6 +82,13 @@ export default function SignUpPage() {
     setIsSubmitting(false);
   };
 
+  if(authLoading || user) {
+      return (
+         <div className="flex flex-col items-center justify-center min-h-screen bg-background">
+            <p>Loading...</p>
+        </div>
+      )
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/40 p-4">

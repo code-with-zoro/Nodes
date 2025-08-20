@@ -7,12 +7,8 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { UserPlus, LogIn, Trash2, Users } from 'lucide-react';
+import { LogOut, Users, Home } from 'lucide-react';
 import Link from 'next/link';
-
-// NOTE: This page is now largely deprecated with real authentication.
-// It can serve as a reference but "switching" accounts now means logging out and logging back in.
-// The concept of a list of "managed accounts" is not part of the new auth system.
 
 export default function AccountsPage() {
   const router = useRouter();
@@ -38,7 +34,6 @@ export default function AccountsPage() {
     );
   }
 
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 p-4">
       <Card className="w-full max-w-md shadow-xl">
@@ -47,7 +42,7 @@ export default function AccountsPage() {
             <Users className="w-6 h-6 text-primary" /> Account
           </CardTitle>
           <CardDescription>
-            You are currently logged in.
+            {currentUser ? "You are currently logged in." : "You are not logged in."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -67,25 +62,24 @@ export default function AccountsPage() {
                 </div>
               </div>
           ) : (
-            <p className="text-center text-muted-foreground py-4">You are not logged in.</p>
+            <p className="text-center text-muted-foreground py-4">Sign in to manage your account.</p>
           )}
         </CardContent>
         <CardFooter className="flex flex-col gap-3 border-t pt-6">
-           {currentUser && (
+           {currentUser ? (
              <Button variant="destructive" className="w-full" onClick={signOutUser}>
-                <LogIn className="mr-2 h-4 w-4" /> Sign Out
+                <LogOut className="mr-2 h-4 w-4" /> Sign Out
             </Button>
-          )}
-          <Button variant="outline" className="w-full" onClick={() => router.push('/')}>
-            Go to Home
-          </Button>
-           {!currentUser && (
+          ) : (
              <Button variant="default" className="w-full" asChild>
                 <Link href="/signin">
                     Go to Sign In
                 </Link>
             </Button>
           )}
+          <Button variant="outline" className="w-full" onClick={() => router.push('/')}>
+            <Home className="mr-2 h-4 w-4" /> Go to Home
+          </Button>
         </CardFooter>
       </Card>
     </div>

@@ -4,57 +4,79 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { User } from '@/types';
-import { mockUsers } from '@/lib/mock-data';
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { auth, db } from "@/lib/firebase/client";
+import { 
+  onAuthStateChanged, 
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  type User as FirebaseUser
+} from "firebase/auth";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface AuthContextType {
   user: User | null;
-  accounts: User[];
   loading: boolean;
-  isFetchingProfile: boolean;
   signInWithEmail: (email: string, password?: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password?: string) => Promise<void>;
   signOutUser: () => Promise<void>;
-  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
-  switchAccount: (userId: string) => Promise<void>;
-  removeAccount: (userId: string) => Promise<void>;
-  addAccountRedirect: () => void;
+  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>; // This function will need a rewrite later
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_CURRENT_USER_ID_KEY = "nodes_dummy_current_user_id";
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  // Use the static list of mock users for consistency across sessions
-  const accounts = mockUsers;
   const [loading, setLoading] = useState(true);
-  const [isFetchingProfile, setIsFetchingProfile] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
 
   useEffect(() => {
-    // Load current user from localStorage on initial load
-    setLoading(true);
-    if (typeof window !== 'undefined') {
-      const currentUserId = localStorage.getItem(LOCAL_STORAGE_CURRENT_USER_ID_KEY);
-      if (currentUserId) {
-        const foundUser = accounts.find(acc => acc.id === currentUserId);
-        setUser(foundUser || null);
-      }
-    }
-    setLoading(false);
-  }, [accounts]); // Rerun if accounts list changes (though it's now static)
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      setLoading(true);
+      if (firebaseUser) {
+        // User is signed in, get their profile from Firestore
+        const userDocRef = doc(db, 'users', firebaseUser.uid);
+        const userDocSnap = await getDoc(userDocRef);
 
+        if (userDocSnap.exists()) {
+          const userData = userDocSnap.data() as User;
+          setUser({ ...firebaseUser, ...userData, id: firebaseUser.uid });
+        } else {
+          // This case can happen if a user is created in Auth but not in Firestore.
+          // For now, we'll treat them as partially logged in without full profile data.
+          setUser({
+            id: firebaseUser.uid,
+            email: firebaseUser.email || "",
+            name: firebaseUser.displayName || "New User",
+            avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
+            // Provide sensible defaults for other required fields
+            domain: "Not Set",
+            stream: "Not Set",
+            interests: [],
+            radiusPreference: 10,
+            bio: "",
+            joinedDate: new Date().toISOString(),
+          });
+        }
+      } else {
+        // User is signed out
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+  
   useEffect(() => {
     if (loading) return;
     const isAuthPage = pathname === "/signin" || pathname === "/signup";
-    const isAccountsPage = pathname === "/accounts";
 
-    if (!user && !isAuthPage && !isAccountsPage) {
+    if (!user && !isAuthPage) {
       router.push("/signin");
     } else if (user && isAuthPage) {
       router.push("/");
@@ -62,84 +84,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, loading, pathname, router]);
 
   const signInWithEmail = async (email: string, password?: string) => {
-    setIsFetchingProfile(true);
-    const foundUser = accounts.find(acc => acc.email.toLowerCase() === email.toLowerCase());
-    if (foundUser) {
-      setUser(foundUser);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_CURRENT_USER_ID_KEY, foundUser.id);
-      }
-      toast({ title: "Signed In", description: `Welcome back, ${foundUser.name}!` });
-      router.push("/");
-    } else {
-      toast({ title: "Sign In Failed", description: "User not found. Please use one of the mock accounts.", variant: "destructive" });
+    if (!password) {
+      throw new Error("Password is required for sign in.");
     }
-    setIsFetchingProfile(false);
+    await signInWithEmailAndPassword(auth, email, password);
+    toast({ title: "Signed In", description: `Welcome back!` });
+    router.push("/");
   };
 
   const signUpWithEmail = async (name: string, email: string, password?: string) => {
+     if (!password) {
+      throw new Error("Password is required for sign up.");
+    }
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const firebaseUser = userCredential.user;
+
+    // Now create the user profile document in Firestore
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    const newUserProfile: Omit<User, 'id'> = {
+      name,
+      email,
+      avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
+      backgroundUrl: `https://placehold.co/800x300.png`,
+      domain: 'Computer Science', // Default value
+      stream: 'Software Engineering', // Default value
+      interests: ['AI', 'Web Development'], // Default values
+      radiusPreference: 10, // Default value
+      bio: 'New user! Excited to connect.', // Default value
+      joinedDate: new Date().toISOString(),
+      isVerified: false,
+    };
+    await setDoc(userDocRef, newUserProfile);
+    
     toast({ 
-      title: "Simulated Sign Up", 
-      description: "This is a demo. Please sign in with one of the pre-existing mock accounts.",
+      title: "Account Created!", 
+      description: "You have been successfully signed up.",
       variant: "default",
-      duration: 5000,
     });
-    router.push("/signin");
+    router.push("/");
   };
 
   const signOutUser = async () => {
-    setUser(null);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(LOCAL_STORAGE_CURRENT_USER_ID_KEY);
-    }
+    await signOut(auth);
     toast({ title: "Signed Out", description: "You have been signed out." });
     router.push("/signin");
   };
 
+  // This will need a proper implementation later to update Firestore
   const updateUserProfile = async (updatedDetails: Partial<User>) => {
-    if (!user) return;
-    setIsFetchingProfile(true);
-    // Note: This only updates the user state for the current session.
-    // It doesn't persist changes to the mock-data.ts file.
-    const updatedUser = { ...user, ...updatedDetails };
-    setUser(updatedUser);
-    
-    // To update the mockUsers array in memory for this session:
-    const userIndex = mockUsers.findIndex(u => u.id === user.id);
-    if (userIndex !== -1) {
-      mockUsers[userIndex] = updatedUser;
-    }
-
-    if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent('userProfileUpdated', { detail: updatedUser }));
-    }
-    toast({ title: "Profile Updated", description: "Your profile has been saved for this session." });
-    setIsFetchingProfile(false);
+    toast({ title: "Note", description: "Updating user profiles in Firestore is not yet fully implemented.", variant: "default" });
   };
 
-  const switchAccount = async (userId: string) => {
-    const accountToSwitch = accounts.find(acc => acc.id === userId);
-    if (accountToSwitch) {
-      setUser(accountToSwitch);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_CURRENT_USER_ID_KEY, accountToSwitch.id);
-      }
-      toast({ title: "Account Switched", description: `Switched to ${accountToSwitch.name}.` });
-      router.push("/");
-    } else {
-      toast({ title: "Switch Failed", description: "Account not found.", variant: "destructive" });
-    }
-  };
 
-  const removeAccount = async (userId: string) => {
-    toast({ title: "Action Disabled", description: "Removing mock accounts is not allowed in this demo.", variant: "default" });
-  };
-
-  const addAccountRedirect = () => {
-    router.push("/accounts");
-  }
-
-  if (loading && (pathname !== "/signin" && pathname !== "/signup" && pathname !== "/accounts")) {
+  if (loading && (pathname !== "/signin" && pathname !== "/signup" )) {
      return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background">
         <Skeleton className="h-12 w-12 rounded-full mb-4" />
@@ -152,16 +149,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ 
       user, 
-      accounts, 
-      loading: loading || isFetchingProfile, 
-      isFetchingProfile, 
+      loading,
       signInWithEmail, 
       signUpWithEmail, 
       signOutUser, 
       updateUserProfile,
-      switchAccount,
-      removeAccount,
-      addAccountRedirect
     }}>
       {children}
     </AuthContext.Provider>

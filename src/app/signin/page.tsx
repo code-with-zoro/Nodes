@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const signInSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().optional(), // Password optional for dummy auth
+  password: z.string().min(6, "Password must be at least 6 characters."),
 });
 
 type SignInFormValues = z.infer<typeof signInSchema>;
@@ -38,7 +38,7 @@ const GoogleIcon = () => (
 
 
 export default function SignInPage() {
-  const { signInWithEmail, loading: authLoading } = useAuth(); // signInWithGoogle removed as it's a dummy
+  const { signInWithEmail, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
@@ -56,10 +56,13 @@ export default function SignInPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      // For dummy auth, password might not be used
       await signInWithEmail(values.email, values.password); 
     } catch (e: any) {
-      setError(e.message || "Failed to sign in. Please check your credentials.");
+      let friendlyMessage = "An unexpected error occurred.";
+      if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
+        friendlyMessage = "Invalid credentials. Please check your email and password.";
+      }
+      setError(friendlyMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -68,8 +71,7 @@ export default function SignInPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    // Placeholder for dummy Google Sign-In or info message
-    alert("Google Sign-In is part of the full Firebase integration. This is a dummy auth system.");
+    alert("Google Sign-In needs to be configured in your Firebase project console first.");
     setIsSubmitting(false);
   };
   
@@ -80,15 +82,13 @@ export default function SignInPage() {
       description: "Attempting to connect to your Firebase project.",
     });
     try {
-      // Attempt to read a single document from a collection (e.g., 'chats')
-      // This is a safe, read-only operation.
       const testQuery = query(collection(db, "chats"), limit(1));
       await getDocs(testQuery);
       
       toast({
         title: "Success!",
         description: "Successfully connected to Firebase. Your API keys are working.",
-        variant: "default", // Use a different variant for success, maybe 'success' if you define it
+        variant: "default",
       });
 
     } catch (e: any) {
@@ -117,7 +117,7 @@ export default function SignInPage() {
           <CardTitle className="text-2xl flex items-center gap-2">
             <LogIn className="w-6 h-6 text-primary" /> Sign In
           </CardTitle>
-          <CardDescription>Enter your email to access your account. (Password field is optional for dummy login)</CardDescription>
+          <CardDescription>Enter your credentials to access your account.</CardDescription>
         </CardHeader>
         <CardContent>
            <Button variant="outline" onClick={handleTestConnection} disabled={isTestingConnection} className="w-full mb-4">
@@ -152,7 +152,7 @@ export default function SignInPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password (Optional)</FormLabel>
+                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password</FormLabel>
                     <FormControl>
                       <Input type="password" placeholder="••••••••" {...field} />
                     </FormControl>
@@ -173,7 +173,7 @@ export default function SignInPage() {
           </div>
           <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || authLoading}>
             <GoogleIcon />
-            Sign in with Google (Simulated)
+            Sign in with Google
           </Button>
         </CardContent>
         <CardFooter className="flex-col gap-2 text-sm">
@@ -181,12 +181,6 @@ export default function SignInPage() {
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="font-medium text-primary hover:underline">
               Sign Up
-            </Link>
-          </p>
-           <p className="text-muted-foreground">
-            Want to manage accounts?{" "}
-            <Link href="/accounts" className="font-medium text-primary hover:underline">
-              Go to Accounts
             </Link>
           </p>
         </CardFooter>

@@ -11,7 +11,7 @@ import { ShieldCheck, ShieldAlert, UploadCloud } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export function VerificationForm() {
-  const { user, updateUser, loading } = useAuth();
+  const { user, loading } = useAuth(); // Removed updateUser as it's not implemented yet
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -21,9 +21,6 @@ export function VerificationForm() {
   }
   
   if (!user) {
-    // This case might occur if the user navigates directly to /settings?tab=verification without being logged in
-    // and AuthProvider hasn't finished its loading redirect cycle.
-    // Or, if explicitly allowing unauthenticated access to this tab for demo.
     return (
         <Card className="border-destructive/30">
              <CardHeader>
@@ -63,21 +60,22 @@ export function VerificationForm() {
     }
 
     setIsSubmitting(true);
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1500));
 
     try {
-      // In a real app, you'd upload the file and wait for admin approval.
-      // Here, we'll just mark the user as verified for demo purposes.
-      await updateUser({ isVerified: true });
+      // In a real app, this would upload to Firebase Storage and create a
+      // document in a 'verificationRequests' collection in Firestore.
+      // The `updateUserProfile` function in AuthProvider would need to be
+      // updated to handle writing to Firestore.
+      // await updateUser({ isVerified: true }); // This needs a real implementation
       toast({
-        title: "Verification Submitted",
-        description: "Your verification request has been submitted. This is a simulated process and you are now marked as verified.",
+        title: "Verification Submitted (Simulated)",
+        description: "Your verification request has been submitted. An admin would review this in a real application.",
       });
-      setFile(null); // Clear the file input
+      setFile(null); 
       const fileInputElement = document.getElementById('verification-proof') as HTMLInputElement | null;
       if (fileInputElement) {
-        fileInputElement.value = ""; // Reset file input visually
+        fileInputElement.value = "";
       }
     } catch (error) {
       console.error("Verification submission error:", error);

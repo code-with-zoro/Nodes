@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 const signUpSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }).max(50, "Name is too long."),
   email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().optional(), // Password optional for dummy auth
+  password: z.string().min(6, "Password must be at least 6 characters."),
 });
 
 type SignUpFormValues = z.infer<typeof signUpSchema>;
@@ -35,7 +35,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signUpWithEmail, loading: authLoading } = useAuth(); // signInWithGoogle removed
+  const { signUpWithEmail, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -55,7 +55,11 @@ export default function SignUpPage() {
     try {
       await signUpWithEmail(values.name, values.email, values.password);
     } catch (e: any) {
-      setError(e.message || "Failed to sign up. Please try again.");
+      let friendlyMessage = "An unexpected error occurred.";
+      if (e.code === 'auth/email-already-in-use') {
+        friendlyMessage = "This email is already in use. Please try signing in.";
+      }
+      setError(friendlyMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -64,8 +68,7 @@ export default function SignUpPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    // Placeholder for dummy Google Sign-In or info message
-    alert("Google Sign-Up is part of the full Firebase integration. This is a dummy auth system.");
+    alert("Google Sign-Up needs to be configured in your Firebase project console first.");
     setIsSubmitting(false);
   };
 
@@ -82,7 +85,7 @@ export default function SignUpPage() {
           <CardTitle className="text-2xl flex items-center gap-2">
             <UserPlus className="w-6 h-6 text-primary" /> Create Account
           </CardTitle>
-          <CardDescription>Fill in the details below to register. (Password field is optional)</CardDescription>
+          <CardDescription>Fill in the details below to register.</CardDescription>
         </CardHeader>
         <CardContent>
           {error && (
@@ -125,7 +128,7 @@ export default function SignUpPage() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password (Optional)</FormLabel>
+                    <FormLabel className="flex items-center gap-1"><KeyRound className="w-4 h-4 text-muted-foreground"/> Password</FormLabel>
                     <FormControl>
                       <Input type="password" placeholder="••••••••" {...field} />
                     </FormControl>
@@ -146,7 +149,7 @@ export default function SignUpPage() {
           </div>
           <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting || authLoading}>
             <GoogleIcon />
-            Sign up with Google (Simulated)
+            Sign up with Google
           </Button>
         </CardContent>
         <CardFooter className="flex justify-center text-sm">

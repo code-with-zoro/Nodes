@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore'; // Import Timestamp
 
 export interface User {
-  id: string; // Firebase UID or dummy ID
+  id: string; // Firebase UID
   name: string;
   email: string;
   avatarUrl: string;
@@ -20,9 +20,9 @@ export interface User {
   joinedDate: string; // ISO string
   isVerified?: boolean;
   publicVisibility?: boolean;
-  // For dummy auth, these might be present
-  displayName?: string;
-  photoURL?: string;
+  // Firebase User properties that might be on the object
+  displayName?: string | null;
+  photoURL?: string | null;
 }
 
 export type PostType = 'thought' | 'idea' | 'photo';
@@ -47,7 +47,7 @@ export interface Post {
   title?: string; // For 'idea' posts
   imageUrl?: string; // For 'photo' posts
   communityId?: string; // Optional: if post belongs to a community
-  likes: number; // Reverted to simple number for mock data
+  likes: number; 
   commentsCount: number;
   timestamp: string; // ISO string
 }
@@ -79,7 +79,6 @@ export interface Chat {
   createdAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   updatedAt: Timestamp | Date; // Firestore Timestamp or serverTimestamp on write, Date on read
   unreadCount?: { [userId: string]: number };
-  // type?: 'friend' | 'community' | 'meetup'; // Future enhancement for categorizing chats
 }
 // --- End Real-time Chat Types ---
 

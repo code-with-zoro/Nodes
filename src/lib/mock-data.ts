@@ -485,7 +485,7 @@ export const mockAppUpdates: AppUpdate[] = [
     status: 'Launched',
     version: 'v1.1.0',
     estimatedDate: 'May 10, 2024',
-    icon: Paintbrush,
+    icon: PaintBrush,
     tags: ['Profile', 'UX Improvement'],
   },
   {

@@ -67,18 +67,20 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
                       const SubIcon = subItem.icon;
                       const isSubActive = (subItem.href === '/' && pathname === '/') || (subItem.href !== '/' && pathname.startsWith(subItem.href));
                       return (
-                        <Link href={subItem.href} key={subIndex} passHref legacyBehavior>
-                          <SidebarMenuButton
-                            isActive={isSubActive}
-                            tooltip={{ children: subItem.tooltip || subItem.label, className: "capitalize" }}
-                            aria-label={subItem.label}
-                            className="justify-start w-full h-8 text-xs font-normal pl-2" // Adjusted padding for sub-items
-                            variant="ghost" // Different visual style for sub-items
-                          >
+                        <SidebarMenuButton
+                          key={subIndex}
+                          asChild
+                          isActive={isSubActive}
+                          tooltip={{ children: subItem.tooltip || subItem.label, className: "capitalize" }}
+                          aria-label={subItem.label}
+                          className="justify-start w-full h-8 text-xs font-normal pl-2" // Adjusted padding for sub-items
+                          variant="ghost" // Different visual style for sub-items
+                        >
+                          <Link href={subItem.href}>
                              <SubIcon className="h-4 w-4" />
                             <span className="truncate">{subItem.label}</span>
-                          </SidebarMenuButton>
-                        </Link>
+                          </Link>
+                        </SidebarMenuButton>
                       );
                     })}
                   </AccordionContent>
@@ -91,17 +93,18 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
           const isActive = (item.href === '/' && pathname === '/') || (item.href !== '/' && pathname.startsWith(item.href));
           return (
             <SidebarMenuItem key={index}>
-              <Link href={item.href} legacyBehavior passHref>
-                <SidebarMenuButton
-                  isActive={isActive}
-                  tooltip={{ children: item.tooltip || item.label, className: "capitalize" }}
-                  aria-label={item.label}
-                  className="justify-start w-full"
-                >
+              <SidebarMenuButton
+                asChild
+                isActive={isActive}
+                tooltip={{ children: item.tooltip || item.label, className: "capitalize" }}
+                aria-label={item.label}
+                className="justify-start w-full"
+              >
+                <Link href={item.href}>
                   <Icon className="h-5 w-5" />
                   <span className="truncate">{item.label}</span>
-                </SidebarMenuButton>
-              </Link>
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           );
         }
@@ -109,4 +112,3 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
     </SidebarMenu>
   );
 }
-

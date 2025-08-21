@@ -97,7 +97,7 @@ export interface Notification {
 }
 
 export interface Community {
-  id: string;
+  id:string;
   creatorId: string;
   name: string;
   description: string;

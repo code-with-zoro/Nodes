@@ -86,10 +86,13 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   }, [currentUser, initialPost]);
 
   useEffect(() => {
-    if (!showComments) {
+    // This effect now correctly depends on `post.id` which comes from `initialPost`
+    // and correctly sets up the Firestore listener when comments are shown.
+    if (!showComments || !post.id) {
       return;
     }
     setCommentsLoading(true);
+    // Assuming 'posts' is the main collection and each post document has a 'comments' subcollection
     const commentsQuery = query(
       collection(db, 'posts', post.id, 'comments'),
       orderBy('timestamp', 'asc')

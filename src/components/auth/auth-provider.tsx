@@ -18,7 +18,7 @@ import {
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
-import { AlertTriangle, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import { Button } from "../ui/button";
 
 interface AuthContextType {
@@ -253,5 +253,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
-    

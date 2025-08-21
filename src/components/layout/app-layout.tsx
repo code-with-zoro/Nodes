@@ -41,7 +41,7 @@ const DynamicAlertDialogTitle = dynamic(() => import('@/components/ui/alert-dial
 
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, signOutUser, loading, addAccountRedirect } = useAuth();
+  const { user, signOutUser, loading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
@@ -67,7 +67,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const handleAddAccount = () => {
-    addAccountRedirect();
+    signOutUser();
+    router.push('/signup');
     setIsAccountOptionsOpen(false);
   }
 
@@ -190,3 +191,5 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     </>
   );
 }
+
+    

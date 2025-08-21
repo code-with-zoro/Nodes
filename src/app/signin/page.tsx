@@ -41,8 +41,6 @@ export default function SignInPage() {
   const { signInWithEmail, signInWithGoogle, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const { toast } = useToast();
 
   const form = useForm<SignInFormValues>({
     resolver: zodResolver(signInSchema),
@@ -61,6 +59,10 @@ export default function SignInPage() {
       let friendlyMessage = "An unexpected error occurred.";
       if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
         friendlyMessage = "Invalid credentials. Please check your email and password.";
+      } else if (e.code === 'auth/network-request-failed') {
+        friendlyMessage = "Network error. Please check your internet connection.";
+      } else if (e.code === 'auth/api-key-not-valid') {
+          friendlyMessage = "Invalid API Key. Please check your Firebase configuration.";
       }
       setError(friendlyMessage);
     } finally {
@@ -79,36 +81,6 @@ export default function SignInPage() {
       setIsSubmitting(false);
     }
   };
-  
-  const handleTestConnection = async () => {
-    setIsTestingConnection(true);
-    toast({
-      title: "Testing Connection...",
-      description: "Attempting to connect to your Firebase project.",
-    });
-    try {
-      const testQuery = query(collection(db, "chats"), limit(1));
-      await getDocs(testQuery);
-      
-      toast({
-        title: "Success!",
-        description: "Successfully connected to Firebase. Your API keys are working.",
-        variant: "default",
-      });
-
-    } catch (e: any) {
-      console.error("Firebase connection test failed:", e);
-       toast({
-        title: "Connection Failed",
-        description: `Could not connect to Firebase. Error: ${e.code || e.message}. Please check your .env.local file and restart the server.`,
-        variant: "destructive",
-        duration: 9000,
-      });
-    } finally {
-      setIsTestingConnection(false);
-    }
-  };
-
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/40 p-4">
@@ -125,11 +97,6 @@ export default function SignInPage() {
           <CardDescription>Enter your credentials to access your account.</CardDescription>
         </CardHeader>
         <CardContent>
-           <Button variant="outline" onClick={handleTestConnection} disabled={isTestingConnection} className="w-full mb-4">
-              <Wifi className="mr-2 h-4 w-4" />
-              {isTestingConnection ? "Testing..." : "Test Firebase Connection"}
-            </Button>
-
           {error && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
@@ -193,3 +160,5 @@ export default function SignInPage() {
     </div>
   );
 }
+
+    

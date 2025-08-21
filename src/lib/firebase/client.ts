@@ -19,16 +19,12 @@ const firebaseConfig: FirebaseOptions = {
 if (
   !firebaseConfig.apiKey ||
   !firebaseConfig.authDomain ||
-  !firebaseConfig.projectId ||
-  !firebaseConfig.storageBucket ||
-  !firebaseConfig.messagingSenderId ||
-  !firebaseConfig.appId
+  !firebaseConfig.projectId
 ) {
   // This error will be thrown if the environment variables are not set.
   // It's more informative than the generic Firebase error.
-  // Ensure your .env.local file is correctly set up with these values.
   throw new Error(
-    "Firebase configuration is missing. Ensure all NEXT_PUBLIC_FIREBASE_* environment variables are set in your .env.local file. Refer to .env.example if needed."
+    "Firebase configuration is missing or invalid. Please ensure you have a '.env.local' file in the root of your project with all the required NEXT_PUBLIC_FIREBASE_* variables. Refer to '.env.example' for the required variables. After creating or updating the .env.local file, you MUST restart your development server."
   );
 }
 

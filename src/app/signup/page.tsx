@@ -35,7 +35,7 @@ const GoogleIcon = () => (
   );
 
 export default function SignUpPage() {
-  const { signUpWithEmail, loading: authLoading, user } = useAuth();
+  const { signUpWithEmail, signInWithGoogle, loading: authLoading, user } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -61,7 +61,6 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       await signUpWithEmail(values.name, values.email, values.password);
-      // The redirect is now handled by the AuthProvider's useEffect hook
     } catch (e: any) {
       let friendlyMessage = "An unexpected error occurred. Please check your Firestore security rules and .env.local file.";
       if (e.code === 'auth/email-already-in-use') {
@@ -78,8 +77,13 @@ export default function SignUpPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    alert("Google Sign-Up needs to be configured in your Firebase project console first.");
-    setIsSubmitting(false);
+    try {
+      await signInWithGoogle();
+    } catch (e: any) {
+      setError(e.message || "Failed to sign up with Google.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if(authLoading || user) {

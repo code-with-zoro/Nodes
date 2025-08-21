@@ -11,7 +11,9 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut,
-  type User as FirebaseUser
+  type User as FirebaseUser,
+  GoogleAuthProvider,
+  signInWithPopup
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,9 +23,9 @@ interface AuthContextType {
   loading: boolean;
   signInWithEmail: (email: string, password?: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password?: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
-  addAccountRedirect: () => void; // Added for completeness
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -48,8 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const userData = userDocSnap.data() as Omit<User, 'id'>;
           setUser({ id: firebaseUser.uid, ...userData });
         } else {
-          // This case might happen if doc creation fails after signup, or for social auth users on first login
+          // This case happens for social auth users on first login, or if doc creation failed after signup.
           // We create a basic profile to prevent the app from breaking.
+          console.log("User document not found, creating a new one for:", firebaseUser.uid);
           const newUserProfile: Omit<User, 'id'> & {email: string} = {
             name: firebaseUser.displayName || "New User",
             email: firebaseUser.email || "", // Email is guaranteed from firebaseUser
@@ -63,8 +66,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             joinedDate: new Date().toISOString(),
             isVerified: false,
           };
-          await setDoc(userDocRef, newUserProfile);
-          setUser({ id: firebaseUser.uid, ...newUserProfile });
+          try {
+            await setDoc(userDocRef, newUserProfile);
+            setUser({ id: firebaseUser.uid, ...newUserProfile });
+          } catch(e) {
+             console.error("Error creating user document in Firestore:", e);
+             toast({ title: "Error", description: "Could not create user profile in database.", variant: "destructive"});
+             // Sign the user out if their profile can't be created, to avoid a broken state.
+             await signOut(auth);
+          }
         }
       } else {
         setUser(null);
@@ -73,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
   
   useEffect(() => {
     if (loading) return;
@@ -113,16 +123,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       joinedDate: new Date().toISOString(),
       isVerified: false,
     };
-    // This 'setDoc' is now allowed by our new security rules
     await setDoc(userDocRef, newUserProfile);
     
-    // The onAuthStateChanged listener will handle setting the user state and redirection
     toast({ 
       title: "Account Created!", 
       description: "You have been successfully signed up.",
       variant: "default",
     });
     router.push('/');
+  };
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      toast({ title: "Signed In", description: "Successfully signed in with Google." });
+      router.push('/');
+    } catch (error: any) {
+      console.error("Google sign-in error", error);
+      toast({ title: "Sign-in Failed", description: error.message, variant: "destructive" });
+    }
   };
 
   const signOutUser = async () => {
@@ -140,12 +160,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await setDoc(userDocRef, updatedDetails, { merge: true });
     setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
   };
-  
-  const addAccountRedirect = () => {
-      signOut().then(() => {
-          router.push('/signup');
-      });
-  }
 
   if (loading && !isAuthPage(pathname)) {
      return (
@@ -163,9 +177,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       signInWithEmail, 
       signUpWithEmail, 
+      signInWithGoogle,
       signOutUser, 
       updateUserProfile,
-      addAccountRedirect,
     }}>
       {children}
     </AuthContext.Provider>

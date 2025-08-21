@@ -38,7 +38,7 @@ const GoogleIcon = () => (
 
 
 export default function SignInPage() {
-  const { signInWithEmail, loading: authLoading } = useAuth();
+  const { signInWithEmail, signInWithGoogle, loading: authLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
@@ -71,8 +71,13 @@ export default function SignInPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setIsSubmitting(true);
-    alert("Google Sign-In needs to be configured in your Firebase project console first.");
-    setIsSubmitting(false);
+    try {
+      await signInWithGoogle();
+    } catch (e: any) {
+      setError(e.message || "Failed to sign in with Google.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   
   const handleTestConnection = async () => {

@@ -12,8 +12,14 @@ const firebaseConfig: FirebaseOptions = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID, // Optional: if you use it
 };
+
+// Conditionally add measurementId only if it's available.
+// This makes Google Analytics optional and prevents errors if it's not set up.
+if (process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID) {
+    firebaseConfig.measurementId = process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID;
+}
+
 
 // Validate that all required Firebase config values are present.
 // This provides a more helpful error message than the generic Firebase one.

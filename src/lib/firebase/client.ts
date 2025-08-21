@@ -15,26 +15,31 @@ const firebaseConfig: FirebaseOptions = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID, // Optional: if you use it
 };
 
-// Validate that all required Firebase config values are present
-if (
-  !firebaseConfig.apiKey ||
-  !firebaseConfig.authDomain ||
-  !firebaseConfig.projectId
-) {
-  // This error will be thrown if the environment variables are not set.
-  // It's more informative than the generic Firebase error.
+// Validate that all required Firebase config values are present.
+// This provides a more helpful error message than the generic Firebase one.
+if (!firebaseConfig.apiKey || !firebaseConfig.authDomain || !firebaseConfig.projectId) {
   throw new Error(
     "Firebase configuration is missing or invalid. Please ensure you have a '.env.local' file in the root of your project with all the required NEXT_PUBLIC_FIREBASE_* variables. Refer to '.env.example' for the required variables. After creating or updating the .env.local file, you MUST restart your development server."
   );
 }
 
+
 // Initialize Firebase
 let app;
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig);
-} else {
-  app = getApp();
+try {
+  if (!getApps().length) {
+    app = initializeApp(firebaseConfig);
+  } else {
+    app = getApp();
+  }
+} catch (error: any) {
+    // Catch specific initialization errors to provide better feedback.
+    console.error("Firebase initialization failed:", error);
+    throw new Error(
+        `Failed to initialize Firebase. The most common cause is an invalid 'apiKey' or other configuration values in your .env.local file. Please double-check your credentials and restart the server. Original error: ${error.message}`
+    );
 }
+
 
 const auth = getAuth(app);
 const db = getFirestore(app);

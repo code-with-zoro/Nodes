@@ -80,7 +80,6 @@ export const mockUsers: User[] = [
   }
 ];
 
-export const mockCurrentUser: User = mockUsers[0]; // This might be overridden by AuthProvider's dummy auth
 const friendUser = mockUsers[1];
 const otherUser = mockUsers[2];
 const anotherUser = mockUsers[3];
@@ -163,7 +162,7 @@ export let mockPosts: Post[] = [
   }
 ];
 
-export function addMockPost(newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount'>) {
+export function addMockPost(newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount' | 'comments'>) {
   const finalNewPost: Post = {
     ...newPostData,
     id: `post-${Date.now()}`,
@@ -527,4 +526,3 @@ export const mockAppUpdates: AppUpdate[] = [
     tags: ['Community', 'Admin'],
   },
 ];
-

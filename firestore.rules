@@ -4,47 +4,52 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users Collection
-    // - Allow anyone to read user profiles for public visibility.
-    // - A user can only create their own profile document.
-    // - A user can only update their own profile data.
-    // - Disallow deletion of user profiles for safety.
+    // USERS
+    // A user can only be created if the new user's ID matches their auth token's UID.
+    // This securely allows the signup flow to create the user profile document.
+    // Any authenticated user can read profiles (common for social apps).
+    // A user can only update their own profile.
     match /users/{userId} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create: if request.auth.uid == userId;
       allow update: if request.auth.uid == userId;
-      allow delete: if false; 
+      allow delete: if false; // Protect against accidental deletion
     }
 
-    // Posts Collection
-    // - Allow authenticated users to read and create posts.
-    // - Allow the author of a post to update or delete it.
-    match /posts/{postId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth.uid == resource.data.userId;
+    // CHATS
+    // Users can only create chats where they are a participant.
+    // Users can only read/write (send messages) to chats they are a participant in.
+    match /chats/{chatId} {
+      allow read, update: if request.auth.uid in resource.data.participantIds;
+      allow create: if request.auth.uid in request.resource.data.participantIds;
 
-      // Comments Subcollection
-      // - Allow authenticated users to read and create comments.
-      // - Allow the author of a comment to delete it.
-      match /comments/{commentId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null;
-        allow delete: if request.auth.uid == resource.data.userId;
+      // MESSAGES (Subcollection of Chats)
+      // Users can only read/write messages in chats they are a participant in.
+      // Users can only create messages as themselves.
+      match /messages/{messageId} {
+        allow read: if get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]);
+        allow create: if get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid])
+                      && request.resource.data.senderId == request.auth.uid;
       }
     }
 
-    // Chats Collection
-    // - Users can only read/write chats they are a participant of.
-    match /chats/{chatId} {
-      allow read, update, delete: if request.auth.uid in resource.data.participantIds;
-      allow create: if request.auth.uid in request.resource.data.participantIds;
+    // POSTS
+    // Any authenticated user can read all posts.
+    // Users can only create posts as themselves.
+    // Users can only update/delete their own posts.
+    match /posts/{postId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth.uid == request.resource.data.userId;
+      allow update, delete: if request.auth.uid == resource.data.userId;
 
-      // Messages Subcollection
-      // - Users can only read/write messages in chats they are a participant of.
-      match /messages/{messageId} {
-        allow read, create: if get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid]);
-        allow update, delete: if false; // Disallow editing/deleting messages for now
+      // COMMENTS (Subcollection of Posts)
+      // Any authenticated user can read comments.
+      // Users can only create comments as themselves.
+      // Users can only delete their own comments.
+      match /comments/{commentId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth.uid == request.resource.data.userId;
+        allow delete: if request.auth.uid == resource.data.userId;
       }
     }
   }

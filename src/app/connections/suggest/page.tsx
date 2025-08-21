@@ -6,13 +6,16 @@ import { ConnectionSuggestionForm } from '@/components/connections/connection-su
 import { SuggestedProfileItem } from '@/components/connections/suggested-profile-item';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { mockCurrentUser } from '@/lib/mock-data';
+import { useAuth } from '@/components/auth/auth-provider';
 import { suggestConnections } from '@/ai/flows/suggest-connections';
 import type { SuggestConnectionsInput, SuggestConnectionsOutput } from '@/ai/flows/suggest-connections';
-import { Lightbulb, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Lightbulb, AlertTriangle, CheckCircle2, UserCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function SuggestConnectionsPage() {
+  const { user: currentUser, loading: authLoading } = useAuth();
   const [suggestions, setSuggestions] = useState<SuggestConnectionsOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +35,39 @@ export default function SuggestConnectionsPage() {
     }
   };
 
+  if (authLoading) {
+    return (
+        <div className="max-w-3xl mx-auto">
+            <Skeleton className="h-9 w-1/2 mb-8" />
+            <Card className="shadow-md">
+                <CardHeader>
+                    <Skeleton className="h-6 w-3/4 mb-2" />
+                    <Skeleton className="h-4 w-full" />
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-6">
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-32" />
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    )
+  }
+
+  if (!currentUser) {
+    return (
+        <div className="text-center p-10 flex flex-col items-center gap-4">
+            <UserCircle className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+            <p className="text-lg text-muted-foreground">Please sign in to get AI-powered connection suggestions.</p>
+            <Button asChild>
+                <Link href="/signin">Sign In</Link>
+            </Button>
+        </div>
+     );
+  }
+
   return (
     <div className="max-w-3xl mx-auto">
       <h1 className="text-3xl font-bold mb-8 text-foreground flex items-center gap-2">
@@ -47,7 +83,7 @@ export default function SuggestConnectionsPage() {
         </CardHeader>
         <CardContent>
           <ConnectionSuggestionForm 
-            currentUser={mockCurrentUser} 
+            currentUser={currentUser} 
             onSubmit={handleSubmit}
             isSubmitting={isLoading}
           />
@@ -103,4 +139,3 @@ export default function SuggestConnectionsPage() {
     </div>
   );
 }
-

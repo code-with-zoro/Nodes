@@ -36,8 +36,17 @@ export default function SettingsPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
-  const initialTab = searchParams.get('tab') || "profile";
-  const [activeTab, setActiveTab] = useState(initialTab);
+  
+  // Correctly read the initial tab from searchParams
+  const getInitialTab = () => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('tab') || 'profile';
+    }
+    return 'profile';
+  };
+  
+  const [activeTab, setActiveTab] = useState(getInitialTab);
 
   useEffect(() => {
     if (user) {
@@ -57,7 +66,7 @@ export default function SettingsPage() {
     router.push(`/settings?tab=${value}`, { scroll: false });
   };
 
-  if (authLoading || (!currentUser && initialTab !== 'verification')) {
+  if (authLoading && !currentUser) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center mb-8">

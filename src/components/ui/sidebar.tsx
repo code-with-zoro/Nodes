@@ -98,7 +98,7 @@ const SidebarProvider = React.forwardRef<
     }, [isMobile, setOpen, setOpenMobile])
 
     // Adds a keyboard shortcut to toggle the sidebar.
-    React.useEffect(() => {
+    React.useLayoutEffect(() => {
       const handleKeyDown = (event: KeyboardEvent) => {
         if (
           event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
@@ -544,10 +544,11 @@ const sidebarMenuButtonVariants = cva(
 
 const SidebarMenuButton = React.forwardRef<
   HTMLButtonElement,
-  React.ComponentProps<"button"> &
-    VariantProps<typeof sidebarMenuButtonVariants> & {
+  Omit<React.ComponentProps<"button">, "size"> &
+    Omit<VariantProps<typeof sidebarMenuButtonVariants>, "size"> & {
     asChild?: boolean
     isActive?: boolean
+    size?: "default" | "sm" | "lg"
     tooltip?: string | React.ComponentProps<typeof TooltipContent>
   }
 >(

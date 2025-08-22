@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, use } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function ChatPage() {
   const router = useRouter();
-  const params = useParams();
+  const params = use(useParams());
   const chatId = params.chatId as string;
   const { user: currentUser } = useAuth();
   const { toast } = useToast();

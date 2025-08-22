@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, use } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth } from '@/components/auth/auth-provider';
@@ -34,16 +34,11 @@ function SettingsContentSkeleton() {
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const searchParams = useSearchParams();
+  const searchParams = use(useSearchParams());
   const router = useRouter();
   
-  // Correctly read the initial tab from searchParams
   const getInitialTab = () => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('tab') || 'profile';
-    }
-    return 'profile';
+    return searchParams.get('tab') || 'profile';
   };
   
   const [activeTab, setActiveTab] = useState(getInitialTab);

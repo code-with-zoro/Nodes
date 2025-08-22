@@ -2,88 +2,7 @@
 import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react';
 
-export const mockUsers: User[] = [
-  {
-    id: 'user1',
-    name: 'Alice Wonderland',
-    email: 'alice@example.com',
-    avatarUrl: 'https://picsum.photos/seed/alice/200/200',
-    backgroundUrl: 'https://picsum.photos/seed/alice-bg/800/300',
-    domain: 'Computer Science',
-    stream: 'Software Engineering',
-    interests: ['AI', 'Web Development', 'Hiking'],
-    radiusPreference: 10,
-    bio: 'Aspiring full-stack developer. Love building cool stuff and exploring nature.',
-    location: { latitude: 34.0522, longitude: -118.2437 },
-    joinedDate: new Date(2023, 0, 15).toISOString(),
-    isVerified: true,
-  },
-  {
-    id: 'user2',
-    name: 'Bob The Builder',
-    email: 'bob@example.com',
-    avatarUrl: 'https://picsum.photos/seed/bob/200/200',
-    backgroundUrl: 'https://picsum.photos/seed/bob-bg/800/300',
-    domain: 'Mechanical Engineering',
-    stream: 'Robotics',
-    interests: ['Robotics', '3D Printing', 'DIY Projects'],
-    radiusPreference: 5,
-    bio: 'Building the future, one robot at a time. Keen on collaborating on innovative projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 },
-    joinedDate: new Date(2023, 1, 20).toISOString(),
-    isVerified: false,
-  },
-  {
-    id: 'user3',
-    name: 'Charlie Brown',
-    email: 'charlie@example.com',
-    avatarUrl: 'https://picsum.photos/seed/charlie/200/200',
-    backgroundUrl: 'https://picsum.photos/seed/charlie-bg/800/300',
-    domain: 'Arts & Humanities',
-    stream: 'Creative Writing',
-    interests: ['Poetry', 'Short Stories', 'Philosophy'],
-    radiusPreference: 20,
-    bio: 'Weaving words into worlds. Always looking for inspiration and fellow storytellers.',
-    location: { latitude: 34.1522, longitude: -118.3437 },
-    joinedDate: new Date(2023, 2, 10).toISOString(),
-    isVerified: true,
-  },
-  {
-    id: 'user4',
-    name: 'Diana Prince',
-    email: 'diana@example.com',
-    avatarUrl: 'https://picsum.photos/seed/diana/200/200',
-    backgroundUrl: 'https://picsum.photos/seed/diana-bg/800/300',
-    domain: 'Business',
-    stream: 'Marketing',
-    interests: ['Digital Marketing', 'Social Media Strategy', 'Branding'],
-    radiusPreference: 15,
-    bio: 'Passionate about creating impactful marketing campaigns. Let\'s connect and grow!',
-    location: { latitude: 34.0022, longitude: -118.1437 },
-    joinedDate: new Date(2023, 3, 5).toISOString(),
-    isVerified: false,
-  },
-  {
-    id: 'user5',
-    name: 'Edward Scissorhands',
-    email: 'edward@example.com',
-    avatarUrl: 'https://picsum.photos/seed/edward/200/200',
-    backgroundUrl: 'https://picsum.photos/seed/edward-bg/800/300',
-    domain: 'Fine Arts',
-    stream: 'Sculpture',
-    interests: ['Topiary', 'Ice Sculpting', 'Gothic Art'],
-    radiusPreference: 8,
-    bio: 'Creating beauty with a delicate touch. Interested in collaborative art projects.',
-    location: { latitude: 34.0522, longitude: -118.2437 },
-    joinedDate: new Date(2023, 4, 12).toISOString(),
-    isVerified: true,
-  }
-];
-
-const friendUser = mockUsers[1];
-const otherUser = mockUsers[2];
-const anotherUser = mockUsers[3];
-const yetAnotherUser = mockUsers[4];
+export const mockUsers: User[] = [];
 
 export let mockPosts: Post[] = [];
 
@@ -114,72 +33,13 @@ export function deleteMockPostById(postId: string) {
 // ---- END CHAT MOCK DATA ----
 
 
-export const mockNotifications: Notification[] = [
-  {
-    id: 'notif1',
-    actor: friendUser,
-    message: `liked your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
-    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    isRead: false,
-    category: 'friend_activity',
-    icon: ThumbsUp,
-  },
-  {
-    id: 'notif2',
-    actor: otherUser,
-    message: `started following you.`,
-    targetLink: `/user/${otherUser.id}`,
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    isRead: true,
-    category: 'general',
-    icon: UserPlus,
-  },
-  {
-    id: 'notif3',
-    actor: friendUser,
-    message: `commented: "Great insights!" on your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 25) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
-    timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-    isRead: false,
-    category: 'friend_activity',
-    icon: MessageCircle,
-  },
-  {
-    id: 'notif4',
-    actor: anotherUser,
-    message: `liked your post: "${mockPosts.find(p=>p.userId === mockUsers[0].id)?.content?.substring(0, 30) ?? "your post"}..."`,
-    targetLink: `/post/${mockPosts.find(p=>p.userId === mockUsers[0].id)?.id ?? 'default-post-id'}`,
-    timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
-    isRead: true,
-    category: 'general',
-    icon: ThumbsUp,
-  },
-  {
-    id: 'notif5',
-    actor: { id: 'system', name: 'Nodes', avatarUrl: 'https://placehold.co/200x200.png', email: 'system@nodes.app' },
-    message: `Happy Anniversary! You've been with us for 1 year.`,
-    timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    isRead: true,
-    category: 'system_message',
-    icon: Gift,
-  },
-   {
-    id: 'notif6',
-    actor: yetAnotherUser,
-    message: `sent you a friend request.`,
-    targetLink: `/user/${yetAnotherUser.id}`,
-    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    isRead: false,
-    category: 'general',
-    icon: UserPlus,
-  },
-];
+export const mockNotifications: Notification[] = [];
+
 
 export let mockCommunities: Community[] = [
   {
     id: 'comm1',
-    creatorId: mockUsers[0].id,
+    creatorId: 'user1',
     name: 'AI Innovators Hub',
     description: 'A place for students passionate about Artificial Intelligence and Machine Learning to connect, share projects, and discuss the latest advancements.',
     memberCount: 125,
@@ -189,7 +49,7 @@ export let mockCommunities: Community[] = [
   },
   {
     id: 'comm2',
-    creatorId: mockUsers[1].id,
+    creatorId: 'user2',
     name: 'Web Dev Wizards',
     description: 'Join fellow web development enthusiasts to learn, collaborate on projects, and explore new frameworks and technologies.',
     memberCount: 210,
@@ -199,7 +59,7 @@ export let mockCommunities: Community[] = [
   },
   {
     id: 'comm3',
-    creatorId: mockUsers[0].id,
+    creatorId: 'user1',
     name: 'Robotics & Automation Society',
     description: 'For students interested in robotics, automation, and mechatronics. Share your builds, get help, and find teammates.',
     memberCount: 95,
@@ -209,7 +69,7 @@ export let mockCommunities: Community[] = [
   },
   {
     id: 'comm4',
-    creatorId: mockUsers[2].id,
+    creatorId: 'user3',
     name: 'Creative Writers Corner',
     description: 'A supportive community for aspiring and established student writers. Share your work, get feedback, and participate in writing challenges.',
     memberCount: 150,
@@ -229,14 +89,14 @@ export function addMockCommunity(newCommunity: Community) {
 export let mockMeetups: Meetup[] = [
   {
     id: 'meetup1',
-    creatorId: mockUsers[0].id,
+    creatorId: 'user1',
     name: 'Tech Talk: Future of AI',
     description: 'Join us for an insightful discussion on the future trends in Artificial Intelligence and its impact on various industries. Network with experts and enthusiasts.',
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     time: '6:00 PM - 8:00 PM',
     location: 'Online via Zoom',
     isOnline: true,
-    organizer: {id: mockUsers[0].id, name: mockUsers[0].name, avatarUrl: mockUsers[0].avatarUrl},
+    organizer: {id: 'user1', name: 'Alice', avatarUrl: 'https://placehold.co/40x40.png'},
     tags: ['AI', 'Tech Talk', 'Future Tech', 'Networking'],
     attendeeCount: 75,
     imageUrl: 'https://placehold.co/400x200.png',
@@ -244,14 +104,14 @@ export let mockMeetups: Meetup[] = [
   },
   {
     id: 'meetup2',
-    creatorId: mockUsers[1].id,
+    creatorId: 'user2',
     name: 'Indie Game Dev Showcase',
     description: 'Local indie game developers gather to showcase their latest projects, share experiences, and collaborate. Pizza and refreshments provided!',
     date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
     time: '2:00 PM - 5:00 PM',
     location: 'Community Hall, Downtown',
     isOnline: false,
-    organizer: {id: mockUsers[1].id, name: mockUsers[1].name, avatarUrl: mockUsers[1].avatarUrl},
+    organizer: {id: 'user2', name: 'Bob', avatarUrl: 'https://placehold.co/40x40.png'},
     tags: ['Game Dev', 'Indie Games', 'Showcase', 'Networking'],
     attendeeCount: 40,
     imageUrl: 'https://placehold.co/400x200.png',
@@ -259,14 +119,14 @@ export let mockMeetups: Meetup[] = [
   },
   {
     id: 'meetup3',
-    creatorId: mockUsers[2].id,
+    creatorId: 'user3',
     name: 'Creative Writing Workshop',
     description: 'Unlock your storytelling potential in this interactive workshop. We\'ll cover character development, plot structuring, and more. All levels welcome.',
     date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
     time: '10:00 AM - 1:00 PM',
     location: 'University Library, Room 3B',
     isOnline: false,
-    organizer: {id: mockUsers[2].id, name: mockUsers[2].name, avatarUrl: mockUsers[2].avatarUrl},
+    organizer: {id: 'user3', name: 'Charlie', avatarUrl: 'https://placehold.co/40x40.png'},
     tags: ['Writing', 'Workshop', 'Creative Writing', 'Storytelling'],
     attendeeCount: 25,
     imageUrl: 'https://placehold.co/400x200.png',
@@ -357,48 +217,12 @@ export const mockStudyQuestions: StudyQuestion[] = [
   },
 ];
 
-export const mockLeaderboardData: LeaderboardEntry[] = [
-  { userId: 'user1', userName: 'Alice Wonderland', avatarUrl: 'https://picsum.photos/seed/alice/200/200', score: 150, participation: 20 },
-  { userId: 'user2', userName: 'Bob The Builder', avatarUrl: 'https://picsum.photos/seed/bob/200/200', score: 120, participation: 18 },
-  { userId: 'user3', userName: 'Charlie Brown', avatarUrl: 'https://picsum.photos/seed/charlie/200/200', score: 100, participation: 15 },
-  { userId: 'user4', userName: 'Diana Prince', avatarUrl: 'https://picsum.photos/seed/diana/200/200', score: 90, participation: 22 },
-  { userId: 'user5', userName: 'Edward Scissorhands', avatarUrl: 'https://picsum.photos/seed/edward/200/200', score: 80, participation: 12 },
-];
+export const mockLeaderboardData: LeaderboardEntry[] = [];
 
 export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
-  'dsa-q1': [
-    {
-      id: 'sqc-dsa-q1-1',
-      postId: 'dsa-q1',
-      userId: 'user2',
-      userName: 'Bob The Builder',
-      userAvatarUrl: mockUsers[1].avatarUrl,
-      content: 'Great question! Always get this mixed up with O(n).',
-      timestamp: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-    },
-  ],
-  'webdev-q1': [
-    {
-      id: 'sqc-webdev-q1-1',
-      postId: 'webdev-q1',
-      userId: 'user1',
-      userName: 'Alice Wonderland',
-      userAvatarUrl: mockUsers[0].avatarUrl,
-      content: 'Good explanation! This trips up a lot of beginners.',
-      timestamp: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-    }
-  ],
-  'ca-q1': [
-     {
-      id: 'sqc-ca-q1-1',
-      postId: 'ca-q1',
-      userId: 'user4',
-      userName: 'Diana Prince',
-      userAvatarUrl: mockUsers[3].avatarUrl,
-      content: 'Fundamental concept! This is the bedrock of accounting.',
-      timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-    },
-  ]
+  'dsa-q1': [],
+  'webdev-q1': [],
+  'ca-q1': []
 };
 
 export const mockAppUpdates: AppUpdate[] = [

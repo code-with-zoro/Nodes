@@ -14,7 +14,7 @@ import { CalendarPlus, Image as ImageIcon, Tag, PlusCircle, MapPin, Tv2, ClockIc
 import type { Meetup } from "@/types";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { addMockMeetup, mockCurrentUser } from "@/lib/mock-data"; // Assuming mockCurrentUser can be used as organizer
+import { addMockMeetup } from "@/lib/mock-data"; 
 import { useRouter } from "next/navigation";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";

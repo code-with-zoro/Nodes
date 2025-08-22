@@ -10,7 +10,9 @@ import { Slider } from "@/components/ui/slider";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Filter, RotateCcw, Search } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
+import { useDebounceCallback } from "usehooks-ts";
+
 
 export const discoverFiltersSchema = z.object({
   searchTerm: z.string().optional(),
@@ -22,34 +24,37 @@ type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 interface DiscoverFiltersProps {
   onFilterChange: (filters: DiscoverFiltersValues) => void;
+  initialValues?: Partial<DiscoverFiltersValues>;
 }
 
-export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
+export function DiscoverFilters({ onFilterChange, initialValues }: DiscoverFiltersProps) {
   const form = useForm<DiscoverFiltersValues>({
     resolver: zodResolver(discoverFiltersSchema),
     defaultValues: {
-      searchTerm: "",
-      domain: "",
-      radius: 10,
+      searchTerm: initialValues?.searchTerm || "",
+      domain: initialValues?.domain || "",
+      radius: initialValues?.radius || 10,
     },
   });
 
-  const watchedValues = form.watch();
+  const debounced = useDebounceCallback(onFilterChange, 500);
 
   useEffect(() => {
-    onFilterChange(watchedValues);
-  }, [watchedValues, onFilterChange]);
-
+    const subscription = form.watch((value) => {
+      debounced(value as DiscoverFiltersValues);
+    });
+    return () => subscription.unsubscribe();
+  }, [form, debounced]);
 
   const onSubmit = (values: DiscoverFiltersValues) => {
-    // This is now effectively handled by the useEffect above,
-    // but we can keep it for explicit form submission if needed.
     onFilterChange(values);
+    debounced.cancel();
   };
 
   const handleReset = () => {
-    form.reset();
+    form.reset({ searchTerm: "", domain: "", radius: 10 });
     onFilterChange(form.getValues());
+    debounced.cancel();
   }
 
   return (

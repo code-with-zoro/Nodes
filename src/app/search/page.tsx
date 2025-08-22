@@ -85,8 +85,8 @@ export default function SearchPage() {
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
   const [isLoadingMeetups, setIsLoadingMeetups] = useState(true);
   
-  const [debouncedFilters, setDebouncedFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
-  const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
+  const [filters, setFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
 
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("students");
@@ -104,25 +104,15 @@ export default function SearchPage() {
   useEffect(() => {
     fetchBlockedIds();
   }, [fetchBlockedIds]);
-  
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedFilters(currentFilters);
-    }, 500); // 500ms debounce delay
 
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [currentFilters]);
-
-  const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
+  const fetchUsers = useCallback(async (filtersToUse: DiscoverFiltersValues) => {
     setIsLoadingUsers(true);
     let currentBlockedIds = blockedIds;
      if (currentUser) { 
         const blockedKey = `blockedUsers_${currentUser.id}`;
         currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
     }
-    const fetchedUsers = await getSearchedUsers(filters, currentUser?.id, currentBlockedIds);
+    const fetchedUsers = await getSearchedUsers(filtersToUse, currentUser?.id, currentBlockedIds);
     setUsers(fetchedUsers);
     setIsLoadingUsers(false);
   }, [currentUser?.id, blockedIds]); 
@@ -146,17 +136,17 @@ export default function SearchPage() {
 
   useEffect(() => {
     if (activeTab === "students") {
-      fetchUsers(debouncedFilters);
+      fetchUsers(filters);
     } else if (activeTab === "communities") {
       fetchCommunitiesData();
     } else if (activeTab === "meetups") {
       fetchMeetupsData();
     }
-  }, [activeTab, fetchUsers, debouncedFilters, fetchCommunitiesData, fetchMeetupsData]); 
+  }, [activeTab, filters, fetchUsers, fetchCommunitiesData, fetchMeetupsData]); 
 
-  const handleFilterChange = (filters: DiscoverFiltersValues) => {
-    setCurrentFilters(filters);
-  };
+  const handleFilterChange = useCallback((newFilters: DiscoverFiltersValues) => {
+    setFilters(newFilters);
+  }, []);
   
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -183,6 +173,20 @@ export default function SearchPage() {
     };
   }, [currentUser, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
 
+  const isLoading = isLoadingUsers || isLoadingCommunities || isLoadingMeetups;
+  useEffect(() => {
+    if (isLoading) {
+      const timer = setTimeout(() => {
+        if (isLoading) {
+          setShowLoadingUI(true);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoading]);
+
 
   return (
     <div className="container mx-auto">
@@ -207,9 +211,9 @@ export default function SearchPage() {
         </TabsList>
 
         <TabsContent value="students">
-          <DiscoverFilters onFilterChange={handleFilterChange} />
+          <DiscoverFilters onFilterChange={handleFilterChange} initialValues={filters}/>
           <section id="students-section" className="mt-8">
-            {isLoadingUsers ? (
+            {showLoadingUI ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <UserCardSkeleton key={`user-skel-${i}`} />
@@ -237,7 +241,7 @@ export default function SearchPage() {
 
         <TabsContent value="communities">
           <section id="communities-section" className="mt-8">
-            {isLoadingCommunities ? (
+            {showLoadingUI ? (
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`comm-skel-${i}`} />
@@ -265,7 +269,7 @@ export default function SearchPage() {
 
         <TabsContent value="meetups">
           <section id="meetups-section" className="mt-8">
-           {isLoadingMeetups ? (
+           {showLoadingUI ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`meetup-skel-${i}`} />

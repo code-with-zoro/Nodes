@@ -38,7 +38,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
     resolver: zodResolver(connectionFormSchema),
     defaultValues: {
       profileSummary: defaultProfileSummary.substring(0, 1000),
-      radiusPreferences: currentUser.radiusPreference,
+      radiusPreferences: currentUser.radiusPreference || 10,
       targetInterests: "",
       targetDomain: undefined, // Changed default from "" to undefined
     },
@@ -125,7 +125,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
               <FormLabel>Preferred Connection Radius: {value} km</FormLabel>
               <FormControl>
                 <Slider
-                  value={[value || 10]}
+                  value={[value]}
                   max={100}
                   min={1}
                   step={1}

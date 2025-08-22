@@ -1,12 +1,16 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Allow read and write access for all authenticated users.
-    // WARNING: This is not secure for production.
-    // TODO: Implement fine-grained security rules before going live.
+    // Default security: Disallow all reads and writes by default.
+    // You should define more granular rules based on your application's needs.
+    // For example, allowing users to write to their own folder:
+    // match /users/{userId}/{allPaths=**} {
+    //   allow read, write: if request.auth != null && request.auth.uid == userId;
+    // }
     match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
   }
 }

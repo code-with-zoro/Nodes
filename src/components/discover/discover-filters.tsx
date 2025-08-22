@@ -99,7 +99,7 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
                     <FormLabel className="text-xs font-medium text-muted-foreground">Radius: {value || 10} km</FormLabel>
                     <FormControl>
                       <Slider
-                        defaultValue={[value || 10]}
+                        value={[value || 10]}
                         max={100}
                         min={1}
                         step={1}

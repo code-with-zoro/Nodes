@@ -41,6 +41,7 @@ export default function UserProfilePage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isTargetUserBlockedByCurrentUser, setIsTargetUserBlockedByCurrentUser] = useState(false);
 
@@ -128,8 +129,21 @@ export default function UserProfilePage() {
     }
   }, [user, isTargetUserBlockedByCurrentUser, fetchUserPostsData]);
 
+  useEffect(() => {
+    if (isLoadingUser || isLoadingPosts) {
+      const timer = setTimeout(() => {
+        if (isLoadingUser || isLoadingPosts) {
+            setShowLoadingUI(true);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoadingUser, isLoadingPosts]);
 
-  if (isLoadingUser) {
+
+  if (showLoadingUI) {
     return (
       <div className="max-w-2xl mx-auto py-8">
         <div className="flex items-center mb-6">

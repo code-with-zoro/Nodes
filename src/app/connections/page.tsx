@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockUsers } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +15,7 @@ export default function ConnectionsPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const [connectedFriends, setConnectedFriends] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
 
   useEffect(() => {
     if (authLoading) {
@@ -31,21 +31,28 @@ export default function ConnectionsPage() {
     setIsLoading(true);
     setTimeout(() => {
       const friendIds = new Set<string>();
-      // This logic is now a placeholder as mockChats was removed.
-      // In a real app, this would fetch connections from Firestore.
-      // For demo, let's assume user1 is friends with user2 and user3
-      // if (currentUser.id === 'user1') {
-      //   friendIds.add('user2');
-      //   friendIds.add('user3');
-      // }
-
-      const friendsDetails = mockUsers.filter(user => friendIds.has(user.id));
+      // This logic is now a placeholder. In a real app, this would fetch connections from Firestore.
+      const friendsDetails: User[] = [];
       setConnectedFriends(friendsDetails);
       setIsLoading(false);
     }, 500);
   }, [currentUser, authLoading]);
 
-  if (isLoading) {
+  useEffect(() => {
+    if (isLoading) {
+      const timer = setTimeout(() => {
+        if (isLoading) { // Check again in case loading finished quickly
+            setShowLoadingUI(true);
+        }
+      }, 300); // 300ms delay
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoading]);
+
+
+  if (showLoadingUI) {
     return (
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">

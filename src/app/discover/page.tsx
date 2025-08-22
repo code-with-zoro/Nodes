@@ -7,28 +7,13 @@ import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockPosts } from '@/lib/mock-data'; // Reverted to mock data, mockChats removed
 
 async function getDiscoverablePosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
+  // In a real app, this would be a Firestore query.
+  // For now, this is a placeholder as post data isn't in Firestore yet.
   return new Promise((resolve) => {
     setTimeout(() => {
-      let discoverPosts = [...mockPosts];
-
-      if (currentUserId) {
-        discoverPosts = discoverPosts.filter(post => post.userId !== currentUserId);
-      }
-
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
-      }
-
-      // Removed mockChats based friend filtering as mockChats is no longer available
-      // In a real app with Firestore connections, this would be a Firestore query
-      // to get connection IDs and filter posts accordingly.
-      // For now, discover might show posts from users who would have been friends.
-
-      discoverPosts = discoverPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-      resolve(discoverPosts);
+      resolve([]);
     }, 700);
   });
 }
@@ -37,6 +22,7 @@ export default function DiscoverPage() {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
   const fetchBlockedIds = useCallback(() => {
@@ -70,6 +56,19 @@ export default function DiscoverPage() {
   }, [fetchPosts]);
 
   useEffect(() => {
+    if (isLoading) {
+      const timer = setTimeout(() => {
+        if (isLoading) {
+          setShowLoadingUI(true);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoading]);
+
+  useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
         fetchBlockedIds();
@@ -89,7 +88,7 @@ export default function DiscoverPage() {
         Discover Posts
       </h1>
 
-      {isLoading ? (
+      {showLoadingUI ? (
         <div className="max-w-2xl mx-auto space-y-6">
           {[...Array(3)].map((_, i) => (
             <PostCardSkeleton key={i} />

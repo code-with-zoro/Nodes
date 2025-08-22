@@ -12,7 +12,6 @@ import { Search as SearchIcon, Users2 as CommunitiesIcon, Users as StudentsIcon,
 import { useAuth } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { mockCommunities as allMockCommunities, mockMeetups as allMockMeetups } from '@/lib/mock-data'; 
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
@@ -25,17 +24,6 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
   const usersRef = collection(db, 'users');
   let usersQuery = query(usersRef);
 
-  // Basic search: case-insensitive prefix search on 'name'
-  // Note: This is a simple search. For robust, full-text search, a dedicated
-  // service like Algolia or Elasticsearch is recommended.
-  if (filters.searchTerm) {
-    const term = filters.searchTerm.toLowerCase();
-    // Firestore doesn't support case-insensitive queries directly.
-    // A common workaround is to store a lowercase version of the field.
-    // For this prototype, we'll fetch all and filter client-side, which is NOT scalable.
-    // For a better approach, we'd use a search service or more complex data modeling.
-  }
-  
   if (filters.domain) {
      usersQuery = query(usersQuery, where("domain", "==", filters.domain));
   }
@@ -46,20 +34,15 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     querySnapshot.forEach((doc) => {
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
-
-    // Client-side filtering (necessary for case-insensitive search and multiple-field filtering without composite indexes)
     
-    // Exclude current user
     if (currentUserId) {
       fetchedUsers = fetchedUsers.filter(u => u.id !== currentUserId);
     }
     
-    // Exclude blocked users
     if (blockedUserIds && blockedUserIds.length > 0) {
         fetchedUsers = fetchedUsers.filter(user => !blockedUserIds.includes(user.id));
     }
 
-    // Filter by search term (client-side for case-insensitivity)
     if (filters.searchTerm) {
         const searchTermLower = filters.searchTerm.toLowerCase();
         fetchedUsers = fetchedUsers.filter(user => 
@@ -70,7 +53,6 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
         );
     }
 
-    // Filter by radius preference
     if (filters.radius) {
         fetchedUsers = fetchedUsers.filter(user => user.radiusPreference <= filters.radius!);
     }
@@ -78,39 +60,18 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     return fetchedUsers;
   } catch (error) {
     console.error("Error fetching users from Firestore:", error);
-    return []; // Return empty array on error
+    return [];
   }
 }
 
-
 async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
-  const { mockCommunities } = await import('@/lib/mock-data');
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      if (typeof userRadiusPreference === 'number') {
-        resolve(mockCommunities.filter(community => 
-          community.requiredRadiusForDiscovery === undefined || community.requiredRadiusForDiscovery <= userRadiusPreference
-        ));
-      } else {
-        resolve(mockCommunities); 
-      }
-    }, 200);
-  });
+  // This would query Firestore in a real app
+  return new Promise((resolve) => setTimeout(() => resolve([]), 200));
 }
 
 async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
-  const { mockMeetups } = await import('@/lib/mock-data');
-   return new Promise((resolve) => {
-    setTimeout(() => {
-      if (typeof userRadiusPreference === 'number') {
-        resolve(mockMeetups.filter(meetup => 
-          meetup.requiredRadiusForDiscovery === undefined || meetup.requiredRadiusForDiscovery <= userRadiusPreference
-        ));
-      } else {
-        resolve(mockMeetups); 
-      }
-    }, 200);
-  });
+  // This would query Firestore in a real app
+  return new Promise((resolve) => setTimeout(() => resolve([]), 200));
 }
 
 
@@ -123,6 +84,8 @@ export default function SearchPage() {
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
   const [isLoadingMeetups, setIsLoadingMeetups] = useState(true);
+
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
 
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
@@ -186,9 +149,21 @@ export default function SearchPage() {
      if (activeTab === "students") {
       fetchUsers(filters); 
     }
-    // For communities and meetups, the filters in DiscoverFilters are not directly applied.
-    // Their filtering is based on currentUser.radiusPreference, re-fetched when tab changes.
   };
+
+  useEffect(() => {
+    const isLoading = isLoadingUsers || isLoadingCommunities || isLoadingMeetups;
+    if (isLoading) {
+      const timer = setTimeout(() => {
+        if (isLoadingUsers || isLoadingCommunities || isLoadingMeetups) {
+          setShowLoadingUI(true);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoadingUsers, isLoadingCommunities, isLoadingMeetups]);
   
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -241,7 +216,7 @@ export default function SearchPage() {
         <TabsContent value="students">
           <DiscoverFilters onFilterChange={handleFilterChange} />
           <section id="students-section" className="mt-8">
-            {isLoadingUsers ? (
+            {showLoadingUI && isLoadingUsers ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <UserCardSkeleton key={`user-skel-${i}`} />
@@ -269,7 +244,7 @@ export default function SearchPage() {
 
         <TabsContent value="communities">
           <section id="communities-section" className="mt-8">
-            {isLoadingCommunities ? (
+            {showLoadingUI && isLoadingCommunities ? (
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`comm-skel-${i}`} />
@@ -285,9 +260,9 @@ export default function SearchPage() {
               <Card className="shadow-sm border-dashed border-muted-foreground/30">
                 <CardContent className="p-10 text-center flex flex-col items-center">
                   <AlertTriangle className="mx-auto h-20 w-20 text-amber-500/70 mb-6" />
-                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Communities Nearby</h3>
+                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Communities Found</h3>
                   <p className="text-muted-foreground max-w-md">
-                    No communities currently match your radius preference, or none are available. Try updating your radius in your profile settings or check back later!
+                    No communities could be found. Try creating one!
                   </p>
                 </CardContent>
               </Card>
@@ -297,7 +272,7 @@ export default function SearchPage() {
 
         <TabsContent value="meetups">
           <section id="meetups-section" className="mt-8">
-           {isLoadingMeetups ? (
+           {showLoadingUI && isLoadingMeetups ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`meetup-skel-${i}`} />
@@ -313,9 +288,9 @@ export default function SearchPage() {
               <Card className="shadow-sm border-dashed border-muted-foreground/30">
                 <CardContent className="p-10 text-center flex flex-col items-center">
                   <AlertTriangle className="mx-auto h-20 w-20 text-amber-500/70 mb-6" />
-                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Meetups Nearby</h3>
+                  <h3 className="text-2xl font-semibold mb-2 text-foreground">No Meetups Found</h3>
                   <p className="text-muted-foreground max-w-md">
-                    No meetups currently match your radius preference, or none are scheduled. Consider expanding your radius preference in profile settings.
+                    No meetups are scheduled. Try creating one!
                   </p>
                 </CardContent>
               </Card>

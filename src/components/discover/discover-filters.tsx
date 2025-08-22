@@ -10,9 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Filter, RotateCcw, Search } from "lucide-react";
-import { useEffect, useCallback } from "react";
-import { useDebounceCallback } from "usehooks-ts";
-
+import { useEffect } from "react";
 
 export const discoverFiltersSchema = z.object({
   searchTerm: z.string().optional(),
@@ -37,24 +35,27 @@ export function DiscoverFilters({ onFilterChange, initialValues }: DiscoverFilte
     },
   });
 
-  const debounced = useDebounceCallback(onFilterChange, 500);
+  const watchedValues = form.watch();
 
   useEffect(() => {
-    const subscription = form.watch((value) => {
-      debounced(value as DiscoverFiltersValues);
-    });
-    return () => subscription.unsubscribe();
-  }, [form, debounced]);
+    const handler = setTimeout(() => {
+      onFilterChange(watchedValues);
+    }, 500);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [watchedValues, onFilterChange]);
+
 
   const onSubmit = (values: DiscoverFiltersValues) => {
     onFilterChange(values);
-    debounced.cancel();
   };
 
   const handleReset = () => {
-    form.reset({ searchTerm: "", domain: "", radius: 10 });
-    onFilterChange(form.getValues());
-    debounced.cancel();
+    const defaultVals = { searchTerm: "", domain: "", radius: 10 };
+    form.reset(defaultVals);
+    onFilterChange(defaultVals);
   }
 
   return (
@@ -73,7 +74,7 @@ export function DiscoverFilters({ onFilterChange, initialValues }: DiscoverFilte
                       <Input 
                         placeholder="Search by name, interest, domain..." 
                         {...field} 
-                        className="pl-10 text-base md:text-sm" // Ensure consistent text size
+                        className="pl-10 text-base md:text-sm"
                       />
                     </FormControl>
                   </div>
@@ -105,10 +106,10 @@ export function DiscoverFilters({ onFilterChange, initialValues }: DiscoverFilte
                     <FormControl>
                       <Slider
                         value={[value || 10]}
+                        onValueChange={(vals) => onChange(vals[0])}
                         max={100}
                         min={1}
                         step={1}
-                        onValueChange={(vals) => onChange(vals[0])}
                       />
                     </FormControl>
                     <FormMessage />

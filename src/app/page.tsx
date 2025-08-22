@@ -53,6 +53,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FeedTab>("everyone");
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const fetchBlockedIds = useCallback(() => {
     if (currentUser) {
@@ -99,8 +100,11 @@ export default function HomePage() {
       console.error("Error fetching posts:", error);
     } finally {
       setIsLoading(false);
+      if (isInitialLoad) {
+        setIsInitialLoad(false);
+      }
     }
-  }, [currentUser, blockedIds, activeTab]);
+  }, [currentUser, blockedIds, activeTab, isInitialLoad]);
 
   useEffect(() => {
     fetchPosts();
@@ -128,7 +132,7 @@ export default function HomePage() {
 
 
   const renderPosts = () => {
-    if (isLoading) {
+    if (isLoading && isInitialLoad) {
       return (
         <div className="space-y-6 mt-6">
           {[...Array(3)].map((_, i) => <PostCardSkeleton key={i} />)}
@@ -143,7 +147,7 @@ export default function HomePage() {
         </div>
       );
     }
-    if (posts.length === 0) {
+    if (posts.length === 0 && !isLoading) {
       let emptyMessage = "No posts to show in this feed yet.";
       let IconComponent = MessageSquareWarning;
       if (activeTab === "everyone") {

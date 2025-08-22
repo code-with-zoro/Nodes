@@ -50,6 +50,9 @@ export default function SignUpPage() {
   });
 
   useEffect(() => {
+    // If the user object becomes available, it means signup was successful.
+    // The AuthProvider will redirect away from auth pages, but we can push
+    // here to make it feel even faster.
     if(user) {
       router.push('/');
     }
@@ -61,6 +64,7 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       await signUpWithEmail(values.name, values.email, values.password);
+      // The useEffect above will handle the redirect on successful sign-up
     } catch (e: any) {
       let friendlyMessage = "An unexpected error occurred. Please check your Firestore security rules and .env.local file.";
       if (e.code === 'auth/email-already-in-use') {
@@ -79,6 +83,7 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       await signInWithGoogle();
+       // The useEffect above will handle the redirect on successful sign-in
     } catch (e: any) {
       setError(e.message || "Failed to sign up with Google.");
     } finally {
@@ -86,7 +91,8 @@ export default function SignUpPage() {
     }
   };
 
-  if(authLoading || user) {
+  // If AuthProvider is still loading its initial state, show a loading screen.
+  if(authLoading) {
       return (
          <div className="flex flex-col items-center justify-center min-h-screen bg-background">
             <p>Loading...</p>

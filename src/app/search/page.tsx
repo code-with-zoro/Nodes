@@ -15,44 +15,73 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mockCommunities as allMockCommunities, mockMeetups as allMockMeetups } from '@/lib/mock-data'; 
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
+import { db } from '@/lib/firebase/client';
+import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy } from "firebase/firestore";
+
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
-  const { mockUsers } = await import('@/lib/mock-data');
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      let filteredUsers = mockUsers.filter(u => u.id !== currentUserId ); 
+  const usersRef = collection(db, 'users');
+  let usersQuery = query(usersRef);
 
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
-      }
+  // Basic search: case-insensitive prefix search on 'name'
+  // Note: This is a simple search. For robust, full-text search, a dedicated
+  // service like Algolia or Elasticsearch is recommended.
+  if (filters.searchTerm) {
+    const term = filters.searchTerm.toLowerCase();
+    // Firestore doesn't support case-insensitive queries directly.
+    // A common workaround is to store a lowercase version of the field.
+    // For this prototype, we'll fetch all and filter client-side, which is NOT scalable.
+    // For a better approach, we'd use a search service or more complex data modeling.
+  }
+  
+  if (filters.domain) {
+     usersQuery = query(usersQuery, where("domain", "==", filters.domain));
+  }
 
-      if (filters.searchTerm) {
+  try {
+    const querySnapshot = await getDocs(usersQuery);
+    let fetchedUsers: User[] = [];
+    querySnapshot.forEach((doc) => {
+      fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
+    });
+
+    // Client-side filtering (necessary for case-insensitive search and multiple-field filtering without composite indexes)
+    
+    // Exclude current user
+    if (currentUserId) {
+      fetchedUsers = fetchedUsers.filter(u => u.id !== currentUserId);
+    }
+    
+    // Exclude blocked users
+    if (blockedUserIds && blockedUserIds.length > 0) {
+        fetchedUsers = fetchedUsers.filter(user => !blockedUserIds.includes(user.id));
+    }
+
+    // Filter by search term (client-side for case-insensitivity)
+    if (filters.searchTerm) {
         const searchTermLower = filters.searchTerm.toLowerCase();
-        filteredUsers = filteredUsers.filter(user => 
+        fetchedUsers = fetchedUsers.filter(user => 
           user.name.toLowerCase().includes(searchTermLower) ||
           user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
           (user.domain && user.domain.toLowerCase().includes(searchTermLower)) ||
           (user.stream && user.stream.toLowerCase().includes(searchTermLower))
         );
-      }
-      
-      if (filters.domain) {
-        const domainLower = filters.domain.toLowerCase();
-        filteredUsers = filteredUsers.filter(user => 
-          user.domain && user.domain.toLowerCase().includes(domainLower)
-        );
-      }
-      
-      if (filters.radius) {
-         filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
-      }
+    }
 
-      resolve(filteredUsers);
-    }, 300);
-  });
+    // Filter by radius preference
+    if (filters.radius) {
+        fetchedUsers = fetchedUsers.filter(user => user.radiusPreference <= filters.radius!);
+    }
+
+    return fetchedUsers;
+  } catch (error) {
+    console.error("Error fetching users from Firestore:", error);
+    return []; // Return empty array on error
+  }
 }
+
 
 async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
   const { mockCommunities } = await import('@/lib/mock-data');
@@ -344,3 +373,5 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
+
+    

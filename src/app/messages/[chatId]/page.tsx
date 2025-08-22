@@ -1,8 +1,8 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback, use } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -28,10 +28,9 @@ import {
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-export default function ChatPage() {
+export default function ChatPage({ params }: { params: { chatId: string } }) {
   const router = useRouter();
-  const params = use(useParams());
-  const chatId = params.chatId as string;
+  const chatId = params.chatId;
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
@@ -65,7 +64,7 @@ export default function ChatPage() {
     const chatDocRef = doc(db, 'chats', chatId);
 
     // Fetch chat details once
-    const unsubscribeChatDetails = getDoc(chatDocRef).then((docSnap) => {
+    getDoc(chatDocRef).then((docSnap) => {
       if (docSnap.exists()) {
         const chatData = docSnap.data() as Omit<Chat, 'id'>;
         const participants = chatData.participants.map(p => ({
@@ -118,8 +117,6 @@ export default function ChatPage() {
     });
 
     return () => {
-      // unsubscribeChatDetails is a promise, no direct unsubscribe method here.
-      // The effect cleanup will handle the message listener.
       unsubscribeMessages();
     };
   }, [chatId, currentUser, router, toast, attemptSetLoadingFalse]);
@@ -262,3 +259,5 @@ function ChatPageSkeleton() {
     </div>
   );
 }
+
+    

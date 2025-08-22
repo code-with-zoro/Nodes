@@ -1,8 +1,8 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback, use } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { PostCard } from '@/components/feed/post-card';
 import type { User, Post } from '@/types';
@@ -31,10 +31,9 @@ async function getUserPosts(userId: string): Promise<Post[]> {
   return Promise.resolve([]);
 }
 
-export default function UserProfilePage() {
+export default function UserProfilePage({ params }: { params: { userId: string } }) {
   const router = useRouter();
-  const params = use(useParams());
-  const userId = params.userId as string;
+  const userId = params.userId;
   const { user: currentUser } = useAuth();
 
   const [user, setUser] = useState<User | null>(null);
@@ -283,3 +282,5 @@ function PostCardSkeleton() {
     </div>
   );
 }
+
+    

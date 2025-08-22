@@ -54,10 +54,10 @@ const ChatListItemComponent = ({ chat, currentUserId }: ChatListItemProps) => {
             )}
           </div>
           {chat.lastMessage?.content && (
-             <p className="text-sm text-muted-foreground truncate">
+             <div className="text-sm text-muted-foreground truncate">
                 {chat.lastMessage.senderId === currentUserId ? "You: " : ""}
                 {chat.lastMessage.content}
-            </p>
+            </div>
           )}
         </div>
         {unreadMessages > 0 && (

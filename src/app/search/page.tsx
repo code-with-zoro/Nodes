@@ -1,7 +1,7 @@
 
 "use client"; 
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { DiscoverFilters } from '@/components/discover/discover-filters';
 import type { User, Community, Meetup } from '@/types';
@@ -84,10 +84,10 @@ export default function SearchPage() {
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
   const [isLoadingMeetups, setIsLoadingMeetups] = useState(true);
-
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
-
+  
+  const [debouncedFilters, setDebouncedFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
   const [currentFilters, setCurrentFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
+
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("students");
 
@@ -104,6 +104,16 @@ export default function SearchPage() {
   useEffect(() => {
     fetchBlockedIds();
   }, [fetchBlockedIds]);
+  
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedFilters(currentFilters);
+    }, 500); // 500ms debounce delay
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [currentFilters]);
 
   const fetchUsers = useCallback(async (filters: DiscoverFiltersValues) => {
     setIsLoadingUsers(true);
@@ -136,34 +146,17 @@ export default function SearchPage() {
 
   useEffect(() => {
     if (activeTab === "students") {
-      fetchUsers(currentFilters);
+      fetchUsers(debouncedFilters);
     } else if (activeTab === "communities") {
       fetchCommunitiesData();
     } else if (activeTab === "meetups") {
       fetchMeetupsData();
     }
-  }, [activeTab, fetchUsers, currentFilters, fetchCommunitiesData, fetchMeetupsData]); 
+  }, [activeTab, fetchUsers, debouncedFilters, fetchCommunitiesData, fetchMeetupsData]); 
 
   const handleFilterChange = (filters: DiscoverFiltersValues) => {
     setCurrentFilters(filters);
-     if (activeTab === "students") {
-      fetchUsers(filters); 
-    }
   };
-
-  useEffect(() => {
-    const isLoading = isLoadingUsers || isLoadingCommunities || isLoadingMeetups;
-    if (isLoading) {
-      const timer = setTimeout(() => {
-        if (isLoadingUsers || isLoadingCommunities || isLoadingMeetups) {
-          setShowLoadingUI(true);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoadingUsers, isLoadingCommunities, isLoadingMeetups]);
   
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -216,7 +209,7 @@ export default function SearchPage() {
         <TabsContent value="students">
           <DiscoverFilters onFilterChange={handleFilterChange} />
           <section id="students-section" className="mt-8">
-            {showLoadingUI && isLoadingUsers ? (
+            {isLoadingUsers ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <UserCardSkeleton key={`user-skel-${i}`} />
@@ -244,7 +237,7 @@ export default function SearchPage() {
 
         <TabsContent value="communities">
           <section id="communities-section" className="mt-8">
-            {showLoadingUI && isLoadingCommunities ? (
+            {isLoadingCommunities ? (
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`comm-skel-${i}`} />
@@ -272,7 +265,7 @@ export default function SearchPage() {
 
         <TabsContent value="meetups">
           <section id="meetups-section" className="mt-8">
-           {showLoadingUI && isLoadingMeetups ? (
+           {isLoadingMeetups ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`meetup-skel-${i}`} />
@@ -348,5 +341,3 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
-
-    

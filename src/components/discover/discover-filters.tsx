@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Filter, RotateCcw, Search } from "lucide-react";
+import { useEffect } from "react";
 
 export const discoverFiltersSchema = z.object({
   searchTerm: z.string().optional(),
@@ -33,7 +34,16 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
     },
   });
 
+  const watchedValues = form.watch();
+
+  useEffect(() => {
+    onFilterChange(watchedValues);
+  }, [watchedValues, onFilterChange]);
+
+
   const onSubmit = (values: DiscoverFiltersValues) => {
+    // This is now effectively handled by the useEffect above,
+    // but we can keep it for explicit form submission if needed.
     onFilterChange(values);
   };
 
@@ -117,4 +127,3 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
     </Card>
   );
 }
-

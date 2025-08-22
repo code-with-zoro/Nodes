@@ -43,9 +43,9 @@ const NotificationItemComponent = ({ notification }: NotificationItemProps) => {
         <AvatarFallback>{getInitials(notification.actor.name)}</AvatarFallback>
       </Avatar>
       <div className="flex-grow min-w-0">
-        <p className="text-sm">
+        <div className="text-sm">
           <strong className="font-semibold">{notification.actor.name}</strong> {notification.message}
-        </p>
+        </div>
         <div className="text-xs text-muted-foreground">
           {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
         </div>

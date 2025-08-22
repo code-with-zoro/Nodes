@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import type { Timestamp } from 'firebase/firestore';
+import { useState, useEffect } from 'react';
 
 interface MessageBubbleProps {
   message: Message;
@@ -11,27 +12,34 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message, isCurrentUser }: MessageBubbleProps) {
+  const [formattedTimestamp, setFormattedTimestamp] = useState('');
+  
+  useEffect(() => {
+    if (message.timestamp) {
+        let date;
+        // Check if timestamp is a Firestore Timestamp object
+        if (typeof message.timestamp === 'object' && 'toDate' in message.timestamp) {
+          date = (message.timestamp as Timestamp).toDate();
+        }
+        // Check if it's already a Date object
+        else if (message.timestamp instanceof Date) {
+          date = message.timestamp;
+        }
+        // Check if it's a string (ISO format)
+        else if (typeof message.timestamp === 'string') {
+          date = new Date(message.timestamp);
+        } else {
+          date = new Date(); // Fallback
+        }
+        setFormattedTimestamp(format(date, "p"));
+    }
+  }, [message.timestamp]);
+
+
   const getInitials = (name: string) => {
     if (!name) return '?';
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
-  };
-
-  const getFormattedTimestamp = () => {
-    if (!message.timestamp) return "";
-    // Check if timestamp is a Firestore Timestamp object
-    if (typeof message.timestamp === 'object' && 'toDate' in message.timestamp) {
-      return format((message.timestamp as Timestamp).toDate(), "p");
-    }
-    // Check if it's already a Date object
-    if (message.timestamp instanceof Date) {
-      return format(message.timestamp, "p");
-    }
-    // Check if it's a string (ISO format)
-    if (typeof message.timestamp === 'string') {
-      return format(new Date(message.timestamp), "p");
-    }
-    return ""; // Fallback for unknown format
   };
 
   return (
@@ -55,7 +63,7 @@ export function MessageBubble({ message, isCurrentUser }: MessageBubbleProps) {
             "text-xs mt-1",
             isCurrentUser ? "text-primary-foreground/70 text-right" : "text-muted-foreground text-left"
           )}>
-          {getFormattedTimestamp()}
+          {formattedTimestamp}
         </p>
       </div>
       {isCurrentUser && (

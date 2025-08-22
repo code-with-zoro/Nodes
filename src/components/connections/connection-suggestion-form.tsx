@@ -125,7 +125,7 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
               <FormLabel>Preferred Connection Radius: {value} km</FormLabel>
               <FormControl>
                 <Slider
-                  defaultValue={[value]}
+                  value={[value]}
                   max={100}
                   min={1}
                   step={1}
@@ -146,3 +146,5 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
     </Form>
   );
 }
+
+    

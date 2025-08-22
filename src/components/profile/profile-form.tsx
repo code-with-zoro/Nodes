@@ -266,7 +266,7 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
               <FormLabel>Connection Radius Preference: {value || 10} km</FormLabel>
               <FormControl>
                  <Slider
-                  defaultValue={[value || 10]}
+                  value={[value || 10]}
                   max={100}
                   min={1}
                   step={1}
@@ -303,3 +303,5 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     </Form>
   );
 }
+
+    

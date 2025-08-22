@@ -5,7 +5,6 @@ import type { Meetup } from '@/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Users, ExternalLink, Hash, CalendarDays, Clock, MapPin, Tv2, UserCircle } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -88,5 +87,5 @@ const MeetupCardComponent = ({ meetup }: MeetupCardProps) => {
       </CardFooter>
     </Card>
   );
-}
+};
 export const MeetupCard = memo(MeetupCardComponent);

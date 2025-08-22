@@ -12,7 +12,6 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback, memo } from 'react';
-import { mockUsers } from '@/lib/mock-data';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -61,9 +60,8 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
   const getBlockedUsers = useCallback((): string[] => {
     if (!currentUser) return [];
-    const blockedKey = `blockedUsers_${currentUser.id}`;
     if (typeof window !== 'undefined') {
-        return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+        return JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
     }
     return [];
   }, [currentUser]);

@@ -63,6 +63,6 @@ const CommunityCardComponent = ({ community }: CommunityCardProps) => {
       </CardFooter>
     </Card>
   );
-}
+};
 
 export const CommunityCard = memo(CommunityCardComponent);

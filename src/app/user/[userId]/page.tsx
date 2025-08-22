@@ -5,7 +5,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { PostCard } from '@/components/feed/post-card';
-import { mockUsers, mockPosts } from '@/lib/mock-data';
 import type { User, Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertTriangle, ArrowLeft, ListChecks, EyeOff } from 'lucide-react';
@@ -13,34 +12,29 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
+
 
 async function getUserById(userId: string): Promise<User | undefined> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(mockUsers.find(user => user.id === userId));
-    }, 300);
-  });
+    const userDocRef = doc(db, 'users', userId);
+    const docSnap = await getDoc(userDocRef);
+    if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as User;
+    }
+    return undefined;
 }
 
-async function getUserPosts(userId: string, blockedUserIds: string[]): Promise<Post[]> {
-  // If the profile owner is in the blocked list, we shouldn't fetch their posts.
-  // However, this function is for fetching *their* posts, not for filtering *other* users' posts.
-  // The decision to show posts or not should be at a higher level if the *viewed user* is blocked.
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const userPosts = mockPosts
-        .filter(post => post.userId === userId)
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-      resolve(userPosts);
-    }, 500);
-  });
+async function getUserPosts(userId: string): Promise<Post[]> {
+  // This would query a 'posts' collection in a real app
+  // For now, it returns an empty array as there's no post data in Firestore yet.
+  return Promise.resolve([]);
 }
 
 export default function UserProfilePage() {
   const router = useRouter();
-  const paramsFromHook = useParams();
-  const plainParams = { ...paramsFromHook };
-  const userId = plainParams.userId as string;
+  const params = useParams();
+  const userId = params.userId as string;
   const { user: currentUser } = useAuth();
 
   const [user, setUser] = useState<User | null>(null);
@@ -111,7 +105,7 @@ export default function UserProfilePage() {
     }
     setIsLoadingPosts(true);
     try {
-      const fetchedPosts = await getUserPosts(userId, []); // Pass empty array as we're fetching THIS user's posts
+      const fetchedPosts = await getUserPosts(userId); 
       setPosts(fetchedPosts);
     } catch (e) {
       console.error("Failed to fetch user posts:", e);
@@ -275,4 +269,3 @@ function PostCardSkeleton() {
     </div>
   );
 }
-

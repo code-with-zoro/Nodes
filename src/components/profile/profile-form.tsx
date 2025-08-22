@@ -261,9 +261,9 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
         <FormField
           control={form.control}
           name="radiusPreference"
-          render={({ field: { onChange, value, ...restField } }) => (
+          render={({ field: { onChange, value } }) => (
             <FormItem>
-              <FormLabel>Connection Radius Preference: {value || 10} km</FormLabel>
+              <FormLabel>Connection Radius Preference: {value} km</FormLabel>
               <FormControl>
                  <Slider
                   value={[value || 10]}
@@ -271,7 +271,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
                   min={1}
                   step={1}
                   onValueChange={(vals) => onChange(vals[0])}
-                  {...restField}
                 />
               </FormControl>
               <FormMessage />
@@ -303,5 +302,4 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     </Form>
   );
 }
-
     

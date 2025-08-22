@@ -120,17 +120,16 @@ export function ConnectionSuggestionForm({ currentUser, onSubmit, isSubmitting }
         <FormField
           control={form.control}
           name="radiusPreferences"
-          render={({ field: { onChange, value, ...restField } }) => (
+          render={({ field: { onChange, value } }) => (
             <FormItem>
               <FormLabel>Preferred Connection Radius: {value} km</FormLabel>
               <FormControl>
                 <Slider
-                  value={[value]}
+                  value={[value || 10]}
                   max={100}
                   min={1}
                   step={1}
                   onValueChange={(vals) => onChange(vals[0])}
-                  {...restField}
                 />
               </FormControl>
               <FormDescription>How far out should the AI look for connections?</FormDescription>

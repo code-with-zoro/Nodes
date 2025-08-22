@@ -94,9 +94,9 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
               <FormField
                 control={form.control}
                 name="radius"
-                render={({ field: { onChange, value, ...restField } }) => (
+                render={({ field: { onChange, value } }) => (
                   <FormItem>
-                    <FormLabel className="text-xs font-medium text-muted-foreground">Radius: {value || 10} km</FormLabel>
+                    <FormLabel className="text-xs font-medium text-muted-foreground">Radius: {value} km</FormLabel>
                     <FormControl>
                       <Slider
                         value={[value || 10]}
@@ -104,7 +104,6 @@ export function DiscoverFilters({ onFilterChange }: DiscoverFiltersProps) {
                         min={1}
                         step={1}
                         onValueChange={(vals) => onChange(vals[0])}
-                        {...restField}
                       />
                     </FormControl>
                     <FormMessage />

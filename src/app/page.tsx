@@ -51,9 +51,9 @@ export default function HomePage() {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FeedTab>("everyone");
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const fetchBlockedIds = useCallback(() => {
     if (currentUser) {
@@ -100,15 +100,28 @@ export default function HomePage() {
       console.error("Error fetching posts:", error);
     } finally {
       setIsLoading(false);
-      if (isInitialLoad) {
-        setIsInitialLoad(false);
-      }
     }
-  }, [currentUser, blockedIds, activeTab, isInitialLoad]);
+  }, [currentUser, blockedIds, activeTab]);
 
   useEffect(() => {
     fetchPosts();
   }, [fetchPosts]);
+
+   useEffect(() => {
+    if (isLoading) {
+      const timer = setTimeout(() => {
+        // Only show loading UI if loading is still true after a short delay
+        if (isLoading) {
+            setShowLoadingUI(true);
+        }
+      }, 200); // 200ms delay
+
+      return () => clearTimeout(timer);
+    } else {
+      setShowLoadingUI(false);
+    }
+  }, [isLoading]);
+
 
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -132,14 +145,14 @@ export default function HomePage() {
 
 
   const renderPosts = () => {
-    if (isLoading && isInitialLoad) {
+    if (showLoadingUI) {
       return (
         <div className="space-y-6 mt-6">
           {[...Array(3)].map((_, i) => <PostCardSkeleton key={i} />)}
         </div>
       );
     }
-    if (activeTab === "friends" && !currentUser) {
+    if (activeTab === "friends" && !currentUser && !isLoading) {
       return (
         <div className="text-center py-10 text-muted-foreground flex flex-col items-center gap-4">
           <Users className="mx-auto h-16 w-16 opacity-50" />

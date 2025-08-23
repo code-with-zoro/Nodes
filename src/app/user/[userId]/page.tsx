@@ -31,9 +31,8 @@ async function getUserPosts(userId: string): Promise<Post[]> {
   return Promise.resolve([]);
 }
 
-export default function UserProfilePage({ params }: { params: { userId: string } }) {
+export default function UserProfilePage({ params: { userId } }: { params: { userId: string } }) {
   const router = useRouter();
-  const { userId } = params;
   const { user: currentUser } = useAuth();
 
   const [user, setUser] = useState<User | null>(null);

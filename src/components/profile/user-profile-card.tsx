@@ -74,6 +74,8 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
       if (currentUser.id === user.id) {
         setIsConnectedWithCurrentUser(true);
       } else {
+        // In a real app, you'd check a `friends` subcollection or similar.
+        // For now, we'll keep this simulated.
         setIsConnectedWithCurrentUser(false);
       }
     }
@@ -105,14 +107,48 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
   const isCurrentUserProfile = currentUser?.id === user.id;
 
-  const handleConnect = useCallback(() => {
+  const handleConnect = useCallback(async () => {
     if (!currentUser) {
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
-    setIsConnectedWithCurrentUser(true);
-    toast({ title: 'Connection Request Sent', description: `Your connection request to ${user.name} has been sent. (Simulated)` });
-  }, [currentUser, user.name, toast]);
+
+    try {
+        const notificationsRef = collection(db, "notifications");
+        // Check if a request already exists to prevent duplicates
+        const q = query(notificationsRef, 
+            where("type", "==", "connection_request"),
+            where("actorId", "==", currentUser.id),
+            where("recipientId", "==", user.id)
+        );
+
+        const existingRequest = await getDocs(q);
+        if (!existingRequest.empty) {
+            toast({ title: 'Request Already Sent', description: 'You have already sent a connection request to this user.', variant: 'default' });
+            return;
+        }
+
+        await addDoc(notificationsRef, {
+            recipientId: user.id,
+            actorId: currentUser.id,
+            actor: {
+                id: currentUser.id,
+                name: currentUser.name || "A User",
+                avatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
+            },
+            type: "connection_request",
+            message: "sent you a connection request.", // e.g. "Alice sent you a connection request"
+            isRead: false,
+            status: "pending", // pending, accepted, declined
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        });
+        toast({ title: 'Connection Request Sent', description: `Your request to connect with ${user.name} has been sent.`, variant: "default" });
+    } catch (error) {
+        console.error("Error sending connection request:", error);
+        toast({ title: 'Error', description: 'Could not send connection request. Please try again.', variant: "destructive" });
+    }
+  }, [currentUser, user.id, user.name, toast]);
 
   const createOrGetChat = async (targetUser: User): Promise<string | null> => {
     if (!currentUser) return null;

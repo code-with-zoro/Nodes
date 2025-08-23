@@ -1,40 +1,62 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bell, Users, UserCheck } from 'lucide-react';
-import { mockNotifications, mockCurrentUser } from '@/lib/mock-data';
 import type { Notification } from '@/types';
 import { NotificationItem } from '@/components/notifications/notification-item';
 import { Skeleton } from '@/components/ui/skeleton';
-
-async function getNotifications(): Promise<Notification[]> {
-  // Simulate API delay
-  return new Promise(resolve => {
-    setTimeout(() => {
-      resolve(mockNotifications.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 500);
-  });
-}
+import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 export default function NotificationsPage() {
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchNotifications = useCallback(async () => {
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setIsLoading(false);
+      setNotifications([]);
+      return;
+    }
+
     setIsLoading(true);
-    const fetchedNotifications = await getNotifications();
-    setNotifications(fetchedNotifications);
-    setIsLoading(false);
+    const notificationsQuery = query(
+      collection(db, "notifications"),
+      where("recipientId", "==", currentUser.id),
+      orderBy("createdAt", "desc")
+    );
+
+    const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
+      const fetchedNotifications: Notification[] = [];
+      snapshot.forEach(doc => {
+        fetchedNotifications.push({ id: doc.id, ...doc.data() } as Notification);
+      });
+      setNotifications(fetchedNotifications);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching notifications:", error);
+      toast({ title: "Error", description: "Could not fetch notifications.", variant: "destructive" });
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [currentUser?.id, toast]);
+
+  const handleUpdateNotification = useCallback((notificationId: string, updates: Partial<Notification>) => {
+    setNotifications(prev => 
+      prev.map(n => n.id === notificationId ? { ...n, ...updates } : n)
+    );
   }, []);
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
-
-  const friendActivityNotifications = notifications.filter(n => n.category === 'friend_activity');
-  const generalNotifications = notifications.filter(n => n.category === 'general');
+  const friendActivityNotifications = notifications.filter(n => n.type?.startsWith('connection_'));
+  const generalNotifications = notifications.filter(n => !n.type?.startsWith('connection_'));
 
   const renderNotificationList = (list: Notification[], emptyMessage: string) => {
     if (isLoading) {
@@ -58,7 +80,7 @@ export default function NotificationsPage() {
     return (
       <div className="space-y-1">
         {list.map(notification => (
-          <NotificationItem key={notification.id} notification={notification} />
+          <NotificationItem key={notification.id} notification={notification} onUpdate={handleUpdateNotification} />
         ))}
       </div>
     );

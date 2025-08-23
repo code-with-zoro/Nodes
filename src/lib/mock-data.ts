@@ -1,5 +1,5 @@
 
-import type { User, Post, Chat, Message, Notification, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
+import type { User, Post, Chat, Message, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react';
 
 export const mockUsers: User[] = [];
@@ -32,8 +32,8 @@ export function deleteMockPostById(postId: string) {
 // export const mockMessages: { [chatId: string]: Message[] } = { ... };
 // ---- END CHAT MOCK DATA ----
 
-
-export const mockNotifications: Notification[] = [];
+// ---- NOTIFICATIONS ARE NOW IN FIRESTORE ----
+// export const mockNotifications: Notification[] = [];
 
 
 export let mockCommunities: Community[] = [

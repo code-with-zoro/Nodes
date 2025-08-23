@@ -83,18 +83,22 @@ export interface Chat {
 // --- End Real-time Chat Types ---
 
 
-export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl' | 'email'> {}
+export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl'> {}
 
 export interface Notification {
   id: string;
+  recipientId: string;
+  actorId: string;
   actor: NotificationActor;
+  type: 'connection_request' | 'connection_accepted' | 'like' | 'comment' | 'system';
   message: string;
-  targetLink?: string;
-  timestamp: string; // ISO string
   isRead: boolean;
-  category: 'friend_activity' | 'general' | 'system_message';
-  icon?: LucideIcon;
+  status?: 'pending' | 'accepted' | 'declined'; // For connection requests
+  targetLink?: string; // e.g., link to the post that was liked
+  createdAt: Timestamp | Date;
+  updatedAt: Timestamp | Date;
 }
+
 
 export interface Community {
   id:string;

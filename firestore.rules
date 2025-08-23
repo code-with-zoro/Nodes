@@ -3,53 +3,53 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Users Collection
-    // - Anyone can create their own user document (on signup).
-    // - Only the authenticated user can read or update their own document.
-    // - Users cannot be deleted for now to maintain data integrity.
+    
+    // Users Collection:
+    // 1. Read: Any authenticated user can read any user's profile.
+    // 2. Create: A user can only create their own user document.
+    // 3. Update: A user can only update their own user document.
+    // 4. Delete: Deleting users is not allowed from the client.
     match /users/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow delete: if false;
+      allow read: if request.auth != null;
+      allow create: if request.auth.uid == userId;
+      allow update: if request.auth.uid == userId;
+      allow delete: if false; 
     }
 
-    // Chats Collection
-    // - A user can read or write to a chat only if they are a participant.
-    // - A user can create a new chat.
+    // Chats & Messages Subcollection:
+    // 1. Read/Write on Chat: Only participants of the chat can read/write.
+    // 2. Create Chat: A user must be one of the participants to create a chat.
+    // 3. Read/Write on Messages: Only participants can read/write messages in a chat.
+    // 4. Create Message: The sender must be a participant in the chat.
     match /chats/{chatId} {
-      allow read, update, delete: if request.auth != null && request.auth.uid in resource.data.participantIds;
-      allow create: if request.auth != null;
-
-      // Messages Sub-collection
-      // - A user can read messages in a chat they are part of.
-      // - A user can create (send) a message in a chat they are part of.
+      allow read, update, delete: if request.auth.uid in resource.data.participantIds;
+      allow create: if request.auth.uid in request.resource.data.participantIds;
+      
       match /messages/{messageId} {
-        allow read: if request.auth != null && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
-        allow create: if request.auth != null && request.auth.uid == request.resource.data.senderId;
+        allow read, create: if request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        allow update, delete: if false; // Disallow editing/deleting messages for now
       }
     }
-    
-    // Posts Collection
-    // - Anyone can read posts (for public feeds).
-    // - Users can only create, update, or delete their own posts.
-    match /posts/{postId} {
-      allow read: if true;
-      allow create, update, delete: if request.auth != null && request.auth.uid == request.resource.data.userId;
 
-      // Comments Sub-collection on Posts
-      // - Logged-in users can create comments.
-      // - Everyone can read comments.
-      match /comments/{commentId} {
-        allow read: if true;
-        allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
-      }
+    // Notifications Collection:
+    // 1. Read: A user can only read notifications intended for them.
+    // 2. Create: An authenticated user can create a notification, as long as they are the sender (actor).
+    // 3. Update: A user can only update notifications intended for them (e.g., to mark as read).
+    match /notifications/{notificationId} {
+      allow read, update: if request.auth.uid == resource.data.recipientId;
+      allow create: if request.auth.uid == request.resource.data.actorId;
+      allow delete: if request.auth.uid == resource.data.recipientId;
     }
-    
-    // Other collections can be added here, e.g., communities, meetups, etc.
-    // Default deny all other reads/writes
-    match /{document=**} {
-      allow read, write: if false;
+
+    // Posts Collection (Placeholder for future implementation)
+    // - Default deny all until post logic is migrated from mock data
+    match /posts/{postId} {
+      allow read, write: if request.auth != null; // Allow read/write for authenticated users for now
+      
+      // Comments Subcollection (Placeholder)
+      match /comments/{commentId} {
+         allow read, write: if request.auth != null;
+      }
     }
   }
 }

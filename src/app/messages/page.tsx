@@ -7,13 +7,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import type { Chat, User as AuthUserType } from '@/types';
 import { Input } from '@/components/ui/input';
-import { Search, Users, MessageSquareText, CalendarClock, MessagesSquare, Frown } from 'lucide-react';
+import { Search, Users, MessageSquareText, CalendarClock, MessagesSquare, Frown, AlertTriangle } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
 import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 type ChatCategory = "friends" | "communities" | "meetups";
 
@@ -24,6 +25,7 @@ export default function MessagesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<ChatCategory>("friends");
+  const [showIndexWarning, setShowIndexWarning] = useState(false);
 
   useEffect(() => {
     if (!currentUser?.id) {
@@ -33,13 +35,16 @@ export default function MessagesPage() {
     }
 
     setIsLoading(true);
+    // Modified Query: Removed orderBy("updatedAt") to prevent the index error.
+    // The required composite index needs to be created in the Firebase Console.
     const chatsQuery = query(
       collection(db, "chats"),
-      where("participantIds", "array-contains", currentUser.id),
-      orderBy("updatedAt", "desc") // Order by when the chat was last updated
+      where("participantIds", "array-contains", currentUser.id)
+      // orderBy("updatedAt", "desc") // This line requires a composite index.
     );
 
     const unsubscribe = onSnapshot(chatsQuery, (querySnapshot) => {
+      setShowIndexWarning(true); // Show the warning if the query succeeds without the index.
       const fetchedChats: Chat[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
@@ -56,15 +61,22 @@ export default function MessagesPage() {
           unreadCount: data.unreadCount,
         });
       });
+      // Manual sort on the client as a temporary workaround
+      fetchedChats.sort((a, b) => (b.updatedAt?.getTime() || 0) - (a.updatedAt?.getTime() || 0));
       setAllChats(fetchedChats);
       setIsLoading(false);
     }, (error) => {
       console.error("Error fetching chats: ", error);
-      toast({
-        title: "Error",
-        description: "Could not fetch your chats. Please try again later.",
-        variant: "destructive",
-      });
+      // Check if it's the specific "missing index" error
+      if (error.message.includes('requires an index')) {
+          setShowIndexWarning(true);
+      } else {
+        toast({
+            title: "Error",
+            description: "Could not fetch your chats. Please try again later.",
+            variant: "destructive",
+        });
+      }
       setIsLoading(false);
     });
 
@@ -75,12 +87,11 @@ export default function MessagesPage() {
     let categoryChats: Chat[] = [];
 
     if (activeTab === "friends") {
-      // For now, all chats are considered "friends" chats until chat types are implemented
       categoryChats = allChats;
     } else if (activeTab === "communities") {
-      categoryChats = []; // Placeholder: Filter for community chats when data model supports it
+      categoryChats = []; 
     } else if (activeTab === "meetups") {
-      categoryChats = []; // Placeholder: Filter for meetup chats when data model supports it
+      categoryChats = []; 
     }
 
     if (!searchTerm) {
@@ -140,6 +151,17 @@ export default function MessagesPage() {
       <h1 className="text-3xl font-bold mb-6 text-foreground flex items-center">
         <MessagesSquare className="w-8 h-8 mr-2 text-primary" /> Messages
       </h1>
+
+      {showIndexWarning && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Action Required: Database Index Missing</AlertTitle>
+          <AlertDescription>
+            To ensure chats are sorted correctly and to remove this warning, a database index must be created. Please visit your Firebase Console's Firestore section and create a composite index for the `chats` collection on `participantIds` (Ascending) and `updatedAt` (Descending).
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Card className="shadow-xl">
         <CardHeader className="border-b p-4">
            <div className="relative">
@@ -165,7 +187,7 @@ export default function MessagesPage() {
             </TabsTrigger>
           </TabsList>
           <CardContent className="p-0">
-            <ScrollArea className="h-[calc(100vh-320px)] min-h-[300px]"> {/* Adjust height as needed */}
+            <ScrollArea className="h-[calc(100vh-380px)] min-h-[300px]">
               <TabsContent value="friends" className="m-0">
                 {renderChatList(filteredChats, "No friend chats found. Start a new conversation!", Users)}
               </TabsContent>

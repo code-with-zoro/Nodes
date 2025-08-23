@@ -31,7 +31,8 @@ async function getUserPosts(userId: string): Promise<Post[]> {
   return Promise.resolve([]);
 }
 
-export default function UserProfilePage({ params: { userId } }: { params: { userId: string } }) {
+export default function UserProfilePage({ params }: { params: { userId: string } }) {
+  const { userId } = React.use(params);
   const router = useRouter();
   const { user: currentUser } = useAuth();
 
@@ -284,3 +285,4 @@ function PostCardSkeleton() {
     
 
     
+

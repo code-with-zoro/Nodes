@@ -15,18 +15,32 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
-import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or } from "firebase/firestore";
 
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const usersRef = collection(db, 'users');
-  let usersQuery = query(usersRef);
+  const queryConstraints = [];
 
   if (filters.domain) {
-     usersQuery = query(usersQuery, where("domain", "==", filters.domain));
+    queryConstraints.push(where("domain", "==", filters.domain));
   }
+
+  // Firestore doesn't support case-insensitive 'contains' queries directly.
+  // A common workaround is to query for a range, which works for "starts-with" searches.
+  if (filters.searchTerm) {
+    const searchTerm = filters.searchTerm;
+    queryConstraints.push(
+        or(
+            where("name", ">=", searchTerm),
+            where("name", "<=", searchTerm + '\uf8ff')
+        )
+    );
+  }
+
+  const usersQuery = query(usersRef, ...queryConstraints);
 
   try {
     const querySnapshot = await getDocs(usersQuery);
@@ -35,22 +49,21 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
     
+    // Client-side filtering for things Firestore can't do easily in one query
+    if (filters.searchTerm) {
+      const searchTermLower = filters.searchTerm.toLowerCase();
+      fetchedUsers = fetchedUsers.filter(user => 
+        user.name.toLowerCase().includes(searchTermLower) ||
+        user.interests.some(interest => interest.toLowerCase().includes(searchTermLower))
+      );
+    }
+    
     if (currentUserId) {
       fetchedUsers = fetchedUsers.filter(u => u.id !== currentUserId);
     }
     
     if (blockedUserIds && blockedUserIds.length > 0) {
         fetchedUsers = fetchedUsers.filter(user => !blockedUserIds.includes(user.id));
-    }
-
-    if (filters.searchTerm) {
-        const searchTermLower = filters.searchTerm.toLowerCase();
-        fetchedUsers = fetchedUsers.filter(user => 
-          user.name.toLowerCase().includes(searchTermLower) ||
-          user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)) ||
-          (user.domain && user.domain.toLowerCase().includes(searchTermLower)) ||
-          (user.stream && user.stream.toLowerCase().includes(searchTermLower))
-        );
     }
 
     if (filters.radius) {
@@ -345,3 +358,5 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
+
+    

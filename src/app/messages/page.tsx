@@ -33,10 +33,12 @@ export default function MessagesPage() {
     }
 
     setIsLoading(true);
+    // Temporarily removed orderBy to prevent crash while index is building.
+    // The required index is: participantIds (array-contains), updatedAt (desc)
     const chatsQuery = query(
       collection(db, "chats"),
-      where("participantIds", "array-contains", currentUser.id),
-      orderBy("updatedAt", "desc") // Re-enabled server-side sorting
+      where("participantIds", "array-contains", currentUser.id)
+      // orderBy("updatedAt", "desc") 
     );
 
     const unsubscribe = onSnapshot(chatsQuery, (querySnapshot) => {
@@ -56,6 +58,8 @@ export default function MessagesPage() {
           unreadCount: data.unreadCount,
         });
       });
+      // Manual sort on the client as a fallback
+      fetchedChats.sort((a, b) => (b.updatedAt?.getTime() || 0) - (a.updatedAt?.getTime() || 0));
       setAllChats(fetchedChats);
       setIsLoading(false);
     }, (error) => {

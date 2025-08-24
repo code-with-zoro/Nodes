@@ -18,7 +18,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { domainOptions, streamOptions } from "@/lib/constants";
 import { storage } from "@/lib/firebase/client";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL, type StorageReference } from "firebase/storage";
 
 const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList).optional() : z.any().optional();
 
@@ -38,6 +38,12 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 interface ProfileFormProps {
   user: User; 
   onUpdateSuccess?: () => void;
+}
+
+// Helper function for uploading an image
+async function uploadImage(file: File, storageRef: StorageReference): Promise<string> {
+  const snapshot = await uploadBytes(storageRef, file);
+  return await getDownloadURL(snapshot.ref);
 }
 
 export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormProps) {
@@ -87,48 +93,69 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
       return;
     }
 
-    try {
-      let avatarUrl = currentUser.avatarUrl;
-      if (values.avatarFile && values.avatarFile.length > 0) {
-        const file = values.avatarFile[0];
-        const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        avatarUrl = await getDownloadURL(snapshot.ref);
-      }
-        
-      let backgroundUrl = currentUser.backgroundUrl;
-      if (values.backgroundFile && values.backgroundFile.length > 0) {
-        const file = values.backgroundFile[0];
-        const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        backgroundUrl = await getDownloadURL(snapshot.ref);
-      }
+    // Immediately update text-based data
+    const updatedTextDetails: Partial<User> = {
+      name: values.name,
+      domain: values.domain,
+      stream: values.stream,
+      interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
+      radiusPreference: values.radiusPreference,
+      bio: values.bio,
+    };
 
-      const updatedUserDetails: Partial<User> = {
-        name: values.name,
-        domain: values.domain,
-        stream: values.stream,
-        interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
-        radiusPreference: values.radiusPreference,
-        bio: values.bio,
-        avatarUrl,
-        backgroundUrl,
-      };
-      
-      await updateUserProfile(updatedUserDetails); 
-      
+    try {
+      await updateUserProfile(updatedTextDetails);
       toast({
-        title: "Profile Updated!",
-        description: "Your profile information has been saved.",
+        title: "Profile Updating...",
+        description: "Your profile information has been saved. Images are uploading in the background.",
       });
 
       if (onUpdateSuccess) {
-          onUpdateSuccess();
+        onUpdateSuccess();
+      }
+    } catch (error) {
+      console.error("Error updating profile text data:", error);
+      toast({ title: "Error", description: "Failed to update profile details.", variant: "destructive"});
+      return; // Stop if the main update fails
+    }
+
+    // Handle file uploads in the background
+    try {
+      const uploadPromises: Promise<[string, string] | null>[] = [];
+
+      if (values.avatarFile?.[0]) {
+        const file = values.avatarFile[0];
+        const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
+        uploadPromises.push(uploadImage(file, storageRef).then(url => ['avatarUrl', url]));
+      }
+
+      if (values.backgroundFile?.[0]) {
+        const file = values.backgroundFile[0];
+        const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
+        uploadPromises.push(uploadImage(file, storageRef).then(url => ['backgroundUrl', url]));
+      }
+      
+      if (uploadPromises.length > 0) {
+        const results = await Promise.all(uploadPromises);
+        const imageUrlUpdates = results.reduce((acc, result) => {
+          if (result) {
+            acc[result[0] as keyof User] = result[1];
+          }
+          return acc;
+        }, {} as Partial<User>);
+        
+        if (Object.keys(imageUrlUpdates).length > 0) {
+          await updateUserProfile(imageUrlUpdates);
+           toast({
+            title: "Images Updated!",
+            description: "Your new profile images have been saved.",
+          });
+        }
       }
 
     } catch (error) {
-      console.error("Error updating profile:", error);
-      toast({ title: "Error", description: "Failed to update profile.", variant: "destructive"});
+       console.error("Error uploading images:", error);
+       toast({ title: "Image Upload Failed", description: "Could not save your new images.", variant: "destructive"});
     }
   };
 

@@ -118,7 +118,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         // Check if a request already exists to prevent duplicates
         const q = query(notificationsRef, 
             where("type", "==", "connection_request"),
-            where("actorId", "==", currentUser.id),
+            where("actor.id", "==", currentUser.id),
             where("recipientId", "==", user.id)
         );
 
@@ -130,7 +130,6 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
         await addDoc(notificationsRef, {
             recipientId: user.id,
-            actorId: currentUser.id,
             actor: {
                 id: currentUser.id,
                 name: currentUser.name || "A User",
@@ -177,8 +176,8 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
       const newChatDoc = await addDoc(chatsRef, {
         participantIds: [currentUser.id, targetUser.id],
         participants: [
-          { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
-          { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email },
+          { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email || '' },
+          { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email || '' },
         ],
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

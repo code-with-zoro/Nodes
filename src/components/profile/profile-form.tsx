@@ -127,9 +127,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     return <p>Please sign in to edit your profile.</p>
   }
 
-  const avatarFileRef = form.register("avatarFile");
-  const backgroundFileRef = form.register("backgroundFile");
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -163,7 +160,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
                       accept="image/*"
                       className="hidden"
                       ref={avatarInputRef}
-                      {...avatarFileRef}
                       onChange={(e) => {
                         field.onChange(e.target.files);
                         if (e.target.files && e.target.files[0]) {
@@ -216,7 +212,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
                       accept="image/*"
                       className="hidden"
                       ref={backgroundInputRef}
-                      {...backgroundFileRef}
                       onChange={(e) => {
                         field.onChange(e.target.files);
                         if (e.target.files && e.target.files[0]) {
@@ -358,5 +353,3 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     </Form>
   );
 }
-
-    

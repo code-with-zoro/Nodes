@@ -12,11 +12,11 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/types";
-import { Save } from "lucide-react"; 
+import { Save, Camera } from "lucide-react"; 
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { domainOptions, streamOptions } from "@/lib/constants"; // Import from constants
+import { domainOptions, streamOptions } from "@/lib/constants";
 
 const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList) : z.any();
 
@@ -46,6 +46,10 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
   const [profilePreview, setProfilePreview] = useState<string | null>(currentUser.avatarUrl);
   const [backgroundPreview, setBackgroundPreview] = useState<string | null>(currentUser.backgroundUrl || null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const backgroundInputRef = useRef<HTMLInputElement>(null);
+
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -83,8 +87,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     setIsSubmitting(true);
 
     try {
-      // In a real app, you would upload values.avatarFile and values.backgroundFile to Firebase Storage
-      // and get the download URLs. For this prototype, we'll use placeholders if files are selected.
       const avatarUrl = values.avatarFile && values.avatarFile.length > 0 
         ? `https://placehold.co/200x200.png?text=${values.name.charAt(0)}` 
         : currentUser.avatarUrl;
@@ -132,79 +134,110 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <FormItem>
-            <FormLabel>Profile Picture</FormLabel>
-            {profilePreview && (
-              <div className="mt-2 mb-4 w-32 h-32 relative rounded-full overflow-hidden ring-2 ring-primary ring-offset-2" data-ai-hint="profile picture preview">
-                <Image src={profilePreview} alt="Profile Preview" fill style={{objectFit: 'cover'}} sizes="128px" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 items-center">
+            <FormItem>
+              <FormLabel>Profile Picture</FormLabel>
+              <div
+                className="mt-2 relative w-32 h-32 rounded-full overflow-hidden ring-2 ring-primary ring-offset-2 group cursor-pointer"
+                onClick={() => avatarInputRef.current?.click()}
+                data-ai-hint="profile picture preview"
+              >
+                <Image 
+                  src={profilePreview || 'https://placehold.co/200x200.png'} 
+                  alt="Profile Preview" 
+                  fill 
+                  style={{objectFit: 'cover'}} 
+                  sizes="128px" 
+                />
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Camera className="w-8 h-8 text-white" />
+                </div>
               </div>
-            )}
-            <FormField
-              control={form.control}
-              name="avatarFile"
-              render={({ field }) => (
-                <FormControl>
-                  <Input 
-                    type="file"
-                    accept="image/*"
-                    {...avatarFileRef}
-                    onChange={(e) => {
-                      field.onChange(e.target.files);
-                      if (e.target.files && e.target.files[0]) {
-                        const file = e.target.files[0];
-                        const reader = new FileReader();
-                        reader.onloadend = () => {
-                          setProfilePreview(reader.result as string);
-                        };
-                        reader.readAsDataURL(file);
-                      } else {
-                        setProfilePreview(currentUser.avatarUrl);
-                      }
-                    }}
-                  />
-                </FormControl>
-              )}
-            />
-            <FormMessage />
-          </FormItem>
+              <FormField
+                control={form.control}
+                name="avatarFile"
+                render={({ field }) => (
+                  <FormControl>
+                    <Input 
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      ref={avatarInputRef}
+                      {...avatarFileRef}
+                      onChange={(e) => {
+                        field.onChange(e.target.files);
+                        if (e.target.files && e.target.files[0]) {
+                          const file = e.target.files[0];
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setProfilePreview(reader.result as string);
+                          };
+                          reader.readAsDataURL(file);
+                        } else {
+                          setProfilePreview(currentUser.avatarUrl);
+                        }
+                      }}
+                    />
+                  </FormControl>
+                )}
+              />
+              <FormMessage />
+            </FormItem>
 
           <FormItem>
             <FormLabel>Background Picture</FormLabel>
-             {backgroundPreview && (
-              <div className="mt-2 mb-4 w-full aspect-[16/6] relative rounded-md overflow-hidden border" data-ai-hint="background image banner">
+            <div 
+              className="mt-2 w-full aspect-[16/6] relative rounded-lg overflow-hidden border group bg-muted"
+              data-ai-hint="background image banner"
+            >
+              {backgroundPreview ? (
                 <Image src={backgroundPreview} alt="Background Preview" fill style={{objectFit: 'cover'}} sizes="(max-width: 768px) 100vw, 50vw"/>
-              </div>
-            )}
-            <FormField
-              control={form.control}
-              name="backgroundFile"
-              render={({ field }) => (
-                <FormControl>
-                   <Input 
-                    type="file"
-                    accept="image/*"
-                    {...backgroundFileRef}
-                    onChange={(e) => {
-                      field.onChange(e.target.files);
-                       if (e.target.files && e.target.files[0]) {
-                        const file = e.target.files[0];
-                        const reader = new FileReader();
-                        reader.onloadend = () => {
-                          setBackgroundPreview(reader.result as string);
-                        };
-                        reader.readAsDataURL(file);
-                      } else {
-                        setBackgroundPreview(currentUser.backgroundUrl || null);
-                      }
-                    }}
-                  />
-                </FormControl>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">
+                  No background set
+                </div>
               )}
-            />
+               <div 
+                  className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  onClick={() => backgroundInputRef.current?.click()}
+                >
+                  <Button type="button" variant="secondary" size="sm">
+                    <Camera className="mr-2 h-4 w-4" /> Change Banner
+                  </Button>
+                </div>
+            </div>
+             <FormField
+                control={form.control}
+                name="backgroundFile"
+                render={({ field }) => (
+                  <FormControl>
+                    <Input 
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      ref={backgroundInputRef}
+                      {...backgroundFileRef}
+                      onChange={(e) => {
+                        field.onChange(e.target.files);
+                        if (e.target.files && e.target.files[0]) {
+                          const file = e.target.files[0];
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setBackgroundPreview(reader.result as string);
+                          };
+                          reader.readAsDataURL(file);
+                        } else {
+                          setBackgroundPreview(currentUser.backgroundUrl || null);
+                        }
+                      }}
+                    />
+                  </FormControl>
+                )}
+              />
             <FormMessage />
           </FormItem>
         </div>
+
 
         <FormField
           control={form.control}

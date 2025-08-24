@@ -30,7 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function ChatPage({ params }: { params: { chatId: string } }) {
   const router = useRouter();
-  const chatId = params.chatId;
+  const { chatId } = React.use(params);
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 

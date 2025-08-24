@@ -18,6 +18,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { domainOptions, streamOptions } from "@/lib/constants"; // Import from constants
 
+const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList) : z.any();
+
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters.").max(50, "Name is too long."),
   domain: z.string().min(1, "Please select a domain."),
@@ -25,8 +27,8 @@ const profileSchema = z.object({
   interests: z.string().min(2, "Please list at least one interest.").max(200, "Interests list is too long."),
   radiusPreference: z.number().min(1).max(100),
   bio: z.string().max(500, "Bio is too long.").optional(),
-  avatarUrl: z.string().url("Invalid avatar URL").optional().or(z.literal('')), 
-  backgroundUrl: z.string().url("Invalid background URL").optional().or(z.literal('')), 
+  avatarFile: fileSchema.optional(),
+  backgroundFile: fileSchema.optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -54,8 +56,8 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       interests: currentUser.interests?.join(', ') || "",
       radiusPreference: currentUser.radiusPreference || 10,
       bio: currentUser.bio || "",
-      avatarUrl: currentUser.avatarUrl || "",
-      backgroundUrl: currentUser.backgroundUrl || "",
+      avatarFile: undefined,
+      backgroundFile: undefined,
     },
   });
 
@@ -67,8 +69,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       interests: currentUser.interests?.join(', ') || "",
       radiusPreference: currentUser.radiusPreference || 10,
       bio: currentUser.bio || "",
-      avatarUrl: currentUser.avatarUrl || "",
-      backgroundUrl: currentUser.backgroundUrl || "",
     });
     setProfilePreview(currentUser.avatarUrl);
     setBackgroundPreview(currentUser.backgroundUrl || null);
@@ -83,6 +83,16 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     setIsSubmitting(true);
 
     try {
+      // In a real app, you would upload values.avatarFile and values.backgroundFile to Firebase Storage
+      // and get the download URLs. For this prototype, we'll use placeholders if files are selected.
+      const avatarUrl = values.avatarFile && values.avatarFile.length > 0 
+        ? `https://placehold.co/200x200.png?text=${values.name.charAt(0)}` 
+        : currentUser.avatarUrl;
+        
+      const backgroundUrl = values.backgroundFile && values.backgroundFile.length > 0
+        ? `https://placehold.co/800x300.png`
+        : currentUser.backgroundUrl;
+
       const updatedUserDetails: Partial<User> = {
         name: values.name,
         domain: values.domain,
@@ -90,8 +100,8 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
         interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
         radiusPreference: values.radiusPreference,
         bio: values.bio,
-        avatarUrl: values.avatarUrl || profilePreview || `https://picsum.photos/seed/${values.name.split(' ')[0]}/200/200`,
-        backgroundUrl: values.backgroundUrl || backgroundPreview || `https://picsum.photos/seed/${values.name.split(' ')[0]}-bg/800/300`,
+        avatarUrl,
+        backgroundUrl,
       };
       
       await updateUserProfile(updatedUserDetails); 
@@ -115,6 +125,9 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     return <p>Please sign in to edit your profile.</p>
   }
 
+  const avatarFileRef = form.register("avatarFile");
+  const backgroundFileRef = form.register("backgroundFile");
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -129,20 +142,25 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
             )}
             <FormField
               control={form.control}
-              name="avatarUrl"
+              name="avatarFile"
               render={({ field }) => (
                 <FormControl>
                   <Input 
-                    type="url" 
-                    placeholder="Enter image URL or leave for default"
-                    {...field} 
+                    type="file"
+                    accept="image/*"
+                    {...avatarFileRef}
                     onChange={(e) => {
-                        field.onChange(e);
-                        if (e.target.value && e.target.value.startsWith('http')) {
-                            setProfilePreview(e.target.value);
-                        } else if (!e.target.value) {
-                            setProfilePreview(currentUser.avatarUrl);
-                        }
+                      field.onChange(e.target.files);
+                      if (e.target.files && e.target.files[0]) {
+                        const file = e.target.files[0];
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setProfilePreview(reader.result as string);
+                        };
+                        reader.readAsDataURL(file);
+                      } else {
+                        setProfilePreview(currentUser.avatarUrl);
+                      }
                     }}
                   />
                 </FormControl>
@@ -160,20 +178,25 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
             )}
             <FormField
               control={form.control}
-              name="backgroundUrl"
+              name="backgroundFile"
               render={({ field }) => (
                 <FormControl>
-                  <Input 
-                    type="url" 
-                    placeholder="Enter image URL or leave for default" 
-                    {...field}
-                     onChange={(e) => {
-                        field.onChange(e);
-                        if (e.target.value && e.target.value.startsWith('http')) {
-                            setBackgroundPreview(e.target.value);
-                        } else if (!e.target.value) {
-                            setBackgroundPreview(currentUser.backgroundUrl || null);
-                        }
+                   <Input 
+                    type="file"
+                    accept="image/*"
+                    {...backgroundFileRef}
+                    onChange={(e) => {
+                      field.onChange(e.target.files);
+                       if (e.target.files && e.target.files[0]) {
+                        const file = e.target.files[0];
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setBackgroundPreview(reader.result as string);
+                        };
+                        reader.readAsDataURL(file);
+                      } else {
+                        setBackgroundPreview(currentUser.backgroundUrl || null);
+                      }
                     }}
                   />
                 </FormControl>
@@ -302,4 +325,5 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
     </Form>
   );
 }
+
     

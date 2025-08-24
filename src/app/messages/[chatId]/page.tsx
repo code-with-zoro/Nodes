@@ -2,10 +2,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from '@/components/messages/message-bubble';
 import { MessageInput } from '@/components/messages/message-input';
@@ -28,9 +29,10 @@ import {
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-export default function ChatPage({ params }: { params: { chatId: string } }) {
+export default function ChatPage({ params: rawParams }: { params: { chatId: string } }) {
   const router = useRouter();
-  const { chatId } = React.use(params);
+  const params = React.use(rawParams);
+  const { chatId } = params;
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
@@ -195,11 +197,13 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
             <Button variant="ghost" size="icon" onClick={() => router.back()} className="md:hidden">
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <Avatar className="h-10 w-10" data-ai-hint="chat partner avatar">
-              <AvatarImage src={otherParticipant?.avatarUrl} alt={otherParticipant?.name} />
-              <AvatarFallback>{getInitials(otherParticipant?.name)}</AvatarFallback>
-            </Avatar>
-            <div className="font-semibold">{otherParticipant?.name || "Chat User"}</div>
+            <Link href={`/user/${otherParticipant?.id}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+                <Avatar className="h-10 w-10" data-ai-hint="chat partner avatar">
+                    <AvatarImage src={otherParticipant?.avatarUrl} alt={otherParticipant?.name} />
+                    <AvatarFallback>{getInitials(otherParticipant?.name)}</AvatarFallback>
+                </Avatar>
+                <div className="font-semibold">{otherParticipant?.name || "Chat User"}</div>
+            </Link>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">

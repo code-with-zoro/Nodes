@@ -99,7 +99,6 @@ export default function SearchPage() {
   const [isLoadingMeetups, setIsLoadingMeetups] = useState(true);
   
   const [filters, setFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
 
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("students");
@@ -186,20 +185,6 @@ export default function SearchPage() {
     };
   }, [currentUser?.id, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
 
-  const isLoading = isLoadingUsers || isLoadingCommunities || isLoadingMeetups;
-  useEffect(() => {
-    if (isLoading) {
-      const timer = setTimeout(() => {
-        if (isLoading) {
-          setShowLoadingUI(true);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoading]);
-
 
   return (
     <div className="container mx-auto">
@@ -226,7 +211,7 @@ export default function SearchPage() {
         <TabsContent value="students">
           <DiscoverFilters onFilterChange={handleFilterChange} initialValues={filters}/>
           <section id="students-section" className="mt-8">
-            {showLoadingUI ? (
+            {isLoadingUsers ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <UserCardSkeleton key={`user-skel-${i}`} />
@@ -254,7 +239,7 @@ export default function SearchPage() {
 
         <TabsContent value="communities">
           <section id="communities-section" className="mt-8">
-            {showLoadingUI ? (
+            {isLoadingCommunities ? (
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`comm-skel-${i}`} />
@@ -282,7 +267,7 @@ export default function SearchPage() {
 
         <TabsContent value="meetups">
           <section id="meetups-section" className="mt-8">
-           {showLoadingUI ? (
+           {isLoadingMeetups ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(3)].map((_, i) => (
                     <ContentCardSkeleton key={`meetup-skel-${i}`} />
@@ -358,7 +343,5 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
-
-    
 
     

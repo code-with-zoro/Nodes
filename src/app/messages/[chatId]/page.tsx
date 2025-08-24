@@ -259,5 +259,3 @@ function ChatPageSkeleton() {
     </div>
   );
 }
-
-    

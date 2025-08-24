@@ -3,73 +3,75 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockUsers } from '@/lib/mock-data';
 import type { User } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ShieldAlert } from 'lucide-react';
 import { BlockedUserItem } from './blocked-user-item';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase/client';
+import { collection, getDocs, doc, deleteDoc } from 'firebase/firestore';
 
-export function BlockedAccountsList() {
+interface BlockedAccountsListProps {
+  userId: string;
+}
+
+export function BlockedAccountsList({ userId }: BlockedAccountsListProps) {
   const { user: currentUser } = useAuth();
   const [blockedUsers, setBlockedUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const fetchBlockedUsers = useCallback(() => {
-    if (!currentUser) {
+  const fetchBlockedUsers = useCallback(async () => {
+    if (!currentUser || currentUser.id !== userId) {
       setIsLoading(false);
       setBlockedUsers([]);
       return;
     }
     setIsLoading(true);
-    
-    setTimeout(() => { // Simulate API delay
-      try {
-        const blockedKey = `blockedUsers_${currentUser.id}`;
-        const blockedUserIds: string[] = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-        
-        const usersDetails = mockUsers.filter(user => blockedUserIds.includes(user.id));
-        setBlockedUsers(usersDetails);
-      } catch (error) {
-        console.error("Error fetching blocked users from localStorage:", error);
-        toast({ title: "Error", description: "Could not load blocked users.", variant: "destructive" });
-      } finally {
+
+    try {
+      const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
+      const blockedSnapshot = await getDocs(blockedRef);
+      const blockedIds = blockedSnapshot.docs.map(d => d.id);
+
+      if (blockedIds.length === 0) {
+        setBlockedUsers([]);
         setIsLoading(false);
+        return;
       }
-    }, 300);
-  }, [currentUser, toast]);
+      
+      const usersPromises = blockedIds.map(id => getDoc(doc(db, 'users', id)));
+      const userDocs = await Promise.all(usersPromises);
+      
+      const usersDetails = userDocs
+          .filter(docSnap => docSnap.exists())
+          .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as User));
+
+      setBlockedUsers(usersDetails);
+    } catch (error) {
+      console.error("Error fetching blocked users:", error);
+      toast({ title: "Error", description: "Could not load blocked users.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentUser, userId, toast]);
 
   useEffect(() => {
     fetchBlockedUsers();
+  }, [fetchBlockedUsers]);
 
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedUsers();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [fetchBlockedUsers, currentUser]);
-
-  const handleUnblockUser = (userIdToUnblock: string) => {
+  const handleUnblockUser = async (userIdToUnblock: string) => {
     if (!currentUser) return;
 
-    const blockedKey = `blockedUsers_${currentUser.id}`;
-    let currentBlockedIds: string[] = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-    currentBlockedIds = currentBlockedIds.filter(id => id !== userIdToUnblock);
-    localStorage.setItem(blockedKey, JSON.stringify(currentBlockedIds));
-
-    setBlockedUsers(prev => prev.filter(user => user.id !== userIdToUnblock));
-    toast({
-      title: "User Unblocked",
-      description: `${mockUsers.find(u=>u.id === userIdToUnblock)?.name || 'The user'} has been unblocked.`,
-      variant: "default"
-    });
-     // Dispatch a storage event to notify other components (like UserProfileCard)
-    window.dispatchEvent(new StorageEvent('storage', { key: blockedKey }));
+    try {
+        const blockRef = doc(db, 'users', currentUser.id, 'blocked', userIdToUnblock);
+        await deleteDoc(blockRef);
+        setBlockedUsers(prev => prev.filter(user => user.id !== userIdToUnblock));
+        toast({ title: "User Unblocked", variant: "default" });
+    } catch (error) {
+        console.error("Error unblocking user:", error);
+        toast({ title: "Error", description: "Could not unblock user.", variant: "destructive"});
+    }
   };
 
   if (isLoading) {

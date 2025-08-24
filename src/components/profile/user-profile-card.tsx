@@ -35,6 +35,10 @@ import {
   getDocs,
   addDoc,
   serverTimestamp,
+  doc,
+  setDoc,
+  deleteDoc,
+  getDoc
 } from 'firebase/firestore';
 
 
@@ -52,51 +56,21 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
   const [isConnectedWithCurrentUser, setIsConnectedWithCurrentUser] = useState(false);
   const [formattedJoinedDate, setFormattedJoinedDate] = useState<string>('');
 
+  const checkBlockedStatus = useCallback(async () => {
+    if (!currentUser) return;
+    const blockedDocRef = doc(db, 'users', currentUser.id, 'blocked', user.id);
+    const docSnap = await getDoc(blockedDocRef);
+    setIsBlockedByCurrentUser(docSnap.exists());
+  }, [currentUser, user.id]);
+
   useEffect(() => {
     if (user.joinedDate) {
       setFormattedJoinedDate(formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true }));
     }
-  }, [user.joinedDate]);
-
-  const getBlockedUsers = useCallback((): string[] => {
-    if (!currentUser) return [];
-    if (typeof window !== 'undefined') {
-        return JSON.parse(localStorage.getItem(`blockedUsers_${currentUser.id}`) || '[]');
+    if (currentUser) {
+        checkBlockedStatus();
     }
-    return [];
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (currentUser && user) {
-      const blockedUsers = getBlockedUsers();
-      setIsBlockedByCurrentUser(blockedUsers.includes(user.id));
-
-      if (currentUser.id === user.id) {
-        setIsConnectedWithCurrentUser(true);
-      } else {
-        // In a real app, you'd check a `friends` subcollection or similar.
-        // For now, we'll keep this simulated.
-        setIsConnectedWithCurrentUser(false);
-      }
-    }
-  }, [currentUser, user, getBlockedUsers]);
-
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        const updatedBlockedIds = JSON.parse(event.newValue || '[]');
-        setIsBlockedByCurrentUser(updatedBlockedIds.includes(user.id));
-      }
-    };
-    if (typeof window !== 'undefined') {
-        window.addEventListener('storage', handleStorageChange);
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('storage', handleStorageChange);
-      }
-    };
-  }, [currentUser, user.id]);
+  }, [user.joinedDate, currentUser, checkBlockedStatus]);
 
 
   const getInitials = (name: string) => {
@@ -115,7 +89,6 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
     try {
         const notificationsRef = collection(db, "notifications");
-        // Check if a request already exists to prevent duplicates
         const q = query(notificationsRef, 
             where("type", "==", "connection_request"),
             where("actor.id", "==", currentUser.id),
@@ -136,9 +109,9 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
                 avatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
             },
             type: "connection_request",
-            message: "sent you a connection request.", // e.g. "Alice sent you a connection request"
+            message: "sent you a connection request.",
             isRead: false,
-            status: "pending", // pending, accepted, declined
+            status: "pending",
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         });
@@ -171,7 +144,6 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
       return existingChatId;
     }
 
-    // Create a new chat
     try {
       const newChatDoc = await addDoc(chatsRef, {
         participantIds: [currentUser.id, targetUser.id],
@@ -195,56 +167,37 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
       toast({ title: 'Login Required', description: 'Please log in to send messages.', variant: 'destructive' });
       return;
     }
-    // Simulate connection for demo purposes
-    if (true) { // Changed from isConnectedWithCurrentUser to allow messaging for demo
-      const chatId = await createOrGetChat(user);
-      if (chatId) {
-        router.push(`/messages/${chatId}`);
-      }
-    } else {
-      toast({
-        title: 'Not Connected',
-        description: `You need to be connected with ${user.name} to send messages. Please send a connection request first.`,
-        variant: 'default',
-        action: <Button onClick={handleConnect} disabled={isBlockedByCurrentUser}>Connect</Button>,
-      });
+    const chatId = await createOrGetChat(user);
+    if (chatId) {
+      router.push(`/messages/${chatId}`);
     }
   };
+  
+  const performBlockToggle = useCallback(async () => {
+    if (!currentUser || currentUser.id === user.id) return;
 
-  const performBlockToggle = useCallback(() => {
-    if (!currentUser) {
-      toast({ title: 'Error', description: 'You must be logged in to block users.', variant: 'destructive' });
-      return;
-    }
-    if (currentUser.id === user.id) {
-      toast({ title: 'Error', description: 'You cannot block yourself.', variant: 'destructive' });
-      return;
-    }
-
-    const blockedKey = `blockedUsers_${currentUser.id}`;
-    let blockedUsers = getBlockedUsers();
-    const currentlyBlocked = blockedUsers.includes(user.id);
-
-
-    if (currentlyBlocked) {
-      blockedUsers = blockedUsers.filter(id => id !== user.id);
-      toast({ title: 'User Unblocked', description: `${user.name} has been unblocked.`, variant: 'default' });
-    } else {
-      if (!blockedUsers.includes(user.id)) {
-        blockedUsers.push(user.id);
-      }
-      toast({ title: 'User Blocked', description: `${user.name} has been blocked. You will no longer see their posts or be able to interact with them.`, variant: 'destructive' });
-    }
-    if (typeof window !== 'undefined') {
-        localStorage.setItem(blockedKey, JSON.stringify(blockedUsers));
-        window.dispatchEvent(new StorageEvent('storage', {
-            key: blockedKey,
-            newValue: JSON.stringify(blockedUsers),
-            oldValue: JSON.stringify(currentlyBlocked ? [...blockedUsers, user.id] : blockedUsers.filter(id => id !== user.id))
-        }));
-    }
+    const blockRef = doc(db, 'users', currentUser.id, 'blocked', user.id);
+    const currentlyBlocked = isBlockedByCurrentUser;
+    
+    // Optimistic UI update
     setIsBlockedByCurrentUser(!currentlyBlocked);
-  }, [currentUser, user.id, user.name, getBlockedUsers, toast]);
+
+    try {
+      if (currentlyBlocked) {
+        await deleteDoc(blockRef);
+        toast({ title: 'User Unblocked', description: `${user.name} has been unblocked.` });
+      } else {
+        await setDoc(blockRef, { timestamp: serverTimestamp() });
+        toast({ title: 'User Blocked', description: `${user.name} has been blocked.`, variant: 'destructive' });
+      }
+    } catch (error) {
+        // Revert UI on failure
+        setIsBlockedByCurrentUser(currentlyBlocked);
+        console.error("Error toggling block status:", error);
+        toast({ title: "Error", description: "Could not update block status.", variant: "destructive" });
+    }
+
+  }, [currentUser, user.id, user.name, toast, isBlockedByCurrentUser]);
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
     return (
@@ -415,7 +368,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
       </CardContent>
 
-      {!isCurrentUserProfile && !isPageContext && ( // Action buttons only for non-page context (e.g., search results)
+      {!isCurrentUserProfile && !isPageContext && (
         <CardFooter className="p-2 border-t bg-muted/20 flex items-center">
           <Link href={`/user/${user.id}`} passHref className="flex-1">
             <Button variant="outline" size="sm" className="w-full">
@@ -439,7 +392,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         </CardFooter>
       )}
 
-      {!isCurrentUserProfile && isPageContext && ( // Action buttons for other user's profile page
+      {!isCurrentUserProfile && isPageContext && (
         <CardFooter className={cn(
             "gap-2 border-t bg-muted/20 mt-auto",
             "p-3 flex-col sm:flex-row"

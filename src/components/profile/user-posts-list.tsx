@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import { Button } from '@/components/ui/button';
 import type { Post } from '@/types';
-import { Trash2, Edit, ListChecks, MessageSquarePlus } from 'lucide-react';
+import { Trash2, Edit, MessageSquarePlus } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,21 +20,33 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import { mockPosts as allMockPosts, deleteMockPostById } from '@/lib/mock-data'; 
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, orderBy, getDocs, deleteDoc, doc, limit } from 'firebase/firestore';
 
 interface UserPostsListProps {
   userId: string;
 }
 
 async function getUserPosts(userId: string): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const userPosts = allMockPosts 
-        .filter(post => post.userId === userId)
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-      resolve(userPosts);
-    }, 100);
+  const postsRef = collection(db, 'posts');
+  const q = query(
+    postsRef, 
+    where('userId', '==', userId), 
+    orderBy('timestamp', 'desc'),
+    limit(50)
+  );
+
+  const querySnapshot = await getDocs(q);
+  const posts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    posts.push({ 
+      id: doc.id, 
+      ...data,
+      timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+    } as Post);
   });
+  return posts;
 }
 
 export function UserPostsList({ userId }: UserPostsListProps) {
@@ -44,37 +56,34 @@ export function UserPostsList({ userId }: UserPostsListProps) {
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    const fetchedPosts = await getUserPosts(userId);
-    setPosts(fetchedPosts);
-    setIsLoading(false);
-  }, [userId]);
+    try {
+      const fetchedPosts = await getUserPosts(userId);
+      setPosts(fetchedPosts);
+    } catch (error) {
+      console.error("Error fetching user posts:", error);
+      toast({ title: "Error", description: "Could not fetch your posts.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [userId, toast]);
 
   useEffect(() => {
     fetchPosts();
-
-    const handleMockPostsUpdated = () => {
-        fetchPosts();
-    };
-    if (typeof window !== "undefined") {
-      window.addEventListener('mockPostsUpdated', handleMockPostsUpdated);
-    }
-
-    return () => {
-      if (typeof window !== "undefined") {
-        window.removeEventListener('mockPostsUpdated', handleMockPostsUpdated);
-      }
-    };
   }, [fetchPosts]);
 
   const handleDeletePost = async (postId: string) => {
-    deleteMockPostById(postId); 
-    
-    setPosts(prevPosts => prevPosts.filter(post => post.id !== postId)); 
-    toast({
-      title: "Post Deleted",
-      description: "Your post has been successfully deleted.",
-      variant: "default",
-    });
+    try {
+      await deleteDoc(doc(db, 'posts', postId));
+      setPosts(prevPosts => prevPosts.filter(post => post.id !== postId)); 
+      toast({
+        title: "Post Deleted",
+        description: "Your post has been successfully deleted.",
+        variant: "default",
+      });
+    } catch (error) {
+       console.error("Error deleting post:", error);
+       toast({ title: "Error", description: "Failed to delete post.", variant: "destructive" });
+    }
   };
 
   const handleEditPost = (postId: string) => {

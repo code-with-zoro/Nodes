@@ -2,29 +2,19 @@
 import type { User, Post, Chat, Message, Comment, Community, Meetup, StudyQuestion, LeaderboardEntry, AppUpdate } from '@/types';
 import { ThumbsUp, MessageCircle, UserPlus,Gift, Users2, ListChecks, Wand2, Rocket, Settings2, Paintbrush } from 'lucide-react';
 
+// USER MOCK DATA IS NO LONGER USED, USER DATA IS IN FIRESTORE
 export const mockUsers: User[] = [];
 
+// POST MOCK DATA IS NO LONGER USED, POSTS ARE IN FIRESTORE
 export let mockPosts: Post[] = [];
 
-export function addMockPost(newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount' | 'comments'>) {
-  const finalNewPost: Post = {
-    ...newPostData,
-    id: `post-${Date.now()}`,
-    timestamp: new Date().toISOString(),
-    likes: 0,
-    commentsCount: 0,
-  };
-  mockPosts.unshift(finalNewPost);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
-  }
+export function addMockPost(newPostData: Omit<Post, 'id' | 'timestamp' | 'likesCount' | 'commentsCount'>) {
+  // This function is now effectively a stub. Post creation happens directly against Firestore.
+  // It's kept to prevent build errors in components that might still import it, but it does nothing.
 }
 
 export function deleteMockPostById(postId: string) {
-  mockPosts = mockPosts.filter(p => p.id !== postId);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent('mockPostsUpdated'));
-  }
+  // This function is now a stub. Post deletion happens directly against Firestore.
 }
 
 // ---- CHAT MOCK DATA IS NO LONGER USED ----

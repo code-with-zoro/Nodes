@@ -1,6 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
-import type { Timestamp } from 'firebase/firestore'; // Import Timestamp
+import type { Timestamp, FieldValue } from 'firebase/firestore';
 
 export interface User {
   id: string; // Firebase UID
@@ -29,12 +29,12 @@ export type PostType = 'thought' | 'idea' | 'photo';
 
 export interface Comment {
   id: string;
-  postId: string; // Can also be questionId for study questions
+  postId: string;
   userId: string;
   userName: string;
   userAvatarUrl: string;
   content: string;
-  timestamp: Timestamp | Date | string; // Updated for Firestore
+  timestamp: Timestamp | Date | string;
 }
 
 export interface Post {
@@ -44,12 +44,12 @@ export interface Post {
   authorAvatarUrl: string;
   content: string;
   postType?: PostType;
-  title?: string; // For 'idea' posts
-  imageUrl?: string; // For 'photo' posts
-  communityId?: string; // Optional: if post belongs to a community
-  likes: number; 
+  title?: string;
+  imageUrl?: string;
+  communityId?: string;
+  likesCount: number;
   commentsCount: number;
-  timestamp: string; // ISO string
+  timestamp: Timestamp | FieldValue | string;
 }
 
 

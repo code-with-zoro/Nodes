@@ -3,12 +3,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts } from '@/lib/mock-data';
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BookmarkX, Info } from 'lucide-react';
+import { BookmarkX, Info, Bookmark } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase/client';
+import { collection, query, getDocs, doc, orderBy } from 'firebase/firestore';
 
 interface SavedPostsListProps {
   userId: string;
@@ -20,54 +21,51 @@ export function SavedPostsList({ userId }: SavedPostsListProps) {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const fetchSavedPosts = useCallback(() => {
-    if (!currentUser || currentUser.id !== userId) { 
+  const fetchSavedPosts = useCallback(async () => {
+    if (!currentUser || currentUser.id !== userId) {
       setIsLoading(false);
       setSavedPosts([]);
       return;
     }
     setIsLoading(true);
-    
-    setTimeout(() => { 
-      try {
-        const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
-        const savedPostIds: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
-        
-        const postsDetails = mockPosts
-          .filter(post => savedPostIds.includes(post.id))
-          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()); 
-        
-        setSavedPosts(postsDetails);
-      } catch (error) {
-        console.error("Error fetching saved posts from localStorage:", error);
-        toast({ title: "Error", description: "Could not load saved posts.", variant: "destructive" });
-      } finally {
+
+    try {
+      const savedPostsRef = collection(db, 'users', currentUser.id, 'savedPosts');
+      const q = query(savedPostsRef, orderBy('timestamp', 'desc'));
+      const querySnapshot = await getDocs(q);
+      const savedPostIds = querySnapshot.docs.map(doc => doc.data().postId as string);
+
+      if (savedPostIds.length === 0) {
+        setSavedPosts([]);
         setIsLoading(false);
+        return;
       }
-    }, 300);
+      
+      // Fetch details for each saved post
+      const postPromises = savedPostIds.map(postId => getDocs(doc(db, 'posts', postId)));
+      const postDocs = await Promise.all(postPromises);
+      
+      const postsDetails = postDocs
+        .filter(docSnap => docSnap.exists())
+        .map(docSnap => ({ 
+            id: docSnap.id, 
+            ...docSnap.data(),
+            timestamp: (docSnap.data().timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+        } as Post));
+
+      setSavedPosts(postsDetails);
+    } catch (error) {
+      console.error("Error fetching saved posts:", error);
+      toast({ title: "Error", description: "Could not load saved posts.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
   }, [currentUser, userId, toast]);
 
   useEffect(() => {
     fetchSavedPosts();
+  }, [fetchSavedPosts]);
 
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `savedPosts_${currentUser.id}`) {
-        fetchSavedPosts();
-      }
-    };
-    
-    const handleSavedPostsChanged = () => {
-      fetchSavedPosts();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('savedPostsChanged', handleSavedPostsChanged);
-    
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('savedPostsChanged', handleSavedPostsChanged);
-    };
-  }, [fetchSavedPosts, currentUser]);
 
   if (isLoading) {
     return (
@@ -81,10 +79,10 @@ export function SavedPostsList({ userId }: SavedPostsListProps) {
 
   if (!currentUser || currentUser.id !== userId) {
     return (
-        <div className="text-center py-10 flex flex-col items-center gap-4">
-            <Info className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-            <p className="text-muted-foreground text-lg">You can only view your own saved posts.</p>
-        </div>
+      <div className="text-center py-10 flex flex-col items-center gap-4">
+        <Info className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+        <p className="text-muted-foreground text-lg">You can only view your own saved posts.</p>
+      </div>
     );
   }
 

@@ -17,8 +17,10 @@ import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { domainOptions, streamOptions } from "@/lib/constants";
+import { storage } from "@/lib/firebase/client";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
-const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList) : z.any();
+const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList).optional() : z.any().optional();
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters.").max(50, "Name is too long."),
@@ -27,17 +29,18 @@ const profileSchema = z.object({
   interests: z.string().min(2, "Please list at least one interest.").max(200, "Interests list is too long."),
   radiusPreference: z.number().min(1).max(100),
   bio: z.string().max(500, "Bio is too long.").optional(),
-  avatarFile: fileSchema.optional(),
-  backgroundFile: fileSchema.optional(),
+  avatarFile: fileSchema,
+  backgroundFile: fileSchema,
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 interface ProfileFormProps {
   user: User; 
+  onUpdateSuccess?: () => void;
 }
 
-export function ProfileForm({ user: initialUser }: ProfileFormProps) {
+export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormProps) {
   const { toast } = useToast();
   const { user: authUser, updateUserProfile, loading: authLoading } = useAuth(); 
   
@@ -45,7 +48,6 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
 
   const [profilePreview, setProfilePreview] = useState<string | null>(currentUser.avatarUrl);
   const [backgroundPreview, setBackgroundPreview] = useState<string | null>(currentUser.backgroundUrl || null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const backgroundInputRef = useRef<HTMLInputElement>(null);
@@ -84,16 +86,25 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
       toast({ title: "Error", description: "You must be logged in to update your profile.", variant: "destructive" });
       return;
     }
-    setIsSubmitting(true);
+    
+    form.formState.isSubmitting = true;
 
     try {
-      const avatarUrl = values.avatarFile && values.avatarFile.length > 0 
-        ? `https://placehold.co/200x200.png?text=${values.name.charAt(0)}` 
-        : currentUser.avatarUrl;
+      let avatarUrl = currentUser.avatarUrl;
+      if (values.avatarFile && values.avatarFile.length > 0) {
+        const file = values.avatarFile[0];
+        const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        avatarUrl = await getDownloadURL(snapshot.ref);
+      }
         
-      const backgroundUrl = values.backgroundFile && values.backgroundFile.length > 0
-        ? `https://placehold.co/800x300.png`
-        : currentUser.backgroundUrl;
+      let backgroundUrl = currentUser.backgroundUrl;
+      if (values.backgroundFile && values.backgroundFile.length > 0) {
+        const file = values.backgroundFile[0];
+        const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        backgroundUrl = await getDownloadURL(snapshot.ref);
+      }
 
       const updatedUserDetails: Partial<User> = {
         name: values.name,
@@ -112,11 +123,16 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
         title: "Profile Updated!",
         description: "Your profile information has been saved.",
       });
+
+      if (onUpdateSuccess) {
+          onUpdateSuccess();
+      }
+
     } catch (error) {
       console.error("Error updating profile:", error);
       toast({ title: "Error", description: "Failed to update profile.", variant: "destructive"});
     } finally {
-      setIsSubmitting(false);
+        form.formState.isSubmitting = false;
     }
   };
 
@@ -345,9 +361,9 @@ export function ProfileForm({ user: initialUser }: ProfileFormProps) {
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={isSubmitting || authLoading} className="w-full sm:w-auto">
+        <Button type="submit" disabled={form.formState.isSubmitting || authLoading} className="w-full sm:w-auto">
           <Save className="mr-2 h-4 w-4" />
-          {isSubmitting ? "Saving..." : "Save Changes"}
+          {form.formState.isSubmitting ? "Saving..." : "Save Changes"}
         </Button>
       </form>
     </Form>

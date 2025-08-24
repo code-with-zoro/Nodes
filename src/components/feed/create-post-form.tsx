@@ -15,15 +15,20 @@ import { Send, PenSquare, Lightbulb, Image as ImageIcon } from "lucide-react";
 import type { Post, PostType } from "@/types";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { addMockPost } from "@/lib/mock-data";
 import { useRouter } from "next/navigation";
+import { db, storage } from "@/lib/firebase/client";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+
+
+const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList) : z.any();
 
 const createPostSchema = z.object({
   postType: z.enum(["thought", "idea", "photo"]),
   content: z.string().max(1000).optional(),
   ideaTitle: z.string().max(100).optional(),
   ideaDescription: z.string().max(1000).optional(),
-  photo: z.custom<FileList>((val) => val instanceof FileList, "Please select a file").optional(),
+  photo: fileSchema.optional(),
 }).superRefine((data, ctx) => {
   switch (data.postType) {
     case "thought":
@@ -40,7 +45,7 @@ const createPostSchema = z.object({
       }
       break;
     case "photo":
-      if (!data.photo || data.photo.length === 0) {
+       if (!data.photo || data.photo.length === 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Please select a photo.", path: ["photo"] });
       }
       break;
@@ -75,79 +80,63 @@ export function CreatePostForm() {
       });
       return;
     }
+    
+    form.formState.isSubmitting = true;
 
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    try {
+      let imageUrl: string | undefined = undefined;
 
-    let newPostData: Omit<Post, 'id' | 'timestamp' | 'likes' | 'commentsCount' | 'comments'> = {
-      userId: currentUser.id,
-      authorName: currentUser.name || "Anonymous User",
-      authorAvatarUrl: currentUser.avatarUrl || `https://picsum.photos/seed/${currentUser.id}/200/200`,
-      content: values.content || "",
-      postType: values.postType,
-    };
+      if (values.postType === "photo" && values.photo && values.photo.length > 0) {
+        const file = values.photo[0];
+        const storageRef = ref(storage, `posts/${currentUser.id}/${Date.now()}_${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        imageUrl = await getDownloadURL(snapshot.ref);
+      }
 
-    if (values.postType === "idea") {
-      newPostData = {
-        ...newPostData,
-        title: values.ideaTitle || "Untitled Idea",
-        content: values.ideaDescription || "",
+      const postData: Omit<Post, 'id'> = {
+        userId: currentUser.id,
+        authorName: currentUser.name || "Anonymous User",
+        authorAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
+        content: values.postType === 'idea' ? values.ideaDescription || "" : values.content || "",
+        postType: values.postType,
+        title: values.postType === 'idea' ? values.ideaTitle : undefined,
+        imageUrl,
+        likesCount: 0,
+        commentsCount: 0,
+        timestamp: serverTimestamp() as any, // Let server set the timestamp
       };
-    } else if (values.postType === "photo") {
-      // For photo posts, we'll use a placeholder image for now, as Firebase Storage was part of the reverted changes.
-      newPostData = {
-        ...newPostData,
-        content: values.content || "", // Caption
-        imageUrl: values.photo?.[0] ? `https://picsum.photos/seed/${Date.now()}/600/400` : undefined,
-      };
+
+      await addDoc(collection(db, "posts"), postData);
+
+      toast({
+        title: `${values.postType.charAt(0).toUpperCase() + values.postType.slice(1)} Shared!`,
+        description: "Your content has been shared with the community.",
+        variant: "default",
+      });
+
+      router.push('/');
+    } catch (error) {
+        console.error("Error creating post:", error);
+        toast({ title: "Error", description: "Failed to create post. Please try again.", variant: "destructive" });
+    } finally {
+        form.formState.isSubmitting = false;
     }
-
-    const finalNewPost: Post = {
-      ...newPostData,
-      id: `post-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      likes: 0,
-      commentsCount: 0,
-      comments: [],
-    };
-
-    addMockPost(finalNewPost);
-
-    toast({
-      title: `${values.postType.charAt(0).toUpperCase() + values.postType.slice(1)} Shared!`,
-      description: "Your content has been shared with the community.",
-      variant: "default",
-    });
-    form.reset({
-      postType: activeTab,
-      content: "",
-      ideaTitle: "",
-      ideaDescription: "",
-      photo: undefined,
-    });
-    const fileInput = document.getElementById('photo-input') as HTMLInputElement | null;
-    if (fileInput) fileInput.value = '';
-
-    router.push('/');
   };
 
   const handleTabChange = (value: string) => {
     const newTab = value as PostType;
     setActiveTab(newTab);
     form.setValue("postType", newTab);
-    // Reset other fields based on tab
-    if (newTab === 'thought') {
-      form.resetField("ideaTitle");
-      form.resetField("ideaDescription");
-      form.resetField("photo");
-    } else if (newTab === 'idea') {
-      form.resetField("content");
-      form.resetField("photo");
-    } else if (newTab === 'photo') {
-      form.resetField("ideaTitle");
-      form.resetField("ideaDescription");
-      // content for photo (caption) is fine to persist or reset based on preference
-    }
+    // Reset fields to avoid carrying over data between tabs
+    form.reset({
+        postType: newTab,
+        content: "",
+        ideaTitle: "",
+        ideaDescription: "",
+        photo: undefined,
+    });
+    const fileInput = document.getElementById('photo-input') as HTMLInputElement | null;
+    if (fileInput) fileInput.value = '';
   }
 
   return (

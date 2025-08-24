@@ -7,43 +7,62 @@ import type { Post } from '@/types';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Globe, Users, LayoutGrid, MessageSquareWarning, Info } from 'lucide-react';
-import { mockPosts as allMockPosts } from '@/lib/mock-data'; 
+import { Globe, Users, LayoutGrid, MessageSquareWarning } from 'lucide-react';
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, orderBy, getDocs, limit } from 'firebase/firestore';
+
 
 type FeedTab = "everyone" | "friends" | "communities";
 
-async function getPostsForEveryone(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      let filteredPosts = allMockPosts;
-      if (currentUserId) {
-        // filteredPosts = filteredPosts.filter(post => post.userId !== currentUserId); // Optionally hide own posts from "Everyone"
-      }
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        filteredPosts = filteredPosts.filter(post => !blockedUserIds.includes(post.userId));
-      }
-      resolve(filteredPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 300); 
+async function getPostsForEveryone(blockedUserIds?: string[]): Promise<Post[]> {
+  const postsRef = collection(db, 'posts');
+  let q = query(postsRef, orderBy('timestamp', 'desc'), limit(50));
+  
+  const querySnapshot = await getDocs(q);
+  const allPosts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      allPosts.push({ 
+          id: doc.id, 
+          ...data,
+          timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+      } as Post);
   });
+
+  if (blockedUserIds && blockedUserIds.length > 0) {
+    return allPosts.filter(post => !blockedUserIds.includes(post.userId));
+  }
+  
+  return allPosts;
 }
 
 async function getPostsFromFriends(currentUserId: string, blockedUserIds: string[]): Promise<Post[]> {
-  // This function is now a placeholder as mockChats was removed.
-  // In a real app, this would fetch friend IDs from Firestore and then query posts.
-  console.warn("getPostsFromFriends is using a placeholder. Implement actual friend fetching.");
+  // This would require a "friends" subcollection on the user document.
+  // For now, returning an empty array as per instructions.
+  console.warn("Friend feed not implemented. Requires friends list in Firestore.");
   return Promise.resolve([]); 
 }
 
 async function getPostsFromCommunities(blockedUserIds: string[]): Promise<Post[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      let communityPosts = allMockPosts.filter(post => post.communityId); 
-      if (blockedUserIds && blockedUserIds.length > 0) {
-        communityPosts = communityPosts.filter(post => !blockedUserIds.includes(post.userId));
-      }
-      resolve(communityPosts.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
-    }, 300);
-  });
+    const postsRef = collection(db, 'posts');
+    let q = query(postsRef, where("communityId", "!=", null), orderBy('timestamp', 'desc'), limit(50));
+    
+    const querySnapshot = await getDocs(q);
+    const communityPosts: Post[] = [];
+    querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        communityPosts.push({ 
+            id: doc.id, 
+            ...data,
+            timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+        } as Post);
+    });
+
+    if (blockedUserIds && blockedUserIds.length > 0) {
+      return communityPosts.filter(post => !blockedUserIds.includes(post.userId));
+    }
+  
+    return communityPosts;
 }
 
 
@@ -51,15 +70,15 @@ export default function HomePage() {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FeedTab>("everyone");
 
-  const fetchBlockedIds = useCallback(() => {
+  const fetchBlockedIds = useCallback(async () => {
     if (currentUser) {
-      const blockedKey = `blockedUsers_${currentUser.id}`;
-      const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-      setBlockedIds(storedBlockedIds);
+      const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
+      const snapshot = await getDocs(blockedRef);
+      const ids = snapshot.docs.map(doc => doc.id);
+      setBlockedIds(ids);
     } else {
       setBlockedIds([]);
     }
@@ -71,28 +90,23 @@ export default function HomePage() {
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    let currentBlockedIds = blockedIds;
-    if (currentUser) {
-        const blockedKey = `blockedUsers_${currentUser.id}`;
-        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-    }
 
     let fetchedPosts: Post[] = [];
     try {
       switch (activeTab) {
         case "friends":
           if (currentUser) {
-            fetchedPosts = await getPostsFromFriends(currentUser.id, currentBlockedIds);
+            fetchedPosts = await getPostsFromFriends(currentUser.id, blockedIds);
           } else {
-            fetchedPosts = []; // No posts if not logged in for friends tab
+            fetchedPosts = [];
           }
           break;
         case "communities":
-          fetchedPosts = await getPostsFromCommunities(currentBlockedIds);
+          fetchedPosts = await getPostsFromCommunities(blockedIds);
           break;
         case "everyone":
         default:
-          fetchedPosts = await getPostsForEveryone(currentUser?.id, currentBlockedIds);
+          fetchedPosts = await getPostsForEveryone(blockedIds);
           break;
       }
       setPosts(fetchedPosts);
@@ -107,45 +121,9 @@ export default function HomePage() {
     fetchPosts();
   }, [fetchPosts]);
 
-   useEffect(() => {
-    if (isLoading) {
-      const timer = setTimeout(() => {
-        // Only show loading UI if loading is still true after a short delay
-        if (isLoading) {
-            setShowLoadingUI(true);
-        }
-      }, 200); // 200ms delay
-
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoading]);
-
-
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedIds(); 
-      }
-    };
-
-    const handlePostsUpdated = () => {
-        fetchPosts();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('mockPostsUpdated', handlePostsUpdated);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('mockPostsUpdated', handlePostsUpdated);
-    };
-  }, [currentUser, fetchPosts, fetchBlockedIds]);
-
 
   const renderPosts = () => {
-    if (showLoadingUI) {
+    if (isLoading) {
       return (
         <div className="space-y-6 mt-6">
           {[...Array(3)].map((_, i) => <PostCardSkeleton key={i} />)}
@@ -168,7 +146,7 @@ export default function HomePage() {
         IconComponent = Globe;
       }
       if (activeTab === "friends" && currentUser) {
-         emptyMessage = "No posts from your friends yet. Connect with more people or check back later!";
+         emptyMessage = "Friend feed not yet implemented. Check back soon!";
          IconComponent = Users;
       }
       if (activeTab === "communities") {

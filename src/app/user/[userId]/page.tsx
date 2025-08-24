@@ -7,13 +7,13 @@ import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { PostCard } from '@/components/feed/post-card';
 import type { User, Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertTriangle, ArrowLeft, ListChecks, EyeOff } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
-import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, orderBy, limit } from 'firebase/firestore';
 
 
 async function getUserById(userId: string): Promise<User | undefined> {
@@ -26,9 +26,25 @@ async function getUserById(userId: string): Promise<User | undefined> {
 }
 
 async function getUserPosts(userId: string): Promise<Post[]> {
-  // This would query a 'posts' collection in a real app
-  // For now, it returns an empty array as there's no post data in Firestore yet.
-  return Promise.resolve([]);
+  const postsRef = collection(db, 'posts');
+  const q = query(
+    postsRef, 
+    where('userId', '==', userId), 
+    orderBy('timestamp', 'desc'),
+    limit(20)
+  );
+
+  const querySnapshot = await getDocs(q);
+  const posts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    posts.push({ 
+        id: doc.id, 
+        ...data,
+        timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+    } as Post);
+  });
+  return posts;
 }
 
 export default function UserProfilePage({ params }: { params: { userId: string } }) {
@@ -40,37 +56,23 @@ export default function UserProfilePage({ params }: { params: { userId: string }
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isTargetUserBlockedByCurrentUser, setIsTargetUserBlockedByCurrentUser] = useState(false);
 
-  const getBlockedUsersForCurrentUser = useCallback((): string[] => {
+  const getBlockedUsersForCurrentUser = useCallback(async (): Promise<string[]> => {
     if (!currentUser) return [];
-    const blockedKey = `blockedUsers_${currentUser.id}`;
-    return JSON.parse(localStorage.getItem(blockedKey) || '[]');
+    const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
+    const snapshot = await getDocs(blockedRef);
+    return snapshot.docs.map(doc => doc.id);
   }, [currentUser]);
 
   useEffect(() => {
     if (currentUser && userId) {
-      const blockedIds = getBlockedUsersForCurrentUser();
-      setIsTargetUserBlockedByCurrentUser(blockedIds.includes(userId));
+      getBlockedUsersForCurrentUser().then(blockedIds => {
+        setIsTargetUserBlockedByCurrentUser(blockedIds.includes(userId));
+      });
     }
   }, [currentUser, userId, getBlockedUsersForCurrentUser]);
-
-  // Listener for storage changes to update blocked status
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        const updatedBlockedIds = JSON.parse(event.newValue || '[]');
-        setIsTargetUserBlockedByCurrentUser(updatedBlockedIds.includes(userId));
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [currentUser, userId]);
-
 
   const fetchUserData = useCallback(async () => {
     if (!userId) {
@@ -98,7 +100,7 @@ export default function UserProfilePage({ params }: { params: { userId: string }
   }, [userId]);
 
   const fetchUserPostsData = useCallback(async () => {
-    if (!userId || isTargetUserBlockedByCurrentUser) { // Don't fetch posts if user is blocked
+    if (!userId || isTargetUserBlockedByCurrentUser) {
       setIsLoadingPosts(false);
       setPosts([]);
       return;
@@ -119,30 +121,16 @@ export default function UserProfilePage({ params }: { params: { userId: string }
   }, [fetchUserData]);
 
   useEffect(() => {
-    // Fetch posts only if user data is loaded and user is not blocked
     if (user && !isTargetUserBlockedByCurrentUser) {
       fetchUserPostsData();
     } else if (isTargetUserBlockedByCurrentUser) {
-        setIsLoadingPosts(false); // Ensure loading state is off if posts aren't fetched
+        setIsLoadingPosts(false);
         setPosts([]);
     }
   }, [user, isTargetUserBlockedByCurrentUser, fetchUserPostsData]);
 
-  useEffect(() => {
-    if (isLoadingUser || isLoadingPosts) {
-      const timer = setTimeout(() => {
-        if (isLoadingUser || isLoadingPosts) {
-            setShowLoadingUI(true);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoadingUser, isLoadingPosts]);
 
-
-  if (showLoadingUI) {
+  if (isLoadingUser) {
     return (
       <div className="max-w-2xl mx-auto py-8">
         <div className="flex items-center mb-6">
@@ -282,12 +270,3 @@ function PostCardSkeleton() {
     </div>
   );
 }
-    
-
-    
-
-
-
-    
-
-    

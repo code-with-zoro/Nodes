@@ -3,53 +3,67 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PostCard } from '@/components/feed/post-card';
-import { mockPosts, mockCurrentUser } from '@/lib/mock-data'; // Using mockCurrentUser for now
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HeartCrack } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/firebase/client';
+import { collection, query, getDocs, doc, orderBy } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
-export function LikedPostsList() {
+interface LikedPostsListProps {
+    userId: string;
+}
+
+export function LikedPostsList({ userId }: LikedPostsListProps) {
   const { user: currentUser } = useAuth();
   const [likedPosts, setLikedPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
-  const fetchLikedPosts = useCallback(() => {
-    if (!currentUser) {
+  const fetchLikedPosts = useCallback(async () => {
+    if (!currentUser || currentUser.id !== userId) {
       setIsLoading(false);
       setLikedPosts([]);
       return;
     }
     setIsLoading(true);
-    // Simulate API delay for fetching liked posts
-    setTimeout(() => {
-      const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
-      const likedPostIds: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
-      
-      const postsDetails = mockPosts
-        .filter(post => likedPostIds.includes(post.id))
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()); // Show newest liked first
-      
-      setLikedPosts(postsDetails);
-      setIsLoading(false);
-    }, 500);
-  }, [currentUser]);
+    
+    try {
+        const likedPostsRef = collection(db, 'users', currentUser.id, 'likedPosts');
+        const q = query(likedPostsRef, orderBy('timestamp', 'desc'));
+        const querySnapshot = await getDocs(q);
+        const likedPostIds = querySnapshot.docs.map(doc => doc.data().postId as string);
+
+        if (likedPostIds.length === 0) {
+            setLikedPosts([]);
+            setIsLoading(false);
+            return;
+        }
+
+        const postPromises = likedPostIds.map(postId => getDoc(doc(db, 'posts', postId)));
+        const postDocs = await Promise.all(postPromises);
+
+        const postsDetails = postDocs
+            .filter(docSnap => docSnap.exists())
+            .map(docSnap => ({ 
+                id: docSnap.id, 
+                ...docSnap.data(),
+                timestamp: (docSnap.data().timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+            } as Post));
+
+        setLikedPosts(postsDetails);
+    } catch (error) {
+        console.error("Error fetching liked posts:", error);
+        toast({ title: "Error", description: "Could not load liked posts.", variant: "destructive" });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [currentUser, userId, toast]);
 
   useEffect(() => {
     fetchLikedPosts();
-    
-    // Add event listener to update if likes change in another tab/component
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `likedPosts_${currentUser.id}`) {
-        fetchLikedPosts();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-
-  }, [fetchLikedPosts, currentUser]);
+  }, [fetchLikedPosts]);
 
   if (isLoading) {
     return (

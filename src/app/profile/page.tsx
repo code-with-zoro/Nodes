@@ -1,11 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
-// import { UserProfileCard } from '@/components/profile/user-profile-card'; // Not needed if activeSection starts at 'view' and UserProfileCard is directly rendered
-// import { ProfileForm } from '@/components/profile/profile-form'; // Lazy loaded
-// import { UserPostsList } from '@/components/profile/user-posts-list'; // Lazy loaded
-// import { SavedPostsList } from '@/components/profile/saved-posts-list'; // Lazy loaded
+import React, { useState, useEffect, Suspense, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,14 +13,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { User } from '@/types';
-import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark, BookmarkX, Info, MessageSquarePlus } from 'lucide-react';
+import { ChevronDown, UserCircle, Edit3, ListChecks, Settings, Users, CalendarDays, Bookmark } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/auth-provider';
 import dynamic from 'next/dynamic';
-import { UserProfileCard } from '@/components/profile/user-profile-card'; // Import directly for initial view
+import { UserProfileCard } from '@/components/profile/user-profile-card'; 
 import Link from 'next/link';
-
 
 const ProfileForm = dynamic(() => import('@/components/profile/profile-form').then(mod => mod.ProfileForm), {
   loading: () => <ProfileSectionSkeleton title="Edit Profile" />
@@ -65,6 +60,12 @@ export default function ProfilePage() {
     communities: "My Communities",
     meetups: "My Meetups"
   };
+
+  const handleProfileUpdate = useCallback(() => {
+    // This function can be called from ProfileForm on successful update
+    // to switch the view back to the profile display.
+    setActiveSection("view");
+  }, []);
 
   if (authLoading) {
     return (
@@ -140,7 +141,7 @@ export default function ProfilePage() {
         {activeSection === "view" && <UserProfileCard user={authUser} isPageContext={true} />}
 
         {activeSection === "edit" && (
-          <ProfileForm user={authUser} />
+          <ProfileForm user={authUser} onUpdateSuccess={handleProfileUpdate} />
         )}
 
         {activeSection === "posts" && (

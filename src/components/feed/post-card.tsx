@@ -12,7 +12,6 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
-import { mockUsers } from '@/lib/mock-data';
 import { CommentListItem } from './comment-list-item';
 import { CommentInput } from './comment-input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,7 +27,11 @@ import {
   doc,
   updateDoc,
   increment,
-  type Timestamp
+  type Timestamp,
+  getDoc,
+  writeBatch,
+  deleteDoc,
+  runTransaction
 } from 'firebase/firestore';
 
 
@@ -41,11 +44,15 @@ interface PostCardProps {
 const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
-  const [post, setPost] = useState<Post>(initialPost);
+  
+  // No need for separate post state if we rely on Firestore for updates via listeners.
+  // But for likes, local state update is good for responsiveness.
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
-  const [currentLikes, setCurrentLikes] = useState(initialPost.likes);
-  const [authorDetails, setAuthorDetails] = useState<User | undefined>(undefined);
+  const [likesCount, setLikesCount] = useState(initialPost.likesCount);
+  const [commentsCount, setCommentsCount] = useState(initialPost.commentsCount);
+  const [authorDetails, setAuthorDetails] = useState<User | null>(null);
+
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -61,40 +68,41 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   };
 
   useEffect(() => {
-    setPost(initialPost);
-    setCurrentLikes(initialPost.likes);
-    
     if (initialPost.timestamp) {
         setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
-    } else {
-        setFormattedTimestamp(''); 
     }
+    
+    // Fetch author details
+    getDoc(doc(db, 'users', initialPost.userId)).then(docSnap => {
+        if(docSnap.exists()){
+            setAuthorDetails({ id: docSnap.id, ...docSnap.data() } as User);
+        }
+    });
 
+  }, [initialPost]);
 
-    const author = mockUsers.find(u => u.id === initialPost.userId);
-    setAuthorDetails(author);
-
-    if (currentUser) {
-      const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
-      const likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
-      setIsLiked(likedPosts.includes(initialPost.id));
-
-      const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
-      const savedPosts: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
-      setIsSaved(savedPosts.includes(initialPost.id));
-    }
-  }, [currentUser, initialPost]);
 
   useEffect(() => {
-    // This effect now correctly depends on `post.id` which comes from `initialPost`
-    // and correctly sets up the Firestore listener when comments are shown.
-    if (!showComments || !post.id) {
-      return;
-    }
+    if (!currentUser) return;
+    // Check if user liked this post
+    const likeRef = doc(db, 'users', currentUser.id, 'likedPosts', initialPost.id);
+    getDoc(likeRef).then(docSnap => {
+        setIsLiked(docSnap.exists());
+    });
+    // Check if user saved this post
+    const saveRef = doc(db, 'users', currentUser.id, 'savedPosts', initialPost.id);
+    getDoc(saveRef).then(docSnap => {
+        setIsSaved(docSnap.exists());
+    });
+  }, [currentUser, initialPost.id]);
+
+
+  useEffect(() => {
+    if (!showComments || !initialPost.id) return;
+    
     setCommentsLoading(true);
-    // Assuming 'posts' is the main collection and each post document has a 'comments' subcollection
     const commentsQuery = query(
-      collection(db, 'posts', post.id, 'comments'),
+      collection(db, 'posts', initialPost.id, 'comments'),
       orderBy('timestamp', 'asc')
     );
 
@@ -104,7 +112,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         const data = doc.data();
         fetchedComments.push({
           id: doc.id,
-          postId: post.id,
+          postId: initialPost.id,
           userId: data.userId,
           userName: data.userName,
           userAvatarUrl: data.userAvatarUrl,
@@ -121,61 +129,72 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     });
 
     return () => unsubscribe();
-  }, [showComments, post.id, toast]);
+  }, [showComments, initialPost.id, toast]);
 
 
-  const handleLikeToggle = useCallback(() => {
+  const handleLikeToggle = useCallback(async () => {
     if (!currentUser) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to like posts.",
-        variant: "destructive",
-      });
+      toast({ title: "Authentication Required", description: "Please sign in to like posts.", variant: "destructive" });
       return;
     }
 
-    const likedPostsStorageKey = `likedPosts_${currentUser.id}`;
-    let likedPosts: string[] = JSON.parse(localStorage.getItem(likedPostsStorageKey) || '[]');
+    const postRef = doc(db, 'posts', initialPost.id);
+    const likeRef = doc(db, 'users', currentUser.id, 'likedPosts', initialPost.id);
 
-    if (isLiked) {
-      likedPosts = likedPosts.filter(id => id !== post.id);
-      setIsLiked(false);
-      setCurrentLikes(prev => prev - 1);
-      toast({ description: "Post unliked." });
-    } else {
-      likedPosts.push(post.id);
-      setIsLiked(true);
-      setCurrentLikes(prev => prev + 1);
-      toast({ description: "Post liked!" });
+    // Optimistic UI update
+    setIsLiked(!isLiked);
+    setLikesCount(prev => isLiked ? prev - 1 : prev + 1);
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const postDoc = await transaction.get(postRef);
+            if (!postDoc.exists()) {
+                throw "Post does not exist!";
+            }
+
+            if (isLiked) { // Currently liked, so we are unliking
+                transaction.update(postRef, { likesCount: increment(-1) });
+                transaction.delete(likeRef);
+            } else { // Currently not liked, so we are liking
+                transaction.update(postRef, { likesCount: increment(1) });
+                transaction.set(likeRef, { postId: initialPost.id, timestamp: serverTimestamp() });
+            }
+        });
+    } catch (error) {
+        console.error("Like transaction failed: ", error);
+        // Revert optimistic update on failure
+        setIsLiked(isLiked);
+        setLikesCount(prev => isLiked ? prev + 1 : prev - 1);
+        toast({ title: "Error", description: "Could not update like status.", variant: "destructive"});
     }
-    localStorage.setItem(likedPostsStorageKey, JSON.stringify(likedPosts));
-    window.dispatchEvent(new CustomEvent('likesChanged', { detail: { postId: post.id, liked: !isLiked } }));
-  }, [currentUser, isLiked, post.id, toast]);
+  }, [currentUser, isLiked, initialPost.id, toast]);
 
-  const handleSaveToggle = useCallback(() => {
+  const handleSaveToggle = useCallback(async () => {
     if (!currentUser) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to save posts.",
-        variant: "destructive",
-      });
+      toast({ title: "Authentication Required", description: "Please sign in to save posts.", variant: "destructive" });
       return;
     }
-    const savedPostsStorageKey = `savedPosts_${currentUser.id}`;
-    let savedPosts: string[] = JSON.parse(localStorage.getItem(savedPostsStorageKey) || '[]');
+    
+    const saveRef = doc(db, 'users', currentUser.id, 'savedPosts', initialPost.id);
+    
+    // Optimistic update
+    setIsSaved(!isSaved);
 
-    if (isSaved) {
-      savedPosts = savedPosts.filter(id => id !== post.id);
-      setIsSaved(false);
-      toast({ description: "Post unsaved." });
-    } else {
-      savedPosts.push(post.id);
-      setIsSaved(true);
-      toast({ description: "Post saved!" });
+    try {
+        if (isSaved) { // Currently saved, so unsave
+            await deleteDoc(saveRef);
+            toast({ description: "Post unsaved." });
+        } else { // Not saved, so save it
+            await setDoc(saveRef, { postId: initialPost.id, timestamp: serverTimestamp() });
+            toast({ description: "Post saved!" });
+        }
+    } catch (error) {
+        // Revert UI on failure
+        setIsSaved(isSaved);
+        console.error("Error saving post:", error);
+        toast({ title: "Error", description: "Could not save the post.", variant: "destructive" });
     }
-    localStorage.setItem(savedPostsStorageKey, JSON.stringify(savedPosts));
-    window.dispatchEvent(new CustomEvent('savedPostsChanged', { detail: { postId: post.id, saved: !isSaved } }));
-  }, [currentUser, isSaved, post.id, toast]);
+  }, [currentUser, isSaved, initialPost.id, toast]);
 
 
   const handleCommentSubmit = useCallback(async (commentText: string) => {
@@ -186,24 +205,26 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     setIsSubmittingComment(true);
 
     try {
-        const newCommentData = {
-            postId: post.id,
+        const batch = writeBatch(db);
+        
+        // 1. Add new comment to subcollection
+        const newCommentRef = doc(collection(db, 'posts', initialPost.id, 'comments'));
+        batch.set(newCommentRef, {
+            postId: initialPost.id,
             userId: currentUser.id,
             userName: currentUser.name || "Anonymous",
             userAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
             content: commentText,
             timestamp: serverTimestamp(),
-        };
-
-        const commentsColRef = collection(db, 'posts', post.id, 'comments');
-        await addDoc(commentsColRef, newCommentData);
-        
-        const postDocRef = doc(db, 'posts', post.id);
-        await updateDoc(postDocRef, {
-            commentsCount: increment(1)
         });
+        
+        // 2. Increment comments count on the post
+        const postRef = doc(db, 'posts', initialPost.id);
+        batch.update(postRef, { commentsCount: increment(1) });
+        
+        await batch.commit();
 
-        setPost(prevPost => ({...prevPost, commentsCount: prevPost.commentsCount + 1}));
+        setCommentsCount(prev => prev + 1); // Optimistic update for UI
 
         toast({ title: "Comment Posted", description: "Your comment has been added." });
     } catch (error) {
@@ -212,19 +233,17 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     } finally {
         setIsSubmittingComment(false);
     }
-  }, [currentUser, post.id, toast]);
+  }, [currentUser, initialPost.id, toast]);
 
   const handleCopyLink = useCallback(() => {
-    const postUrl = `${window.location.origin}/post/${post.id}`; 
+    const postUrl = `${window.location.origin}/post/${initialPost.id}`; 
     navigator.clipboard.writeText(postUrl)
-      .then(() => {
-        toast({ description: "Link copied to clipboard!" });
-      })
+      .then(() => toast({ description: "Link copied to clipboard!" }))
       .catch(err => {
         console.error("Failed to copy link: ", err);
         toast({ description: "Failed to copy link.", variant: "destructive" });
       });
-  }, [post.id, toast]);
+  }, [initialPost.id, toast]);
 
   const handleOpenShareDialog = useCallback(() => {
     if (!currentUser) {
@@ -235,12 +254,9 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   }, [currentUser, toast]);
   
   const handleActualShare = useCallback((selectedFriendIds: string[], message: string) => {
-    console.log(`Sharing post ${post.id} with friends: ${selectedFriendIds.join(', ')}. Message: ${message}`);
-    toast({
-      title: "Post Shared",
-      description: `Shared with ${selectedFriendIds.length} friend(s). (Simulated)`,
-    });
-  }, [post.id, toast]);
+    console.log(`Sharing post ${initialPost.id} with friends: ${selectedFriendIds.join(', ')}. Message: ${message}`);
+    toast({ title: "Post Shared", description: `Shared with ${selectedFriendIds.length} friend(s). (Simulated)` });
+  }, [initialPost.id, toast]);
   
   return (
     <>
@@ -250,13 +266,13 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
             <PopoverTrigger asChild>
               <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
                 <Avatar className="h-10 w-10" data-ai-hint="profile avatar">
-                  <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
-                  <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
+                  <AvatarImage src={authorDetails?.avatarUrl} alt={authorDetails?.name} />
+                  <AvatarFallback>{getInitials(authorDetails?.name || '')}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="font-semibold text-sm">{post.authorName}</p>
+                  <p className="font-semibold text-sm">{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</p>
                   <div className="text-xs text-muted-foreground">
-                    {formattedTimestamp ? formattedTimestamp : <Skeleton className="h-3 w-20 inline-block" />}
+                    {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
                   </div>
                 </div>
               </div>
@@ -303,30 +319,30 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
           </Popover>
         </CardHeader>
         <CardContent className="p-4 pt-0">
-          {post.postType === 'idea' && post.title && (
-            <h2 className="text-xl font-semibold mb-2 text-foreground">{post.title}</h2>
+          {initialPost.postType === 'idea' && initialPost.title && (
+            <h2 className="text-xl font-semibold mb-2 text-foreground">{initialPost.title}</h2>
           )}
-          {post.postType === 'photo' && post.imageUrl && (
+          {initialPost.postType === 'photo' && initialPost.imageUrl && (
             <div className="relative w-full aspect-video rounded-md overflow-hidden mb-3" data-ai-hint="user uploaded image">
               <Image 
-                src={post.imageUrl} 
-                alt={post.title || post.content.substring(0,50) || 'User uploaded image'} 
+                src={initialPost.imageUrl} 
+                alt={initialPost.title || initialPost.content.substring(0,50) || 'User uploaded image'} 
                 fill
                 style={{ objectFit: 'cover' }}
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               />
             </div>
           )}
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">{post.content}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">{initialPost.content}</p>
         </CardContent>
         <CardFooter className="p-4 pt-2 border-t flex-col items-stretch">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-1">
                 <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={handleLikeToggle}>
-                    <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {currentLikes}
+                    <ThumbsUp className={`mr-2 h-4 w-4 ${isLiked ? 'fill-primary text-primary' : ''}`} /> {likesCount}
                 </Button>
                 <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" onClick={() => setShowComments(!showComments)}>
-                    <MessageCircle className="mr-2 h-4 w-4" /> {post.commentsCount || 0}
+                    <MessageCircle className="mr-2 h-4 w-4" /> {commentsCount}
                     {showComments ? <ChevronUp className="ml-1 h-3 w-3" /> : <ChevronDown className="ml-1 h-3 w-3" />}
                 </Button>
                  <Popover>
@@ -358,7 +374,6 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
               {commentsLoading ? (
                  <div className="space-y-3">
                     <div className="flex items-start gap-3"><Skeleton className="h-8 w-8 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /></div></div>
-                    <div className="flex items-start gap-3"><Skeleton className="h-8 w-8 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/3" /></div></div>
                  </div>
               ) : comments.length > 0 ? (
                 <div className="space-y-1 max-h-60 overflow-y-auto pr-2">
@@ -370,7 +385,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
                 <p className="text-xs text-muted-foreground text-center py-2">No comments yet. Be the first to comment!</p>
               )}
               <CommentInput 
-                postId={post.id} 
+                postId={initialPost.id} 
                 onCommentSubmit={handleCommentSubmit}
                 isSubmitting={isSubmittingComment} 
               />
@@ -382,7 +397,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         <SharePostDialog
           isOpen={isShareDialogOpen}
           onOpenChange={setIsShareDialogOpen}
-          post={post}
+          post={initialPost}
           currentUser={currentUser}
           onShare={handleActualShare}
         />
@@ -392,5 +407,3 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
 }
 
 export const PostCard = memo(PostCardComponent);
-
-    

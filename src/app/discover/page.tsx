@@ -7,29 +7,50 @@ import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/firebase/client';
+import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
 
-async function getDiscoverablePosts(currentUserId?: string | null, blockedUserIds?: string[]): Promise<Post[]> {
-  // In a real app, this would be a Firestore query.
-  // For now, this is a placeholder as post data isn't in Firestore yet.
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve([]);
-    }, 700);
+async function getDiscoverablePosts(currentUserId?: string, blockedUserIds?: string[]): Promise<Post[]> {
+  const postsRef = collection(db, 'posts');
+  let q = query(postsRef, orderBy('timestamp', 'desc'), limit(50));
+
+  // In a more scalable app, you'd filter out friends' posts too.
+  // For now, we just filter out the current user's own posts and blocked users.
+  
+  const querySnapshot = await getDocs(q);
+  const allPosts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    allPosts.push({ 
+        id: doc.id, 
+        ...data,
+        timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+    } as Post);
   });
+  
+  let discoverPosts = allPosts;
+  if (currentUserId) {
+    discoverPosts = discoverPosts.filter(post => post.userId !== currentUserId);
+  }
+  if (blockedUserIds && blockedUserIds.length > 0) {
+    discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
+  }
+
+  return discoverPosts;
 }
 
 export default function DiscoverPage() {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
 
-  const fetchBlockedIds = useCallback(() => {
+  const fetchBlockedIds = useCallback(async () => {
     if (currentUser) {
-      const blockedKey = `blockedUsers_${currentUser.id}`;
-      const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-      setBlockedIds(storedBlockedIds);
+      const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
+      const snapshot = await getDocs(blockedRef);
+      const ids = snapshot.docs.map(doc => doc.id);
+      setBlockedIds(ids);
     } else {
       setBlockedIds([]);
     }
@@ -41,12 +62,7 @@ export default function DiscoverPage() {
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    let currentBlockedIds = blockedIds;
-    if (currentUser) {
-        const blockedKey = `blockedUsers_${currentUser.id}`;
-        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-    }
-    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, currentBlockedIds);
+    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, blockedIds);
     setPosts(fetchedPosts);
     setIsLoading(false);
   }, [currentUser?.id, blockedIds]);
@@ -55,32 +71,6 @@ export default function DiscoverPage() {
     fetchPosts();
   }, [fetchPosts]);
 
-  useEffect(() => {
-    if (isLoading) {
-      const timer = setTimeout(() => {
-        if (isLoading) {
-          setShowLoadingUI(true);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoading]);
-
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedIds();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-    };
-  }, [currentUser, fetchBlockedIds]);
-
-
   return (
     <div className="container mx-auto">
       <h1 className="text-3xl font-bold mb-8 text-foreground flex items-center">
@@ -88,7 +78,7 @@ export default function DiscoverPage() {
         Discover Posts
       </h1>
 
-      {showLoadingUI ? (
+      {isLoading ? (
         <div className="max-w-2xl mx-auto space-y-6">
           {[...Array(3)].map((_, i) => (
             <PostCardSkeleton key={i} />

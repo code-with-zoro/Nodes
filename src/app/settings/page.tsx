@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useCallback } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth } from '@/components/auth/auth-provider';
@@ -33,7 +33,6 @@ function SettingsContentSkeleton() {
 
 export default function SettingsPage() {
   const { user, loading: authLoading } = useAuth();
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
   
@@ -42,12 +41,15 @@ export default function SettingsPage() {
   };
   
   const [activeTab, setActiveTab] = useState(getInitialTab);
+  
+  const handleProfileUpdateSuccess = useCallback(() => {
+    toast({
+      title: "Profile Updated!",
+      description: "Your profile information has been saved.",
+    });
+    // You could optionally switch tabs here, e.g., router.push('/profile')
+  }, []);
 
-  useEffect(() => {
-    if (user) {
-      setCurrentUser(user as User);
-    }
-  }, [user]);
 
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab');
@@ -61,7 +63,7 @@ export default function SettingsPage() {
     router.push(`/settings?tab=${value}`, { scroll: false });
   };
 
-  if (authLoading && !currentUser) {
+  if (authLoading && !user) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center mb-8">
@@ -72,6 +74,10 @@ export default function SettingsPage() {
         <SettingsContentSkeleton />
       </div>
     );
+  }
+  
+  if (!user && !authLoading) {
+      return <div className="max-w-3xl mx-auto text-center"><p>Please sign in to view settings.</p></div>
   }
 
   return (
@@ -101,14 +107,14 @@ export default function SettingsPage() {
 
         <Suspense fallback={<SettingsContentSkeleton />}>
           <TabsContent value="profile" className="mt-6">
-            {activeTab === 'profile' && (
+            {activeTab === 'profile' && user && (
               <Card className="shadow-md">
                 <CardHeader>
                   <CardTitle>Profile Settings</CardTitle>
                   <CardDescription>Manage your personal information and preferences.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {currentUser ? <ProfileForm user={currentUser} /> : <p>Loading profile...</p>}
+                  <ProfileForm user={user} onUpdateSuccess={handleProfileUpdateSuccess} />
                 </CardContent>
               </Card>
             )}
@@ -127,27 +133,27 @@ export default function SettingsPage() {
             )}
           </TabsContent>
           <TabsContent value="liked-posts" className="mt-6">
-            {activeTab === 'liked-posts' && (
+            {activeTab === 'liked-posts' && user && (
               <Card className="shadow-md">
                 <CardHeader>
                   <CardTitle>Liked Posts</CardTitle>
                   <CardDescription>Manage posts you have liked.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <LikedPostsList />
+                  <LikedPostsList userId={user.id}/>
                 </CardContent>
               </Card>
             )}
           </TabsContent>
           <TabsContent value="blocked-accounts" className="mt-6">
-            {activeTab === 'blocked-accounts' && (
+            {activeTab === 'blocked-accounts' && user && (
               <Card className="shadow-md">
                 <CardHeader>
                   <CardTitle>Blocked Accounts</CardTitle>
                   <CardDescription>Manage accounts you have blocked. Blocked users will not be able to interact with you, and you will not see their content.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <BlockedAccountsList />
+                  <BlockedAccountsList userId={user.id}/>
                 </CardContent>
               </Card>
             )}

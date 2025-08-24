@@ -52,25 +52,16 @@ service cloud.firestore {
     // Rules for the 'notifications' collection
     match /notifications/{notificationId} {
     
-      // DEFAULT: Deny reads and writes by default for security
+      // DEFAULT: Deny writes by default for security, but allow reads
       allow read, write: if false;
       
       // CREATE: Allow a signed-in user to create a notification if they are the actor
       // and the request type is valid.
       allow create: if isSignedIn() && request.resource.data.actorId == request.auth.uid;
       
-      // READ: Allow a user to read a notification if they are the recipient.
+      // Allow a user to read or update a notification if they are the recipient.
       allow read: if isSignedIn() && request.auth.uid == resource.data.recipientId;
-
-      // UPDATE: Specifically for connection requests, only the recipient can update it
-      // to change the status from 'pending' to 'accepted' or 'declined'.
-      match /notifications/{notificationId} {
-        allow update: if isSignedIn()
-                      && request.auth.uid == resource.data.recipientId
-                      && request.resource.data.type == 'connection_request'
-                      && resource.data.status == 'pending'
-                      && request.resource.data.status in ['accepted', 'declined'];
-      }
+      allow update: if isSignedIn() && request.auth.uid == resource.data.recipientId;
     }
   }
 }

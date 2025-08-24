@@ -149,16 +149,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, initError, pathname, router]);
 
-  const signInWithEmail = async (email: string, password?: string) => {
+  const signInWithEmail = useCallback(async (email: string, password?: string) => {
     if (!password) {
       throw new Error("Password is required for sign in.");
     }
     await signInWithEmailAndPassword(auth, email, password);
     toast({ title: "Signed In", description: `Welcome back!` });
     router.push('/');
-  };
+  }, [toast, router]);
 
-  const signUpWithEmail = async (name: string, email: string, password?: string) => {
+  const signUpWithEmail = useCallback(async (name: string, email: string, password?: string) => {
      if (!password) {
       throw new Error("Password is required for sign up.");
     }
@@ -187,7 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       variant: "default",
     });
     router.push('/');
-  };
+  }, [toast, router]);
 
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
@@ -201,11 +201,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signOutUser = async () => {
+  const signOutUser = useCallback(async () => {
     await signOut(auth);
     toast({ title: "Signed Out", description: "You have been signed out." });
     router.push('/signin');
-  };
+  }, [toast, router]);
 
   const updateUserProfile = async (updatedDetails: Partial<User>) => {
     if (!user) {

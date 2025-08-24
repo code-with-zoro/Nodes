@@ -93,71 +93,67 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
       return;
     }
 
-    // Immediately update text-based data
-    const updatedTextDetails: Partial<User> = {
-      name: values.name,
-      domain: values.domain,
-      stream: values.stream,
-      interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
-      radiusPreference: values.radiusPreference,
-      bio: values.bio,
-    };
+    toast({
+      title: "Updating Profile...",
+      description: "Saving your information. Please wait.",
+    });
 
     try {
-      await updateUserProfile(updatedTextDetails);
-      toast({
-        title: "Profile Updating...",
-        description: "Your profile information has been saved. Images are uploading in the background.",
-      });
+      // 1. Immediately update text-based data
+      const updatedDetails: Partial<User> = {
+        name: values.name,
+        domain: values.domain,
+        stream: values.stream,
+        interests: values.interests.split(',').map(s => s.trim()).filter(s => s.length > 0),
+        radiusPreference: values.radiusPreference,
+        bio: values.bio,
+      };
 
-      if (onUpdateSuccess) {
-        onUpdateSuccess();
-      }
-    } catch (error) {
-      console.error("Error updating profile text data:", error);
-      toast({ title: "Error", description: "Failed to update profile details.", variant: "destructive"});
-      return; // Stop if the main update fails
-    }
+      // 2. Handle file uploads concurrently
+      let avatarUrl = currentUser.avatarUrl;
+      let backgroundUrl = currentUser.backgroundUrl;
 
-    // Handle file uploads in the background
-    try {
-      const uploadPromises: Promise<[string, string] | null>[] = [];
+      const uploadPromises: Promise<void>[] = [];
 
       if (values.avatarFile?.[0]) {
         const file = values.avatarFile[0];
         const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
-        uploadPromises.push(uploadImage(file, storageRef).then(url => ['avatarUrl', url]));
+        uploadPromises.push(uploadImage(file, storageRef).then(url => { avatarUrl = url; }));
       }
 
       if (values.backgroundFile?.[0]) {
         const file = values.backgroundFile[0];
         const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
-        uploadPromises.push(uploadImage(file, storageRef).then(url => ['backgroundUrl', url]));
+        uploadPromises.push(uploadImage(file, storageRef).then(url => { backgroundUrl = url; }));
       }
+
+      await Promise.all(uploadPromises);
+
+      // 3. Combine all updates
+      const finalUpdate: Partial<User> = {
+          ...updatedDetails,
+          avatarUrl,
+          backgroundUrl
+      };
+
+      // 4. Perform a single update to Firestore and local state
+      await updateUserProfile(finalUpdate);
       
-      if (uploadPromises.length > 0) {
-        const results = await Promise.all(uploadPromises);
-        const imageUrlUpdates = results.reduce((acc, result) => {
-          if (result) {
-            acc[result[0] as keyof User] = result[1];
-          }
-          return acc;
-        }, {} as Partial<User>);
-        
-        if (Object.keys(imageUrlUpdates).length > 0) {
-          await updateUserProfile(imageUrlUpdates);
-           toast({
-            title: "Images Updated!",
-            description: "Your new profile images have been saved.",
-          });
-        }
+      toast({
+        title: "Profile Updated!",
+        description: "Your profile has been successfully saved.",
+      });
+
+      if (onUpdateSuccess) {
+        onUpdateSuccess();
       }
 
     } catch (error) {
-       console.error("Error uploading images:", error);
-       toast({ title: "Image Upload Failed", description: "Could not save your new images.", variant: "destructive"});
+       console.error("Error updating profile:", error);
+       toast({ title: "Update Failed", description: "Could not save your profile. Please try again.", variant: "destructive"});
     }
   };
+
 
   if (authLoading && !authUser) {
     return <p>Loading profile editor...</p>;

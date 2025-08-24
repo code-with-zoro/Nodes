@@ -86,8 +86,6 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
       toast({ title: "Error", description: "You must be logged in to update your profile.", variant: "destructive" });
       return;
     }
-    
-    form.formState.isSubmitting = true;
 
     try {
       let avatarUrl = currentUser.avatarUrl;
@@ -131,8 +129,6 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
     } catch (error) {
       console.error("Error updating profile:", error);
       toast({ title: "Error", description: "Failed to update profile.", variant: "destructive"});
-    } finally {
-        form.formState.isSubmitting = false;
     }
   };
 

@@ -80,8 +80,6 @@ export function CreatePostForm() {
       });
       return;
     }
-    
-    form.formState.isSubmitting = true;
 
     try {
       let imageUrl: string | undefined = undefined;
@@ -118,8 +116,6 @@ export function CreatePostForm() {
     } catch (error) {
         console.error("Error creating post:", error);
         toast({ title: "Error", description: "Failed to create post. Please try again.", variant: "destructive" });
-    } finally {
-        form.formState.isSubmitting = false;
     }
   };
 

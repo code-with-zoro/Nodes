@@ -1,7 +1,7 @@
 
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { User } from '@/types';
 import { useToast } from "@/hooks/use-toast";
@@ -135,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       clearTimeout(timer);
     }
-  }, [toast, loading, user]);
+  }, [toast]);
   
   useEffect(() => {
     if (loading || initError) return;
@@ -189,7 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.push('/');
   }, [toast, router]);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = useCallback(async () => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
@@ -199,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error("Google sign-in error", error);
       toast({ title: "Sign-in Failed", description: error.message, variant: "destructive" });
     }
-  };
+  }, [toast, router]);
 
   const signOutUser = useCallback(async () => {
     await signOut(auth);
@@ -207,7 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.push('/signin');
   }, [toast, router]);
 
-  const updateUserProfile = async (updatedDetails: Partial<User>) => {
+  const updateUserProfile = useCallback(async (updatedDetails: Partial<User>) => {
     if (!user) {
       toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
       return;
@@ -215,8 +215,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userDocRef = doc(db, 'users', user.id);
     await setDoc(userDocRef, updatedDetails, { merge: true });
     setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
-  };
+  }, [user, toast]);
   
+  const value = useMemo(() => ({
+    user, 
+    loading,
+    signInWithEmail, 
+    signUpWithEmail, 
+    signInWithGoogle,
+    signOutUser, 
+    updateUserProfile,
+  }), [user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signOutUser, updateUserProfile]);
+
   if (initError) {
     return <FirebaseConnectionError />;
   }
@@ -232,15 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      loading,
-      signInWithEmail, 
-      signUpWithEmail, 
-      signInWithGoogle,
-      signOutUser, 
-      updateUserProfile,
-    }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

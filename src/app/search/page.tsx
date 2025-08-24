@@ -184,7 +184,7 @@ export default function SearchPage() {
       window.removeEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
       window.removeEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
     };
-  }, [currentUser, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
+  }, [currentUser?.id, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
 
   const isLoading = isLoadingUsers || isLoadingCommunities || isLoadingMeetups;
   useEffect(() => {
@@ -358,5 +358,7 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
+
+    
 
     

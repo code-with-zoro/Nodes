@@ -392,3 +392,5 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
 }
 
 export const PostCard = memo(PostCardComponent);
+
+    

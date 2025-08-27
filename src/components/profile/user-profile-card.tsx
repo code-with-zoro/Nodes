@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck as UserCheckIcon, ShieldAlert } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect, useCallback, memo } from 'react';
@@ -37,8 +37,7 @@ import {
   serverTimestamp,
   doc,
   setDoc,
-  deleteDoc,
-  getDoc
+  deleteDoc
 } from 'firebase/firestore';
 
 
@@ -50,27 +49,19 @@ interface UserProfileCardProps {
 
 const UserProfileCardComponent = ({ user, className, isPageContext = false }: UserProfileCardProps) => {
   const { user: currentUser } = useAuth();
+  const { blockedUserIds, toggleBlock: toggleBlockInContext } = useBlockedUsers();
   const router = useRouter();
   const { toast } = useToast();
-  const [isBlockedByCurrentUser, setIsBlockedByCurrentUser] = useState(false);
   const [isConnectedWithCurrentUser, setIsConnectedWithCurrentUser] = useState(false);
   const [formattedJoinedDate, setFormattedJoinedDate] = useState<string>('');
 
-  const checkBlockedStatus = useCallback(async () => {
-    if (!currentUser) return;
-    const blockedDocRef = doc(db, 'users', currentUser.id, 'blocked', user.id);
-    const docSnap = await getDoc(blockedDocRef);
-    setIsBlockedByCurrentUser(docSnap.exists());
-  }, [currentUser, user.id]);
-
+  const isBlockedByCurrentUser = blockedUserIds.has(user.id);
+  
   useEffect(() => {
     if (user.joinedDate) {
       setFormattedJoinedDate(formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true }));
     }
-    if (currentUser) {
-        checkBlockedStatus();
-    }
-  }, [user.joinedDate, currentUser, checkBlockedStatus]);
+  }, [user.joinedDate]);
 
 
   const getInitials = (name: string) => {
@@ -128,25 +119,18 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     const chatsRef = collection(db, 'chats');
     const q = query(
       chatsRef,
-      where('participantIds', 'array-contains', currentUser.id)
+      where('participantIds', '==', [currentUser.id, targetUser.id].sort())
     );
+    
     const querySnapshot = await getDocs(q);
 
-    let existingChatId: string | null = null;
-    querySnapshot.forEach((doc) => {
-      const chat = doc.data();
-      if (chat.participantIds.includes(targetUser.id)) {
-        existingChatId = doc.id;
-      }
-    });
-
-    if (existingChatId) {
-      return existingChatId;
+    if (!querySnapshot.empty) {
+        return querySnapshot.docs[0].id;
     }
 
     try {
       const newChatDoc = await addDoc(chatsRef, {
-        participantIds: [currentUser.id, targetUser.id],
+        participantIds: [currentUser.id, targetUser.id].sort(),
         participants: [
           { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email || '' },
           { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email || '' },
@@ -179,8 +163,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     const blockRef = doc(db, 'users', currentUser.id, 'blocked', user.id);
     const currentlyBlocked = isBlockedByCurrentUser;
     
-    // Optimistic UI update
-    setIsBlockedByCurrentUser(!currentlyBlocked);
+    toggleBlockInContext(user.id);
 
     try {
       if (currentlyBlocked) {
@@ -191,13 +174,12 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         toast({ title: 'User Blocked', description: `${user.name} has been blocked.`, variant: 'destructive' });
       }
     } catch (error) {
-        // Revert UI on failure
-        setIsBlockedByCurrentUser(currentlyBlocked);
+        toggleBlockInContext(user.id); // Revert UI on failure
         console.error("Error toggling block status:", error);
         toast({ title: "Error", description: "Could not update block status.", variant: "destructive" });
     }
 
-  }, [currentUser, user.id, user.name, toast, isBlockedByCurrentUser]);
+  }, [currentUser, user.id, user.name, toast, isBlockedByCurrentUser, toggleBlockInContext]);
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
     return (

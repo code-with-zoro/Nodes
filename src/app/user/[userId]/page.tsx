@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { PostCard } from '@/components/feed/post-card';
@@ -10,8 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AlertTriangle, ArrowLeft, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { useAuth } from '@/components/auth/auth-provider';
+import { Card, CardContent } from '@/components/ui/card';
+import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
 import { collection, query, where, getDocs, doc, getDoc, orderBy, limit } from 'firebase/firestore';
 
@@ -51,28 +51,15 @@ export default function UserProfilePage({ params }: { params: { userId: string }
   const { userId } = React.use(params);
   const router = useRouter();
   const { user: currentUser } = useAuth();
+  const { blockedUserIds } = useBlockedUsers();
 
   const [user, setUser] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isTargetUserBlockedByCurrentUser, setIsTargetUserBlockedByCurrentUser] = useState(false);
-
-  const getBlockedUsersForCurrentUser = useCallback(async (): Promise<string[]> => {
-    if (!currentUser) return [];
-    const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
-    const snapshot = await getDocs(blockedRef);
-    return snapshot.docs.map(doc => doc.id);
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (currentUser && userId) {
-      getBlockedUsersForCurrentUser().then(blockedIds => {
-        setIsTargetUserBlockedByCurrentUser(blockedIds.includes(userId));
-      });
-    }
-  }, [currentUser, userId, getBlockedUsersForCurrentUser]);
+  
+  const isTargetUserBlockedByCurrentUser = blockedUserIds.has(userId);
 
   const fetchUserData = useCallback(async () => {
     if (!userId) {

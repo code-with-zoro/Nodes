@@ -41,29 +41,21 @@ const ConnectedUserCardComponent = ({ user }: ConnectedUserCardProps) => {
     if (!currentUser) return null;
 
     const chatsRef = collection(db, 'chats');
-    // Query to find a chat that contains both user IDs
     const q = query(
       chatsRef,
-      where('participantIds', 'array-contains', currentUser.id)
+      where('participantIds', '==', [currentUser.id, targetUser.id].sort())
     );
+    
     const querySnapshot = await getDocs(q);
 
-    let existingChatId: string | null = null;
-    querySnapshot.forEach((doc) => {
-      const chat = doc.data();
-      if (chat.participantIds.includes(targetUser.id)) {
-        existingChatId = doc.id;
-      }
-    });
-
-    if (existingChatId) {
-      return existingChatId;
+    if (!querySnapshot.empty) {
+        return querySnapshot.docs[0].id;
     }
 
     // Create a new chat if one doesn't exist
     try {
       const newChatDoc = await addDoc(chatsRef, {
-        participantIds: [currentUser.id, targetUser.id],
+        participantIds: [currentUser.id, targetUser.id].sort(),
         participants: [
           { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email },
           { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email },

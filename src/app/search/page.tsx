@@ -1,7 +1,7 @@
 
 "use client"; 
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { DiscoverFilters } from '@/components/discover/discover-filters';
 import type { User, Community, Meetup } from '@/types';
@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { z } from 'zod';
 import type { discoverFiltersSchema } from '@/components/discover/discover-filters';
 import { Search as SearchIcon, Users2 as CommunitiesIcon, Users as StudentsIcon, CalendarClock, AlertTriangle } from 'lucide-react';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CommunityCard } from '@/components/community/community-card'; 
@@ -90,6 +90,7 @@ async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup
 
 export default function SearchPage() {
   const { user: currentUser } = useAuth();
+  const { blockedUserIds } = useBlockedUsers();
   const [users, setUsers] = useState<User[]>([]);
   const [communities, setCommunities] = useState<Community[]>([]);
   const [meetups, setMeetups] = useState<Meetup[]>([]);
@@ -100,34 +101,16 @@ export default function SearchPage() {
   
   const [filters, setFilters] = useState<DiscoverFiltersValues>({ radius: 10, searchTerm: "", domain: "" });
 
-  const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("students");
 
-  const fetchBlockedIds = useCallback(() => {
-    if (currentUser) {
-      const blockedKey = `blockedUsers_${currentUser.id}`;
-      const storedBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-      setBlockedIds(storedBlockedIds);
-    } else {
-      setBlockedIds([]);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    fetchBlockedIds();
-  }, [fetchBlockedIds]);
 
   const fetchUsers = useCallback(async (filtersToUse: DiscoverFiltersValues) => {
     setIsLoadingUsers(true);
-    let currentBlockedIds = blockedIds;
-     if (currentUser) { 
-        const blockedKey = `blockedUsers_${currentUser.id}`;
-        currentBlockedIds = JSON.parse(localStorage.getItem(blockedKey) || '[]');
-    }
-    const fetchedUsers = await getSearchedUsers(filtersToUse, currentUser?.id, currentBlockedIds);
+    const blockedIdsArray = Array.from(blockedUserIds);
+    const fetchedUsers = await getSearchedUsers(filtersToUse, currentUser?.id, blockedIdsArray);
     setUsers(fetchedUsers);
     setIsLoadingUsers(false);
-  }, [currentUser?.id, blockedIds]); 
+  }, [currentUser?.id, blockedUserIds]); 
 
   const fetchCommunitiesData = useCallback(async () => {
     setIsLoadingCommunities(true);
@@ -161,12 +144,6 @@ export default function SearchPage() {
   }, []);
   
   useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (currentUser && event.key === `blockedUsers_${currentUser.id}`) {
-        fetchBlockedIds(); 
-      }
-    };
-
     const handleCommunitiesUpdate = () => {
         if(activeTab === "communities") fetchCommunitiesData();
     }
@@ -174,16 +151,14 @@ export default function SearchPage() {
         if(activeTab === "meetups") fetchMeetupsData();
     }
 
-    window.addEventListener('storage', handleStorageChange);
     window.addEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
     window.addEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
 
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
       window.removeEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
     };
-  }, [currentUser?.id, fetchBlockedIds, activeTab, fetchCommunitiesData, fetchMeetupsData]);
+  }, [activeTab, fetchCommunitiesData, fetchMeetupsData]);
 
 
   return (

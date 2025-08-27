@@ -1,12 +1,12 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import type { Post } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Compass } from 'lucide-react';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
 import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
 
@@ -18,7 +18,7 @@ async function getDiscoverablePosts(currentUserId?: string, blockedUserIds?: str
   // For now, we just filter out the current user's own posts and blocked users.
   
   const querySnapshot = await getDocs(q);
-  const allPosts: Post[] = [];
+  let allPosts: Post[] = [];
   querySnapshot.forEach((doc) => {
     const data = doc.data();
     allPosts.push({ 
@@ -28,44 +28,28 @@ async function getDiscoverablePosts(currentUserId?: string, blockedUserIds?: str
     } as Post);
   });
   
-  let discoverPosts = allPosts;
   if (currentUserId) {
-    discoverPosts = discoverPosts.filter(post => post.userId !== currentUserId);
+    allPosts = allPosts.filter(post => post.userId !== currentUserId);
   }
   if (blockedUserIds && blockedUserIds.length > 0) {
-    discoverPosts = discoverPosts.filter(post => !blockedUserIds.includes(post.userId));
+    allPosts = allPosts.filter(post => !blockedUserIds.includes(post.userId));
   }
 
-  return discoverPosts;
+  return allPosts;
 }
 
 export default function DiscoverPage() {
   const { user: currentUser } = useAuth();
+  const { blockedUserIds } = useBlockedUsers();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [blockedIds, setBlockedIds] = useState<string[]>([]);
-
-  const fetchBlockedIds = useCallback(async () => {
-    if (currentUser) {
-      const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
-      const snapshot = await getDocs(blockedRef);
-      const ids = snapshot.docs.map(doc => doc.id);
-      setBlockedIds(ids);
-    } else {
-      setBlockedIds([]);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    fetchBlockedIds();
-  }, [fetchBlockedIds]);
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
-    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, blockedIds);
+    const fetchedPosts = await getDiscoverablePosts(currentUser?.id, Array.from(blockedUserIds));
     setPosts(fetchedPosts);
     setIsLoading(false);
-  }, [currentUser?.id, blockedIds]);
+  }, [currentUser?.id, blockedUserIds]);
 
   useEffect(() => {
     fetchPosts();

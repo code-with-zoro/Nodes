@@ -1,10 +1,10 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { PostCard } from '@/components/feed/post-card';
 import type { Post } from '@/types';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Globe, Users, LayoutGrid, MessageSquareWarning } from 'lucide-react';
@@ -19,7 +19,7 @@ async function getPostsForEveryone(blockedUserIds?: string[]): Promise<Post[]> {
   let q = query(postsRef, orderBy('timestamp', 'desc'), limit(50));
   
   const querySnapshot = await getDocs(q);
-  const allPosts: Post[] = [];
+  let allPosts: Post[] = [];
   querySnapshot.forEach((doc) => {
       const data = doc.data();
       allPosts.push({ 
@@ -68,45 +68,31 @@ async function getPostsFromCommunities(blockedUserIds: string[]): Promise<Post[]
 
 export default function HomePage() {
   const { user: currentUser } = useAuth();
+  const { blockedUserIds } = useBlockedUsers();
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<FeedTab>("everyone");
-
-  const fetchBlockedIds = useCallback(async () => {
-    if (currentUser) {
-      const blockedRef = collection(db, 'users', currentUser.id, 'blocked');
-      const snapshot = await getDocs(blockedRef);
-      const ids = snapshot.docs.map(doc => doc.id);
-      setBlockedIds(ids);
-    } else {
-      setBlockedIds([]);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    fetchBlockedIds();
-  }, [fetchBlockedIds]);
 
   const fetchPosts = useCallback(async () => {
     setIsLoading(true);
+    const blockedIdsArray = Array.from(blockedUserIds);
 
     let fetchedPosts: Post[] = [];
     try {
       switch (activeTab) {
         case "friends":
           if (currentUser) {
-            fetchedPosts = await getPostsFromFriends(currentUser.id, blockedIds);
+            fetchedPosts = await getPostsFromFriends(currentUser.id, blockedIdsArray);
           } else {
             fetchedPosts = [];
           }
           break;
         case "communities":
-          fetchedPosts = await getPostsFromCommunities(blockedIds);
+          fetchedPosts = await getPostsFromCommunities(blockedIdsArray);
           break;
         case "everyone":
         default:
-          fetchedPosts = await getPostsForEveryone(blockedIds);
+          fetchedPosts = await getPostsForEveryone(blockedIdsArray);
           break;
       }
       setPosts(fetchedPosts);
@@ -115,7 +101,7 @@ export default function HomePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentUser, blockedIds, activeTab]);
+  }, [currentUser, blockedUserIds, activeTab]);
 
   useEffect(() => {
     fetchPosts();

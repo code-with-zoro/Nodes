@@ -15,11 +15,39 @@ import {
   GoogleAuthProvider,
   signInWithPopup
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { WifiOff } from "lucide-react";
 import { Button } from "../ui/button";
+
+interface LikedPostsContextType {
+  likedPostIds: Set<string>;
+  toggleLike: (postId: string) => void;
+}
+export const LikedPostsContext = createContext<LikedPostsContextType>({
+  likedPostIds: new Set(),
+  toggleLike: () => {},
+});
+
+interface SavedPostsContextType {
+  savedPostIds: Set<string>;
+  toggleSave: (postId: string) => void;
+}
+export const SavedPostsContext = createContext<SavedPostsContextType>({
+  savedPostIds: new Set(),
+  toggleSave: () => {},
+});
+
+interface BlockedUsersContextType {
+  blockedUserIds: Set<string>;
+  toggleBlock: (userId: string) => void;
+}
+export const BlockedUsersContext = createContext<BlockedUsersContextType>({
+  blockedUserIds: new Set(),
+  toggleBlock: () => {},
+});
+
 
 interface AuthContextType {
   user: User | null;
@@ -69,13 +97,19 @@ function FirebaseConnectionError() {
 }
 
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+function AuthProviderContent({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [initError, setInitError] = useState<Error | null>(null);
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
+
+  // States for user-specific data
+  const [likedPostIds, setLikedPostIds] = useState<Set<string>>(new Set());
+  const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
+  const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set());
+
 
   useEffect(() => {
     // Set a timeout to detect if Firebase initialization fails silently.
@@ -121,6 +155,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setUser(null);
+        setLikedPostIds(new Set());
+        setSavedPostIds(new Set());
+        setBlockedUserIds(new Set());
       }
       setLoading(false);
     }, (error) => {
@@ -137,6 +174,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [toast]);
   
+  // Fetch user interaction data (likes, saves, blocks) when user logs in
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchInteractionData = async () => {
+      try {
+        const [likesSnapshot, savesSnapshot, blocksSnapshot] = await Promise.all([
+          getDocs(collection(db, 'users', user.id, 'likedPosts')),
+          getDocs(collection(db, 'users', user.id, 'savedPosts')),
+          getDocs(collection(db, 'users', user.id, 'blocked'))
+        ]);
+
+        setLikedPostIds(new Set(likesSnapshot.docs.map(doc => doc.id)));
+        setSavedPostIds(new Set(savesSnapshot.docs.map(doc => doc.id)));
+        setBlockedUserIds(new Set(blocksSnapshot.docs.map(doc => doc.id)));
+      } catch (error) {
+        console.error("Failed to fetch user interaction data:", error);
+        toast({ title: "Error", description: "Could not load your preferences.", variant: "destructive" });
+      }
+    };
+
+    fetchInteractionData();
+  }, [user, toast]);
+
+  const toggleLike = useCallback((postId: string) => {
+    setLikedPostIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(postId)) {
+            newSet.delete(postId);
+        } else {
+            newSet.add(postId);
+        }
+        return newSet;
+    });
+  }, []);
+
+  const toggleSave = useCallback((postId: string) => {
+    setSavedPostIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(postId)) {
+            newSet.delete(postId);
+        } else {
+            newSet.add(postId);
+        }
+        return newSet;
+    });
+  }, []);
+
+  const toggleBlock = useCallback((userId: string) => {
+    setBlockedUserIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(userId)) {
+            newSet.delete(userId);
+        } else {
+            newSet.add(userId);
+        }
+        return newSet;
+    });
+  }, []);
+
+
   useEffect(() => {
     if (loading || initError) return;
 
@@ -217,7 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
   }, [user, toast]);
   
-  const value = useMemo(() => ({
+  const authValue = useMemo(() => ({
     user, 
     loading,
     signInWithEmail, 
@@ -226,6 +324,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signOutUser, 
     updateUserProfile,
   }), [user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signOutUser, updateUserProfile]);
+
+  const likedPostsValue = useMemo(() => ({ likedPostIds, toggleLike }), [likedPostIds, toggleLike]);
+  const savedPostsValue = useMemo(() => ({ savedPostIds, toggleSave }), [savedPostIds, toggleSave]);
+  const blockedUsersValue = useMemo(() => ({ blockedUserIds, toggleBlock }), [blockedUserIds, toggleBlock]);
+
 
   if (initError) {
     return <FirebaseConnectionError />;
@@ -242,11 +345,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={value}>
-      {children}
+    <AuthContext.Provider value={authValue}>
+      <LikedPostsContext.Provider value={likedPostsValue}>
+        <SavedPostsContext.Provider value={savedPostsValue}>
+          <BlockedUsersContext.Provider value={blockedUsersValue}>
+            {children}
+          </BlockedUsersContext.Provider>
+        </SavedPostsContext.Provider>
+      </LikedPostsContext.Provider>
     </AuthContext.Provider>
   );
 }
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+    return <AuthProviderContent>{children}</AuthProviderContent>;
+}
+
 
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
@@ -255,3 +369,16 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
+
+export const useLikedPosts = (): LikedPostsContextType => {
+    return useContext(LikedPostsContext);
+}
+
+export const useSavedPosts = (): SavedPostsContextType => {
+    return useContext(SavedPostsContext);
+}
+
+export const useBlockedUsers = (): BlockedUsersContextType => {
+    return useContext(BlockedUsersContext);
+}
+

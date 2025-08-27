@@ -7,8 +7,8 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ThumbsUp, MessageCircle, Share2, User as UserIcon, ChevronDown, ChevronUp, Link as LinkIcon, Users, Bookmark } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Image from 'next/image';
-import { useState, useEffect, memo, useCallback } from 'react';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useState, useEffect, memo, useCallback, useContext } from 'react';
+import { useAuth, useLikedPosts, useSavedPosts } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import Link from 'next/link';
@@ -43,12 +43,10 @@ interface PostCardProps {
 
 const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const { user: currentUser } = useAuth();
+  const { likedPostIds, toggleLike: toggleLikeInContext } = useLikedPosts();
+  const { savedPostIds, toggleSave: toggleSaveInContext } = useSavedPosts();
   const { toast } = useToast();
   
-  // No need for separate post state if we rely on Firestore for updates via listeners.
-  // But for likes, local state update is good for responsiveness.
-  const [isLiked, setIsLiked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [likesCount, setLikesCount] = useState(initialPost.likesCount);
   const [commentsCount, setCommentsCount] = useState(initialPost.commentsCount);
   const [authorDetails, setAuthorDetails] = useState<User | null>(null);
@@ -59,6 +57,9 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
+  
+  const isLiked = likedPostIds.has(initialPost.id);
+  const isSaved = savedPostIds.has(initialPost.id);
 
 
   const getInitials = (name: string) => {
@@ -80,21 +81,6 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     });
 
   }, [initialPost]);
-
-
-  useEffect(() => {
-    if (!currentUser) return;
-    // Check if user liked this post
-    const likeRef = doc(db, 'users', currentUser.id, 'likedPosts', initialPost.id);
-    getDoc(likeRef).then(docSnap => {
-        setIsLiked(docSnap.exists());
-    });
-    // Check if user saved this post
-    const saveRef = doc(db, 'users', currentUser.id, 'savedPosts', initialPost.id);
-    getDoc(saveRef).then(docSnap => {
-        setIsSaved(docSnap.exists());
-    });
-  }, [currentUser, initialPost.id]);
 
 
   useEffect(() => {
@@ -142,7 +128,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     const likeRef = doc(db, 'users', currentUser.id, 'likedPosts', initialPost.id);
 
     // Optimistic UI update
-    setIsLiked(!isLiked);
+    toggleLikeInContext(initialPost.id);
     setLikesCount(prev => isLiked ? prev - 1 : prev + 1);
 
     try {
@@ -163,11 +149,11 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     } catch (error) {
         console.error("Like transaction failed: ", error);
         // Revert optimistic update on failure
-        setIsLiked(isLiked);
+        toggleLikeInContext(initialPost.id);
         setLikesCount(prev => isLiked ? prev + 1 : prev - 1);
         toast({ title: "Error", description: "Could not update like status.", variant: "destructive"});
     }
-  }, [currentUser, isLiked, initialPost.id, toast]);
+  }, [currentUser, isLiked, initialPost.id, toast, toggleLikeInContext]);
 
   const handleSaveToggle = useCallback(async () => {
     if (!currentUser) {
@@ -178,7 +164,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
     const saveRef = doc(db, 'users', currentUser.id, 'savedPosts', initialPost.id);
     
     // Optimistic update
-    setIsSaved(!isSaved);
+    toggleSaveInContext(initialPost.id);
 
     try {
         if (isSaved) { // Currently saved, so unsave
@@ -190,11 +176,11 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         }
     } catch (error) {
         // Revert UI on failure
-        setIsSaved(isSaved);
+        toggleSaveInContext(initialPost.id);
         console.error("Error saving post:", error);
         toast({ title: "Error", description: "Could not save the post.", variant: "destructive" });
     }
-  }, [currentUser, isSaved, initialPost.id, toast]);
+  }, [currentUser, isSaved, initialPost.id, toast, toggleSaveInContext]);
 
 
   const handleCommentSubmit = useCallback(async (commentText: string) => {

@@ -91,7 +91,7 @@ export function CreatePostForm() {
         imageUrl = await getDownloadURL(snapshot.ref);
       }
 
-      const postData: Omit<Post, 'id'> = {
+      const postData: Omit<Post, 'id' | 'timestamp'> = {
         userId: currentUser.id,
         authorName: currentUser.name || "Anonymous User",
         authorAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,

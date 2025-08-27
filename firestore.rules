@@ -4,6 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -11,54 +12,116 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
+    
+    function isBlocked(userId) {
+      // This function checks if the requesting user has blocked the target userId.
+      // It's designed to be used in read rules.
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocked/$(userId));
+    }
+    
+    function isBlockedBy(userId) {
+      // This function checks if the requesting user IS BLOCKED BY the target userId.
+      return exists(/databases/$(database)/documents/users/$(userId)/blocked/$(request.auth.uid));
+    }
 
-    // Users collection
+    // USERS Collection
     match /users/{userId} {
-      // Anyone authenticated can read a user's public profile or list users for search.
-      allow get, list: if isAuthenticated();
-      
-      // Only the user can create or update their own profile
-      allow write: if isOwner(userId);
+      // Allow anyone to get a user's profile, as long as they are not blocked by them.
+      allow get: if isAuthenticated() && !isBlockedBy(userId);
+      // Allow any authenticated user to list users for search purposes.
+      // Client-side code must still filter out users who have blocked the current user.
+      allow list: if isAuthenticated();
+      // A user can only update their own profile.
+      allow update: if isAuthenticated() && isOwner(userId);
+      // Users cannot create or delete user documents directly. This is handled on account creation/deletion.
+      allow create, delete: if false;
 
-      // Subcollections for a user
+      // BLOCKED subcollection
+      match /blocked/{blockedUserId} {
+        // A user can only create or delete block entries for themselves.
+        allow create, delete: if isAuthenticated() && isOwner(userId);
+        // No one can read the block list of another user.
+        allow read, update: if false;
+      }
+
+      // LIKED POSTS subcollection
       match /likedPosts/{postId} {
-        allow read, write, delete: if isOwner(userId);
+        // A user can only manage their own list of liked posts.
+        allow create, delete: if isAuthenticated() && isOwner(userId);
+        // No one can read the like list of another user.
+        allow read, list, update: if false;
       }
+      
+      // SAVED POSTS subcollection
       match /savedPosts/{postId} {
-        allow read, write, delete: if isOwner(userId);
-      }
-      match /blocked/{blockedId} {
-        allow read, write, delete: if isOwner(userId);
+        // A user can only manage their own list of saved posts.
+        allow create, delete: if isAuthenticated() && isOwner(userId);
+        // No one can read the save list of another user.
+        allow read, list, update: if false;
       }
     }
 
-    // Posts collection
+    // POSTS Collection
     match /posts/{postId} {
-      allow get, list: if isAuthenticated();
-      // Allow create, update, delete only for the owner of the post
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-
-
-      // Comments subcollection
+      // Anyone can get a single post, as long as they haven't blocked the author.
+      allow get: if isAuthenticated() && !isBlocked(resource.data.userId);
+      
+      // Any authenticated user can list posts. 
+      // The client-side application MUST filter out posts from users they have blocked.
+      allow list: if isAuthenticated();
+      
+      // A user can only create a post for themselves.
+      allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
+      // A user can only update or delete their own posts.
+      allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+      
+      // COMMENTS subcollection
       match /comments/{commentId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+         // Any authenticated user can read comments on a post.
+         // We assume the client won't show posts from blocked users, thus comments are safe.
+         allow read, list: if isAuthenticated();
+         // A user can only create a comment as themselves.
+         allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
+         // Comments are immutable and cannot be deleted from here for now.
+         allow update, delete: if false;
       }
     }
     
-    // Chats, Messages, Notifications
-    match /{path=**}/messages/{messageId} {
-        allow read, write: if isAuthenticated();
-    }
-    match /chats/{chatId} {
-        allow read, write: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
-    }
+    // NOTIFICATIONS Collection
     match /notifications/{notificationId} {
-        // User can read/write notifications sent to them
-        allow read, write: if isAuthenticated() && resource.data.recipientId == request.auth.uid;
-        // User can create a notification (e.g. connection request)
-        allow create: if isAuthenticated();
+      // Allow a user to create a notification (e.g., a connection request).
+      // The recipientId in the request must be different from the actor.
+      allow create: if isAuthenticated() && request.resource.data.recipientId != request.auth.uid;
+      
+      // Allow a user to update their own notification (e.g., to mark it as read or actioned).
+      allow update: if isAuthenticated() && isOwner(resource.data.recipientId);
+
+      // A user can only read/list notifications intended for them.
+      allow get, list: if isAuthenticated() && isOwner(resource.data.recipientId);
+      
+      // Users cannot delete notifications.
+      allow delete: if false;
+    }
+    
+    // CHATS Collection
+    match /chats/{chatId} {
+      // A user can only read a chat if they are a participant.
+      allow get, list: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      // Any participant can update a chat (e.g., to update the last message).
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      // New chats are created via a different process (e.g., Cloud Function or client-side check-and-create).
+      allow create: if isAuthenticated();
+      allow delete: if false;
+      
+      // MESSAGES subcollection within a chat
+      match /messages/{messageId} {
+        // A user can only read messages in a chat they are part of.
+        allow list, get: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+        // A user can only create messages in a chat they are part of, and only as themselves.
+        allow create: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds && isOwner(request.resource.data.senderId);
+        // Messages are immutable.
+        allow update, delete: if false;
+      }
     }
   }
 }

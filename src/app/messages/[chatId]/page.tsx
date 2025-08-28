@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -10,10 +10,11 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from '@/components/messages/message-bubble';
 import { MessageInput } from '@/components/messages/message-input';
-import type { Chat, Message as MessageType, User as AuthUserType } from '@/types';
+import type { Chat, Message as MessageType } from '@/types';
 import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
+import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
 import {
   doc,
@@ -24,10 +25,8 @@ import {
   addDoc,
   serverTimestamp,
   updateDoc,
-  getDoc,
   Timestamp
 } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 
 export default function ChatPage({ params }: { params: { chatId: string } }) {
   const { chatId } = React.use(params);
@@ -41,65 +40,77 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!chatId || !currentUser) {
+    if (!currentUser || !chatId) {
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
-
     const chatDocRef = doc(db, 'chats', chatId);
 
-    const unsubscribeChat = onSnapshot(chatDocRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const chatData = docSnap.data() as Omit<Chat, 'id'>;
-        const participants = chatData.participants.map(p => ({
-            ...p,
-            email: p.email || '' 
-        }));
-        setChatDetails({ id: docSnap.id, ...chatData, participants });
-      } else {
+    // Main listener for both chat details and messages
+    const unsubscribeChat = onSnapshot(chatDocRef, (chatDoc) => {
+      if (!chatDoc.exists()) {
         toast({ title: "Error", description: "Chat not found.", variant: "destructive" });
         router.push('/messages');
+        return;
       }
+
+      const chatData = chatDoc.data() as Omit<Chat, 'id'>;
+      if (!chatData.participantIds.includes(currentUser.id)) {
+        toast({ title: "Access Denied", description: "You are not a participant of this chat.", variant: "destructive" });
+        router.push('/messages');
+        return;
+      }
+      
+      const participants = chatData.participants?.map(p => ({
+            ...p,
+            email: p.email || '' 
+      })) || [];
+
+      setChatDetails({ id: chatDoc.id, ...chatData, participants });
+
+      // Once we have chat details and confirmed access, listen for messages
+      const messagesQuery = query(
+        collection(db, 'chats', chatId, 'messages'),
+        orderBy('timestamp', 'asc')
+      );
+
+      const unsubscribeMessages = onSnapshot(messagesQuery, (querySnapshot) => {
+        const fetchedMessages: MessageType[] = [];
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          fetchedMessages.push({
+            id: doc.id,
+            chatId: chatId,
+            senderId: data.senderId,
+            senderName: data.senderName,
+            senderAvatarUrl: data.senderAvatarUrl,
+            content: data.content,
+            timestamp: data.timestamp as Timestamp,
+          });
+        });
+        setMessages(fetchedMessages);
+        setIsLoading(false); // Set loading to false only after messages are loaded
+      }, (error) => {
+        console.error("Error fetching messages:", error);
+        toast({ title: "Error", description: "Could not load messages.", variant: "destructive" });
+        setIsLoading(false);
+      });
+      
+      // Return the nested unsubscribe function
+      return () => unsubscribeMessages();
+
     }, (error) => {
       console.error("Error fetching chat details:", error);
       toast({ title: "Error", description: "Could not load chat details.", variant: "destructive" });
-    });
-    
-    const messagesQuery = query(
-      collection(db, 'chats', chatId, 'messages'),
-      orderBy('timestamp', 'asc')
-    );
-
-    const unsubscribeMessages = onSnapshot(messagesQuery, (querySnapshot) => {
-      const fetchedMessages: MessageType[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        fetchedMessages.push({
-          id: doc.id,
-          chatId: chatId,
-          senderId: data.senderId,
-          senderName: data.senderName,
-          senderAvatarUrl: data.senderAvatarUrl,
-          content: data.content,
-          timestamp: data.timestamp as Timestamp,
-        });
-      });
-      setMessages(fetchedMessages);
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching messages:", error);
-      toast({ title: "Error", description: "Could not load messages.", variant: "destructive" });
       setIsLoading(false);
     });
 
-    return () => {
-      unsubscribeChat();
-      unsubscribeMessages();
-    };
+    return () => unsubscribeChat();
   }, [chatId, currentUser, router, toast]);
 
+  // Auto-scrolling effect
   useEffect(() => {
     if (scrollAreaRef.current) {
       const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
@@ -115,20 +126,20 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
       return;
     }
 
-    let senderName = currentUser.name || currentUser.displayName || "User";
-    let senderAvatarUrl = currentUser.avatarUrl || currentUser.photoURL || `https://placehold.co/40x40.png`;
-
-    const newMessageData = {
-      chatId: chatId,
-      senderId: currentUser.id,
-      senderName: senderName,
-      senderAvatarUrl: senderAvatarUrl,
-      content,
-      timestamp: serverTimestamp(),
-    };
+    const senderName = currentUser.name || "User";
+    const senderAvatarUrl = currentUser.avatarUrl || `https://placehold.co/40x40.png`;
 
     try {
-      await addDoc(collection(db, 'chats', chatId, 'messages'), newMessageData);
+      // Add new message to the subcollection
+      await addDoc(collection(db, 'chats', chatId, 'messages'), {
+        senderId: currentUser.id,
+        senderName: senderName,
+        senderAvatarUrl: senderAvatarUrl,
+        content,
+        timestamp: serverTimestamp(),
+      });
+
+      // Update the parent chat document with last message details
       const chatDocRef = doc(db, 'chats', chatId);
       await updateDoc(chatDocRef, {
         lastMessage: {
@@ -138,6 +149,7 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
         },
         updatedAt: serverTimestamp(),
       });
+
     } catch (error) {
       console.error("Error sending message:", error);
       toast({ title: "Error", description: "Could not send message.", variant: "destructive" });

@@ -97,12 +97,16 @@ export function CreatePostForm() {
         authorAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
         content: values.postType === 'idea' ? values.ideaDescription || "" : values.content || "",
         postType: values.postType,
-        title: values.postType === 'idea' ? values.ideaTitle : undefined,
         imageUrl,
         likesCount: 0,
         commentsCount: 0,
         timestamp: serverTimestamp() as any, // Let server set the timestamp
       };
+
+      if (values.postType === 'idea' && values.ideaTitle) {
+        postData.title = values.ideaTitle;
+      }
+
 
       await addDoc(collection(db, "posts"), postData);
 

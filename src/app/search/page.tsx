@@ -16,6 +16,7 @@ import { CommunityCard } from '@/components/community/community-card';
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
 import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or, and, QueryConstraint } from "firebase/firestore";
+import { mockCommunities, mockMeetups } from '@/lib/mock-data';
 
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
@@ -75,13 +76,19 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 }
 
 async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
-  // This would query Firestore in a real app
-  return new Promise((resolve) => setTimeout(() => resolve([]), 200));
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(mockCommunities);
+    }, 200);
+  });
 }
 
 async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
-  // This would query Firestore in a real app
-  return new Promise((resolve) => setTimeout(() => resolve([]), 200));
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(mockMeetups);
+    }, 200);
+  });
 }
 
 

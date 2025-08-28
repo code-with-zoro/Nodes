@@ -256,7 +256,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
                   <AvatarFallback>{getInitials(authorDetails?.name || '')}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="font-semibold text-sm">{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</p>
+                  <div className="font-semibold text-sm">{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</div>
                   <div className="text-xs text-muted-foreground">
                     {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
                   </div>

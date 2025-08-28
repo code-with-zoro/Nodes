@@ -7,26 +7,20 @@ service cloud.firestore {
     function isAuthenticated() {
       return request.auth != null;
     }
-    
+
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
 
-    // --- Collections ---
-
-    // Users Collection (/users)
+    // --- Users Collection (/users) ---
     match /users/{userId} {
-      // ANY authenticated user can view a profile. Blocking is handled client-side.
+      // Allow any authenticated user to read a specific profile.
+      // Listing all users is not allowed for security.
       allow get: if isAuthenticated();
-      // To prevent scanning all users, listing is only allowed if filtering by domain.
-      allow list: if isAuthenticated();
-      
-      // A user can only CREATE their own profile document.
-      allow create: if isOwner(userId);
-      // A user can only UPDATE or DELETE their own profile.
-      allow update, delete: if isOwner(userId);
+      // Allow only the owner to modify their own profile document.
+      allow create, update, delete: if isOwner(userId);
 
-      // Rules for user subcollections
+      // Subcollections
       match /likedPosts/{postId} {
         allow read, create, delete: if isOwner(userId);
       }
@@ -38,63 +32,54 @@ service cloud.firestore {
       }
     }
 
-    // Posts Collection (/posts)
+    // --- Posts Collection (/posts) ---
     match /posts/{postId} {
-      // ANY authenticated user can read any post.
+      // Read: Any authenticated user can read posts.
       allow get, list: if isAuthenticated();
-      // User must be authenticated and the post's userId must match their own.
+
+      // Write: Only the post owner can create, update, or delete.
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      // Only the original author can update or delete their post.
       allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
 
-      // Rules for comments subcollection on a post
+      // Comments subcollection
       match /comments/{commentId} {
-        // ANY authenticated user can list/read comments on any post.
-        allow list, get: if isAuthenticated();
-        // A user can only CREATE a comment if they are authenticated.
+        allow get, list: if isAuthenticated();
         allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
       }
     }
 
-    // Chats Collection (/chats)
+    // --- Chats Collection (/chats) ---
     match /chats/{chatId} {
-      // Helper function to check if the requesting user is a participant of the chat.
       function isParticipant() {
-        return request.auth.uid in resource.data.participantIds;
+        return isAuthenticated() && request.auth.uid in resource.data.participantIds;
       }
-      
-      // On create, check against the incoming data.
       function isParticipantOnCreate() {
-        return request.auth.uid in request.resource.data.participantIds;
+        return isAuthenticated() && request.auth.uid in request.resource.data.participantIds;
       }
-      
-      // A user can only get, list, or update a chat if they are a participant.
-      allow get, list, update: if isAuthenticated() && isParticipant();
-      // A user can only create a chat if they are included in the participants list.
-      allow create: if isAuthenticated() && isParticipantOnCreate();
 
-      // Rules for messages subcollection within a chat
+      allow get, list, update, delete: if isParticipant();
+      allow create: if isParticipantOnCreate();
+
+      // Messages subcollection
       match /messages/{messageId} {
-        // We check the parent chat document to see if the user is a participant.
         function isChatParticipant() {
-          return request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+          return isAuthenticated() &&
+                 request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
         }
-        
-        // A user can only read messages if they are a participant of the parent chat.
-        allow read, list: if isAuthenticated() && isChatParticipant();
-        // A user can only create a message if they are a chat participant AND the senderId is their own.
-        allow create: if isAuthenticated()
-                      && isChatParticipant()
-                      && request.resource.data.senderId == request.auth.uid;
+
+        allow get, list: if isChatParticipant();
+        allow create: if isChatParticipant() && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if isChatParticipant() && isOwner(resource.data.senderId);
       }
     }
 
-    // Notifications Collection (/notifications)
+    // --- Notifications Collection (/notifications) ---
     match /notifications/{notificationId} {
-      // User can only read or update notifications intended for them.
-      allow get, list, update: if isAuthenticated() && resource.data.recipientId == request.auth.uid;
-      // Any authenticated user can create a notification (e.g., sending a like or connection request).
-      allow create: if isAuthenticated();
+      // Only the recipient can interact with their notification.
+      allow get, list, update, delete: if isAuthenticated() && isOwner(resource.data.recipientId);
+      // Any authenticated user can create a notification (e.g., send a connection request).
+      allow create: if isAuthenticated() && request.resource.data.recipientId != null;
     }
   }
 }

@@ -117,20 +117,19 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     if (!currentUser) return null;
 
     const chatsRef = collection(db, 'chats');
-    const q = query(
-      chatsRef,
-      where('participantIds', '==', [currentUser.id, targetUser.id].sort())
-    );
-    
-    const querySnapshot = await getDocs(q);
+    const sortedIds = [currentUser.id, targetUser.id].sort();
+    const chatId = sortedIds.join('_'); // Create a predictable chat ID
+    const chatDocRef = doc(db, 'chats', chatId);
 
-    if (!querySnapshot.empty) {
-        return querySnapshot.docs[0].id;
+    const chatDoc = await getDocs(query(chatsRef, where('participantIds', '==', sortedIds)));
+    
+    if (!chatDoc.empty) {
+        return chatDoc.docs[0].id;
     }
 
     try {
-      const newChatDoc = await addDoc(chatsRef, {
-        participantIds: [currentUser.id, targetUser.id].sort(),
+      await setDoc(chatDocRef, {
+        participantIds: sortedIds,
         participants: [
           { id: currentUser.id, name: currentUser.name, avatarUrl: currentUser.avatarUrl, email: currentUser.email || '' },
           { id: targetUser.id, name: targetUser.name, avatarUrl: targetUser.avatarUrl, email: targetUser.email || '' },
@@ -138,7 +137,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      return newChatDoc.id;
+      return chatId;
     } catch (error) {
       console.error("Error creating chat:", error);
       toast({ title: "Error", description: "Could not create a new chat.", variant: "destructive"});

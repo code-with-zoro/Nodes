@@ -10,7 +10,7 @@ import { useEffect, useState, memo, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
-import { doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { doc, updateDoc, writeBatch, collection } from 'firebase/firestore';
 
 interface NotificationItemProps {
   notification: Notification;

@@ -44,31 +44,32 @@ async function getPostsFromFriends(currentUserId: string, blockedUserIds: string
 }
 
 async function getPostsFromCommunities(blockedUserIds: string[]): Promise<Post[]> {
+    // This query is simplified to avoid needing a composite index.
+    // It fetches the latest posts and filters them client-side.
+    // This is a common pattern for feeds.
     const postsRef = collection(db, 'posts');
-    // Using `where("communityId", ">", "")` is a common and effective trick in Firestore.
-    // It finds all documents where `communityId` exists and is not an empty string.
-    // To make this query work without a manual index, the first orderBy must match the range filter field.
     let q = query(
       postsRef,
-      where("communityId", ">", ""),
-      orderBy("communityId"), // This is required by Firestore for the range filter.
       orderBy('timestamp', 'desc'),
-      limit(50)
+      limit(100) // Fetch more to increase chances of finding community posts
     );
     
     const querySnapshot = await getDocs(q);
-    const communityPosts: Post[] = [];
+    let allPosts: Post[] = [];
     querySnapshot.forEach((doc) => {
         const data = doc.data();
-        communityPosts.push({ 
+        allPosts.push({ 
             id: doc.id, 
             ...data,
             timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
         } as Post);
     });
 
+    // Filter for community posts on the client
+    let communityPosts = allPosts.filter(post => post.communityId && post.communityId.length > 0);
+    
     if (blockedUserIds && blockedUserIds.length > 0) {
-      return communityPosts.filter(post => !blockedUserIds.includes(post.userId));
+      communityPosts = communityPosts.filter(post => !blockedUserIds.includes(post.userId));
     }
   
     return communityPosts;
@@ -203,8 +204,8 @@ function PostCardSkeleton() {
       <div className="flex items-center gap-3 mb-4">
         <Skeleton className="h-10 w-10 rounded-full" />
         <div>
-          <Skeleton className="h-4 w-24 mb-1" />
-          <Skeleton className="h-3 w-16" />
+          <div className="h-4 w-24 mb-1" />
+          <div className="h-3 w-16" />
         </div>
       </div>
       <Skeleton className="h-4 w-full mb-2" />

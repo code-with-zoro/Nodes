@@ -10,7 +10,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageBubble } from '@/components/messages/message-bubble';
 import { MessageInput } from '@/components/messages/message-input';
-import type { Chat, Message as MessageType, User as AuthUserType } from '@/types'; // Renamed Message to MessageType to avoid conflict
+import type { Chat, Message as MessageType, User as AuthUserType } from '@/types';
 import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -40,32 +40,17 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
   const [isLoading, setIsLoading] = useState(true);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // Flags to track if initial data loads are complete
-  const initialChatDetailsLoaded = useRef(false);
-  const initialMessagesLoaded = useRef(false);
-
-  const attemptSetLoadingFalse = useCallback(() => {
-    if (initialChatDetailsLoaded.current && initialMessagesLoaded.current) {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!chatId || !currentUser) {
-      setIsLoading(false); // No data to load if no chatId or user
-      initialChatDetailsLoaded.current = true; // Mark as "loaded" to prevent blocking
-      initialMessagesLoaded.current = true;   // Mark as "loaded" to prevent blocking
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
-    initialChatDetailsLoaded.current = false;
-    initialMessagesLoaded.current = false;
 
     const chatDocRef = doc(db, 'chats', chatId);
 
-    // Fetch chat details once
-    getDoc(chatDocRef).then((docSnap) => {
+    const unsubscribeChat = onSnapshot(chatDocRef, (docSnap) => {
       if (docSnap.exists()) {
         const chatData = docSnap.data() as Omit<Chat, 'id'>;
         const participants = chatData.participants.map(p => ({
@@ -77,15 +62,11 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
         toast({ title: "Error", description: "Chat not found.", variant: "destructive" });
         router.push('/messages');
       }
-    }).catch(error => {
+    }, (error) => {
       console.error("Error fetching chat details:", error);
       toast({ title: "Error", description: "Could not load chat details.", variant: "destructive" });
-    }).finally(() => {
-      initialChatDetailsLoaded.current = true;
-      attemptSetLoadingFalse();
     });
-
-    // Listen for real-time messages
+    
     const messagesQuery = query(
       collection(db, 'chats', chatId, 'messages'),
       orderBy('timestamp', 'asc')
@@ -106,21 +87,18 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
         });
       });
       setMessages(fetchedMessages);
-      if (!initialMessagesLoaded.current) {
-        initialMessagesLoaded.current = true;
-        attemptSetLoadingFalse();
-      }
+      setIsLoading(false);
     }, (error) => {
       console.error("Error fetching messages:", error);
       toast({ title: "Error", description: "Could not load messages.", variant: "destructive" });
-      initialMessagesLoaded.current = true;
-      attemptSetLoadingFalse();
+      setIsLoading(false);
     });
 
     return () => {
+      unsubscribeChat();
       unsubscribeMessages();
     };
-  }, [chatId, currentUser, router, toast, attemptSetLoadingFalse]);
+  }, [chatId, currentUser, router, toast]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -137,15 +115,8 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
       return;
     }
 
-    // Determine sender's name and avatar based on AuthUserType (Firebase Auth) or User (dummy auth)
-    let senderName = "User";
-    if (currentUser.name) senderName = currentUser.name;
-    else if (currentUser.displayName) senderName = currentUser.displayName;
-
-    let senderAvatarUrl = `https://placehold.co/40x40.png`;
-    if (currentUser.avatarUrl) senderAvatarUrl = currentUser.avatarUrl;
-    else if (currentUser.photoURL) senderAvatarUrl = currentUser.photoURL;
-
+    let senderName = currentUser.name || currentUser.displayName || "User";
+    let senderAvatarUrl = currentUser.avatarUrl || currentUser.photoURL || `https://placehold.co/40x40.png`;
 
     const newMessageData = {
       chatId: chatId,
@@ -178,7 +149,6 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
   }
 
   if (!chatDetails || !currentUser) {
-    // This case should ideally be handled by the routing/toast in useEffect if chat not found
     return <div className="text-center p-10">Chat not found or user not logged in.</div>;
   }
 

@@ -36,13 +36,28 @@ export default function NotificationsPage() {
     const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
       const fetchedNotifications: Notification[] = [];
       snapshot.forEach(doc => {
-        fetchedNotifications.push({ id: doc.id, ...doc.data() } as Notification);
+        const data = doc.data();
+        fetchedNotifications.push({ 
+          id: doc.id, 
+          ...data,
+          createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
+          updatedAt: (data.updatedAt as Timestamp)?.toDate ? (data.updatedAt as Timestamp).toDate() : new Date(),
+        } as Notification);
       });
       setNotifications(fetchedNotifications);
       setIsLoading(false);
     }, (error) => {
       console.error("Error fetching notifications:", error);
-      toast({ title: "Error", description: "Could not fetch notifications.", variant: "destructive" });
+      if (error.message.includes("indexes")) {
+         toast({ 
+            title: "Firestore Index Required", 
+            description: "The query for notifications needs a composite index. Please check the developer console for a link to create it.",
+            variant: "destructive",
+            duration: 10000,
+          });
+      } else {
+        toast({ title: "Error", description: "Could not fetch notifications.", variant: "destructive" });
+      }
       setIsLoading(false);
     });
 

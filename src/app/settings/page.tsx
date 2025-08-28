@@ -8,7 +8,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import type { User } from "@/types";
 import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan, ShieldCheck } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useToast } from '@/hooks/use-toast';
 
@@ -32,12 +32,13 @@ function SettingsContentSkeleton() {
   );
 }
 
-export default function SettingsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
+function SettingsPageContent() {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
   
-  const initialTab = React.use(searchParams)?.tab || 'profile';
+  const initialTab = searchParams.get('tab') || 'profile';
 
   const [activeTab, setActiveTab] = useState(initialTab);
   
@@ -50,11 +51,11 @@ export default function SettingsPage({ searchParams }: { searchParams: { [key: s
 
 
   useEffect(() => {
-    const tabFromUrl = initialTab;
+    const tabFromUrl = searchParams.get('tab') || 'profile';
     if (tabFromUrl && tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl);
     }
-  }, [initialTab, activeTab]);
+  }, [searchParams, activeTab]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);
@@ -172,5 +173,13 @@ export default function SettingsPage({ searchParams }: { searchParams: { [key: s
         </Suspense>
       </Tabs>
     </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<SettingsContentSkeleton />}>
+      <SettingsPageContent />
+    </Suspense>
   );
 }

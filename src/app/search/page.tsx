@@ -15,14 +15,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
-import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or } from "firebase/firestore";
+import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or, and, QueryConstraint } from "firebase/firestore";
 
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const usersRef = collection(db, 'users');
-  const queryConstraints = [];
+  const queryConstraints: QueryConstraint[] = [];
 
   if (filters.domain) {
     queryConstraints.push(where("domain", "==", filters.domain));
@@ -32,12 +32,9 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
   // A common workaround is to query for a range, which works for "starts-with" searches.
   if (filters.searchTerm) {
     const searchTerm = filters.searchTerm;
-    queryConstraints.push(
-        or(
-            where("name", ">=", searchTerm),
-            where("name", "<=", searchTerm + '\uf8ff')
-        )
-    );
+    queryConstraints.push(orderBy("name"));
+    queryConstraints.push(startAt(searchTerm));
+    queryConstraints.push(endAt(searchTerm + '\uf8ff'));
   }
 
   const usersQuery = query(usersRef, ...queryConstraints);

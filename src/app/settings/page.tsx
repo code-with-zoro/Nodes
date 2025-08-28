@@ -8,8 +8,9 @@ import { useAuth } from '@/components/auth/auth-provider';
 import type { User } from "@/types";
 import { UserCog, Palette, Settings as SettingsIcon, Heart, ShieldBan, ShieldCheck } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { useToast } from '@/hooks/use-toast';
 
 const AppearanceForm = dynamic(() => import('@/components/settings/appearance-form').then(mod => mod.AppearanceForm));
 const ProfileForm = dynamic(() => import('@/components/profile/profile-form').then(mod => mod.ProfileForm));
@@ -31,32 +32,29 @@ function SettingsContentSkeleton() {
   );
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
   const { user, loading: authLoading } = useAuth();
-  const searchParams = useSearchParams();
+  const { toast } = useToast();
   const router = useRouter();
   
-  const getInitialTab = () => {
-    return searchParams.get('tab') || 'profile';
-  };
-  
-  const [activeTab, setActiveTab] = useState(getInitialTab);
+  const initialTab = React.use(searchParams)?.tab || 'profile';
+
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   const handleProfileUpdateSuccess = useCallback(() => {
     toast({
       title: "Profile Updated!",
       description: "Your profile information has been saved.",
     });
-    // You could optionally switch tabs here, e.g., router.push('/profile')
-  }, []);
+  }, [toast]);
 
 
   useEffect(() => {
-    const tabFromUrl = searchParams.get('tab');
+    const tabFromUrl = initialTab;
     if (tabFromUrl && tabFromUrl !== activeTab) {
       setActiveTab(tabFromUrl);
     }
-  }, [searchParams, activeTab]);
+  }, [initialTab, activeTab]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);
@@ -70,7 +68,7 @@ export default function SettingsPage() {
           <Skeleton className="h-8 w-8 mr-2 rounded-md" />
           <Skeleton className="h-9 w-32 rounded-md" />
         </div>
-        <Skeleton className="h-12 w-full rounded-md mb-6" /> {/* TabsList Skeleton */}
+        <Skeleton className="h-12 w-full rounded-md mb-6" />
         <SettingsContentSkeleton />
       </div>
     );

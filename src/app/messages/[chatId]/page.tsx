@@ -25,11 +25,13 @@ import {
   addDoc,
   serverTimestamp,
   updateDoc,
-  Timestamp
+  Timestamp,
+  increment,
+  getDoc
 } from 'firebase/firestore';
 
 export default function ChatPage({ params }: { params: { chatId: string } }) {
-  const { chatId } = React.use(params);
+  const { chatId } = params;
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
@@ -49,7 +51,7 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
     const chatDocRef = doc(db, 'chats', chatId);
 
     // Main listener for both chat details and messages
-    const unsubscribeChat = onSnapshot(chatDocRef, (chatDoc) => {
+    const unsubscribeChat = onSnapshot(chatDocRef, async (chatDoc) => {
       if (!chatDoc.exists()) {
         toast({ title: "Error", description: "Chat not found.", variant: "destructive" });
         router.push('/messages');
@@ -69,6 +71,15 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
       })) || [];
 
       setChatDetails({ id: chatDoc.id, ...chatData, participants });
+      
+      // When chat is opened, reset unread count for current user
+      const unreadCountField = `unreadCount.${currentUser.id}`;
+      if (chatData.unreadCount && chatData.unreadCount[currentUser.id] > 0) {
+        await updateDoc(chatDocRef, {
+          [unreadCountField]: 0
+        });
+      }
+
 
       // Once we have chat details and confirmed access, listen for messages
       const messagesQuery = query(
@@ -128,6 +139,7 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
 
     const senderName = currentUser.name || "User";
     const senderAvatarUrl = currentUser.avatarUrl || `https://placehold.co/40x40.png`;
+    const otherParticipant = chatDetails.participants.find(p => p.id !== currentUser.id);
 
     try {
       // Add new message to the subcollection
@@ -140,15 +152,22 @@ export default function ChatPage({ params }: { params: { chatId: string } }) {
       });
 
       // Update the parent chat document with last message details
+      // and increment unread count for the other participant
       const chatDocRef = doc(db, 'chats', chatId);
-      await updateDoc(chatDocRef, {
+      const updates: any = {
         lastMessage: {
           content: content,
           senderId: currentUser.id,
           timestamp: serverTimestamp(),
         },
         updatedAt: serverTimestamp(),
-      });
+      };
+      
+      if(otherParticipant) {
+        updates[`unreadCount.${otherParticipant.id}`] = increment(1);
+      }
+
+      await updateDoc(chatDocRef, updates);
 
     } catch (error) {
       console.error("Error sending message:", error);

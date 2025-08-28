@@ -38,34 +38,35 @@ const ChatListItemComponent = ({ chat, currentUserId }: ChatListItemProps) => {
     : 0;
 
   return (
-    <Link href={`/messages/${chat.id}`} legacyBehavior>
-      <a className="flex items-center p-3 hover:bg-muted/50 rounded-lg transition-colors">
-        <Avatar className="h-12 w-12 mr-4" data-ai-hint="user avatar">
-          <AvatarImage src={otherParticipant?.avatarUrl} alt={otherParticipant?.name} />
-          <AvatarFallback>{getInitials(otherParticipant?.name)}</AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between items-center">
-            <p className="font-semibold truncate">{otherParticipant?.name || "Chat User"}</p>
-            {chat.lastMessage?.timestamp && (
-              <div className="text-xs text-muted-foreground">
-                {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
-              </div>
-            )}
-          </div>
-          {chat.lastMessage?.content && (
-             <div className="text-sm text-muted-foreground truncate">
-                {chat.lastMessage.senderId === currentUserId ? "You: " : ""}
-                {chat.lastMessage.content}
+    <Link
+      href={`/messages/${chat.id}`}
+      className="flex items-center p-3 hover:bg-muted/50 rounded-lg transition-colors"
+    >
+      <Avatar className="h-12 w-12 mr-4" data-ai-hint="user avatar">
+        <AvatarImage src={otherParticipant?.avatarUrl} alt={otherParticipant?.name} />
+        <AvatarFallback>{getInitials(otherParticipant?.name)}</AvatarFallback>
+      </Avatar>
+      <div className="flex-1 min-w-0">
+        <div className="flex justify-between items-center">
+          <p className="font-semibold truncate">{otherParticipant?.name || "Chat User"}</p>
+          {chat.lastMessage?.timestamp && (
+            <div className="text-xs text-muted-foreground">
+              {formattedTimestamp || <Skeleton className="h-3 w-16 inline-block" />}
             </div>
           )}
         </div>
-        {unreadMessages > 0 && (
-          <Badge variant="default" className="ml-auto bg-primary text-primary-foreground">
-            {unreadMessages}
-          </Badge>
+        {chat.lastMessage?.content && (
+           <div className="text-sm text-muted-foreground truncate">
+              {chat.lastMessage.senderId === currentUserId ? "You: " : ""}
+              {chat.lastMessage.content}
+          </div>
         )}
-      </a>
+      </div>
+      {unreadMessages > 0 && (
+        <Badge variant="default" className="ml-auto bg-primary text-primary-foreground">
+          {unreadMessages}
+        </Badge>
+      )}
     </Link>
   );
 }

@@ -138,8 +138,8 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
 
   if (notification.type !== 'connection_request' && notification.targetLink) {
     return (
-      <Link href={notification.targetLink} passHref legacyBehavior>
-        <a className="block">{content}</a>
+      <Link href={notification.targetLink} className="block">
+        {content}
       </Link>
     );
   }

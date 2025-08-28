@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -29,10 +29,9 @@ import {
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-export default function ChatPage({ params: rawParams }: { params: { chatId: string } }) {
+export default function ChatPage({ params }: { params: { chatId: string } }) {
   const router = useRouter();
-  const params = React.use(rawParams);
-  const { chatId } = params;
+  const { chatId } = React.use(params);
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
@@ -263,3 +262,5 @@ function ChatPageSkeleton() {
     </div>
   );
 }
+
+    

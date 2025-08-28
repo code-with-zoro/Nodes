@@ -46,13 +46,13 @@ async function getPostsFromFriends(currentUserId: string, blockedUserIds: string
 async function getPostsFromCommunities(blockedUserIds: string[]): Promise<Post[]> {
     const postsRef = collection(db, 'posts');
     // Using `where("communityId", ">", "")` is a common and effective trick in Firestore.
-    // It finds all documents where `communityId` exists and is not an empty string,
-    // which is more index-friendly than `where("communityId", "!=", null)`.
+    // It finds all documents where `communityId` exists and is not an empty string.
+    // To make this query work without a manual index, the first orderBy must match the range filter field.
     let q = query(
       postsRef,
       where("communityId", ">", ""),
-      orderBy("communityId"), // Order by the field in the range filter first
-      orderBy('timestamp', 'desc'), 
+      orderBy("communityId"), // This is required by Firestore for the range filter.
+      orderBy('timestamp', 'desc'),
       limit(50)
     );
     
@@ -203,7 +203,7 @@ function PostCardSkeleton() {
       <div className="flex items-center gap-3 mb-4">
         <Skeleton className="h-10 w-10 rounded-full" />
         <div>
-          <div className="h-4 w-24 mb-1" />
+          <Skeleton className="h-4 w-24 mb-1" />
           <Skeleton className="h-3 w-16" />
         </div>
       </div>

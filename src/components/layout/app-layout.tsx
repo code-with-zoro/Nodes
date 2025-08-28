@@ -21,7 +21,7 @@ import { Logo } from '@/components/icons/logo';
 import { mainNavItems, userNavItems } from '@/lib/constants';
 import { SidebarNav } from './sidebar-nav';
 import { LogOut, UserCircle, Users, UserPlus, ListChecks } from 'lucide-react';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, useAllChats } from '@/components/auth/auth-provider';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 // Alias imports from ui/sheet to avoid potential naming conflicts with dynamically imported AlertDialog parts
@@ -42,6 +42,7 @@ const DynamicAlertDialogTitle = dynamic(() => import('@/components/ui/alert-dial
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, signOutUser, loading } = useAuth();
+  const { totalUnreadCount } = useAllChats();
   const pathname = usePathname();
   const router = useRouter();
   const [isAccountOptionsOpen, setIsAccountOptionsOpen] = useState(false);
@@ -72,6 +73,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     setIsAccountOptionsOpen(false);
   }
 
+  const navItemsWithBadges = mainNavItems.map(item => {
+    if (item.href === '/messages') {
+        return { ...item, badgeCount: totalUnreadCount };
+    }
+    return item;
+  });
+
 
   return (
     <>
@@ -84,7 +92,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </SidebarHeader>
           <SidebarContent asChild>
             <ScrollArea className="h-full p-2">
-              <SidebarNav items={mainNavItems} />
+              <SidebarNav items={navItemsWithBadges} />
             </ScrollArea>
           </SidebarContent>
           <SidebarSeparator />

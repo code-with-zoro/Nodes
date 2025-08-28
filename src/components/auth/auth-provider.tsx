@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import type { User } from '@/types';
+import type { User, Chat } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { auth, db } from "@/lib/firebase/client";
 import { 
@@ -15,11 +15,22 @@ import {
   GoogleAuthProvider,
   signInWithPopup
 } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, query, where, orderBy, onSnapshot, Timestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { WifiOff } from "lucide-react";
 import { Button } from "../ui/button";
+
+interface AllChatsContextType {
+  allChats: Chat[];
+  totalUnreadCount: number;
+  isLoadingChats: boolean;
+}
+export const AllChatsContext = createContext<AllChatsContextType>({
+  allChats: [],
+  totalUnreadCount: 0,
+  isLoadingChats: true,
+});
 
 interface LikedPostsContextType {
   likedPostIds: Set<string>;
@@ -109,6 +120,9 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
   const [likedPostIds, setLikedPostIds] = useState<Set<string>>(new Set());
   const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
   const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set());
+  const [allChats, setAllChats] = useState<Chat[]>([]);
+  const [totalUnreadCount, setTotalUnreadCount] = useState(0);
+  const [isLoadingChats, setIsLoadingChats] = useState(true);
 
 
   useEffect(() => {
@@ -197,6 +211,56 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
 
     fetchInteractionData();
   }, [user, toast]);
+
+  // Fetch all user chats and calculate unread count
+  useEffect(() => {
+    if (!user?.id) {
+      setAllChats([]);
+      setTotalUnreadCount(0);
+      setIsLoadingChats(false);
+      return () => {};
+    }
+
+    setIsLoadingChats(true);
+    const chatsQuery = query(
+      collection(db, "chats"),
+      where("participantIds", "array-contains", user.id),
+      orderBy("updatedAt", "desc")
+    );
+
+    const unsubscribe = onSnapshot(chatsQuery, (querySnapshot) => {
+      const fetchedChats: Chat[] = [];
+      let unreadSum = 0;
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        const chatData: Chat = {
+          id: doc.id,
+          participantIds: data.participantIds,
+          participants: data.participants,
+          lastMessage: data.lastMessage ? {
+            ...data.lastMessage,
+            timestamp: (data.lastMessage.timestamp as Timestamp)?.toDate().toISOString() || new Date().toISOString(),
+          } : undefined,
+          createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
+          updatedAt: (data.updatedAt as Timestamp)?.toDate() || new Date(),
+          unreadCount: data.unreadCount,
+        };
+        fetchedChats.push(chatData);
+        if (chatData.unreadCount && chatData.unreadCount[user.id] > 0) {
+          unreadSum += chatData.unreadCount[user.id];
+        }
+      });
+      setAllChats(fetchedChats);
+      setTotalUnreadCount(unreadSum);
+      setIsLoadingChats(false);
+    }, (error) => {
+      console.error("Error fetching chats in AuthProvider: ", error);
+      setIsLoadingChats(false);
+    });
+
+    return () => unsubscribe();
+  }, [user?.id]);
+
 
   const toggleLike = useCallback((postId: string) => {
     setLikedPostIds(prev => {
@@ -325,6 +389,7 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
     updateUserProfile,
   }), [user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signOutUser, updateUserProfile]);
 
+  const allChatsValue = useMemo(() => ({ allChats, totalUnreadCount, isLoadingChats }), [allChats, totalUnreadCount, isLoadingChats]);
   const likedPostsValue = useMemo(() => ({ likedPostIds, toggleLike }), [likedPostIds, toggleLike]);
   const savedPostsValue = useMemo(() => ({ savedPostIds, toggleSave }), [savedPostIds, toggleSave]);
   const blockedUsersValue = useMemo(() => ({ blockedUserIds, toggleBlock }), [blockedUserIds, toggleBlock]);
@@ -346,13 +411,15 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={authValue}>
-      <LikedPostsContext.Provider value={likedPostsValue}>
-        <SavedPostsContext.Provider value={savedPostsValue}>
-          <BlockedUsersContext.Provider value={blockedUsersValue}>
-            {children}
-          </BlockedUsersContext.Provider>
-        </SavedPostsContext.Provider>
-      </LikedPostsContext.Provider>
+      <AllChatsContext.Provider value={allChatsValue}>
+        <LikedPostsContext.Provider value={likedPostsValue}>
+          <SavedPostsContext.Provider value={savedPostsValue}>
+            <BlockedUsersContext.Provider value={blockedUsersValue}>
+              {children}
+            </BlockedUsersContext.Provider>
+          </SavedPostsContext.Provider>
+        </LikedPostsContext.Provider>
+      </AllChatsContext.Provider>
     </AuthContext.Provider>
   );
 }
@@ -370,6 +437,10 @@ export const useAuth = (): AuthContextType => {
   return context;
 };
 
+export const useAllChats = (): AllChatsContextType => {
+    return useContext(AllChatsContext);
+}
+
 export const useLikedPosts = (): LikedPostsContextType => {
     return useContext(LikedPostsContext);
 }
@@ -381,4 +452,3 @@ export const useSavedPosts = (): SavedPostsContextType => {
 export const useBlockedUsers = (): BlockedUsersContextType => {
     return useContext(BlockedUsersContext);
 }
-

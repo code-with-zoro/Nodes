@@ -10,6 +10,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import {
   Accordion,
@@ -43,6 +44,8 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
     <SidebarMenu className={cn("flex flex-col gap-1", className)}>
       {items.map((item, index) => {
         const Icon = item.icon;
+        const badgeCount = (item as any).badgeCount;
+
         if (item.subItems && item.subItems.length > 0) {
           const isAnySubItemActive = item.subItems.some(subItem => 
             (subItem.href === '/' && pathname === '/') || (subItem.href !== '/' && pathname.startsWith(subItem.href))
@@ -103,6 +106,9 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
                 <Link href={item.href}>
                   <Icon className="h-5 w-5" />
                   <span className="truncate">{item.label}</span>
+                   {badgeCount > 0 && (
+                        <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
+                   )}
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

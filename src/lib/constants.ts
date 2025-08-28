@@ -13,7 +13,8 @@ export interface NavItem {
   tooltip?: string;
   onClick?: () => void; 
   subItems?: NavItem[]; 
-  requiresAuth?: boolean; 
+  requiresAuth?: boolean;
+  badgeCount?: () => number;
 }
 
 export const mainNavItems: NavItem[] = [

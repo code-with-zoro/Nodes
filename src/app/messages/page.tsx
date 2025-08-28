@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { ChatListItem } from '@/components/messages/chat-list-item';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,68 +10,16 @@ import { Input } from '@/components/ui/input';
 import { Search, Users, MessageSquareText, CalendarClock, MessagesSquare, Frown } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/components/auth/auth-provider';
-import { db } from '@/lib/firebase/client';
-import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
+import { useAuth, useAllChats } from '@/components/auth/auth-provider';
+import type { LucideIcon } from 'lucide-react';
 
 type ChatCategory = "friends" | "communities" | "meetups";
 
 export default function MessagesPage() {
   const { user: currentUser } = useAuth();
-  const { toast } = useToast();
-  const [allChats, setAllChats] = useState<Chat[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { allChats, isLoadingChats } = useAllChats();
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<ChatCategory>("friends");
-
-  useEffect(() => {
-    if (!currentUser?.id) {
-      setIsLoading(false);
-      setAllChats([]);
-      return;
-    }
-
-    setIsLoading(true);
-    // The required index is: participantIds (array-contains), updatedAt (desc)
-    const chatsQuery = query(
-      collection(db, "chats"),
-      where("participantIds", "array-contains", currentUser.id),
-      orderBy("updatedAt", "desc")
-    );
-
-    const unsubscribe = onSnapshot(chatsQuery, (querySnapshot) => {
-      const fetchedChats: Chat[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        fetchedChats.push({
-          id: doc.id,
-          participantIds: data.participantIds,
-          participants: data.participants,
-          lastMessage: data.lastMessage ? {
-            ...data.lastMessage,
-            timestamp: (data.lastMessage.timestamp as Timestamp)?.toDate().toISOString() || new Date().toISOString(),
-          } : undefined,
-          createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
-          updatedAt: (data.updatedAt as Timestamp)?.toDate() || new Date(),
-          unreadCount: data.unreadCount,
-        });
-      });
-      setAllChats(fetchedChats);
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching chats: ", error);
-      toast({
-          title: "Error fetching chats",
-          description: "Could not fetch your chats. This can happen if the required Firestore index is not ready. Please check the console for a link to create it.",
-          variant: "destructive",
-          duration: 10000,
-      });
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe(); // Cleanup listener on component unmount
-  }, [currentUser?.id, toast]);
 
   const filteredChats = useMemo(() => {
     let categoryChats: Chat[] = [];
@@ -95,7 +43,7 @@ export default function MessagesPage() {
   }, [allChats, searchTerm, activeTab]);
 
   const renderChatList = (chatsToRender: Chat[], emptyMessage: string, Icon: LucideIcon) => {
-    if (isLoading) {
+    if (isLoadingChats) {
       return (
         <div className="space-y-3 p-1">
           {[...Array(3)].map((_, i) => (
@@ -111,7 +59,7 @@ export default function MessagesPage() {
         </div>
       );
     }
-    if (!currentUser && !isLoading) {
+    if (!currentUser && !isLoadingChats) {
       return (
         <div className="text-center py-10 text-muted-foreground">
           <Frown className="mx-auto h-12 w-12 mb-4 opacity-50" />

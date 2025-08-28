@@ -26,54 +26,15 @@ export function deleteMockPostById(postId: string) {
 // export const mockNotifications: Notification[] = [];
 
 
-export let mockCommunities: Community[] = [
-  {
-    id: 'comm1',
-    creatorId: 'user1',
-    name: 'AI Innovators Hub',
-    description: 'A place for students passionate about Artificial Intelligence and Machine Learning to connect, share projects, and discuss the latest advancements.',
-    memberCount: 125,
-    tags: ['AI', 'Machine Learning', 'Deep Learning', 'NLP'],
-    imageUrl: 'https://placehold.co/400x200.png',
-    requiredRadiusForDiscovery: 15,
-  },
-  {
-    id: 'comm2',
-    creatorId: 'user2',
-    name: 'Web Dev Wizards',
-    description: 'Join fellow web development enthusiasts to learn, collaborate on projects, and explore new frameworks and technologies.',
-    memberCount: 210,
-    tags: ['Web Development', 'JavaScript', 'React', 'Node.js', 'CSS'],
-    imageUrl: 'https://placehold.co/400x200.png',
-    requiredRadiusForDiscovery: 5,
-  },
-  {
-    id: 'comm3',
-    creatorId: 'user1',
-    name: 'Robotics & Automation Society',
-    description: 'For students interested in robotics, automation, and mechatronics. Share your builds, get help, and find teammates.',
-    memberCount: 95,
-    tags: ['Robotics', 'Automation', 'Mechatronics', 'Arduino', 'Raspberry Pi'],
-    imageUrl: 'https://placehold.co/400x200.png',
-    requiredRadiusForDiscovery: 10,
-  },
-  {
-    id: 'comm4',
-    creatorId: 'user3',
-    name: 'Creative Writers Corner',
-    description: 'A supportive community for aspiring and established student writers. Share your work, get feedback, and participate in writing challenges.',
-    memberCount: 150,
-    tags: ['Writing', 'Poetry', 'Fiction', 'Storytelling'],
-    imageUrl: 'https://placehold.co/400x200.png',
-    requiredRadiusForDiscovery: 25,
-  },
-];
+// ----- COMMUNITIES ARE NOW IN FIRESTORE -----
+// This array is now deprecated and will be removed in a future cleanup.
+// The search page now fetches directly from Firestore.
+export let mockCommunities: Community[] = [];
 
+// This function is deprecated. It's kept temporarily to avoid breaking imports.
+// The create-community form now writes directly to Firestore.
 export function addMockCommunity(newCommunity: Community) {
-  mockCommunities.unshift(newCommunity);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent('mockCommunitiesUpdated'));
-  }
+  console.warn("addMockCommunity is deprecated. Communities are now written to Firestore.");
 }
 
 export let mockMeetups: Meetup[] = [

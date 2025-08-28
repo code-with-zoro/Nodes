@@ -38,7 +38,7 @@ export interface Comment {
 }
 
 export interface Post {
-  id: string;
+  id:string;
   userId: string;
   authorName: string;
   authorAvatarUrl: string;
@@ -103,12 +103,14 @@ export interface Notification {
 export interface Community {
   id:string;
   creatorId: string;
+  creatorName: string; // Denormalized for display
   name: string;
   description: string;
   memberCount: number;
   tags: string[];
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
+  createdAt: Timestamp | FieldValue | Date;
 }
 
 export interface Meetup {

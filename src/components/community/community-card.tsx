@@ -5,7 +5,7 @@ import type { Community } from '@/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, ExternalLink, Hash } from 'lucide-react';
+import { Users, ExternalLink, Hash, UserCircle } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { memo } from 'react';
@@ -31,10 +31,16 @@ const CommunityCardComponent = ({ community }: CommunityCardProps) => {
       )}
       <CardHeader className="pb-2 pt-4">
         <CardTitle className="text-lg truncate">{community.name}</CardTitle>
-        <CardDescription className="flex items-center text-xs text-muted-foreground">
-          <Users className="w-3 h-3 mr-1.5 text-primary" />
-          {community.memberCount} members
-        </CardDescription>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center">
+              <Users className="w-3 h-3 mr-1.5 text-primary" />
+              {community.memberCount} members
+            </span>
+            <span className="flex items-center">
+              <UserCircle className="w-3 h-3 mr-1.5" />
+              Created by {community.creatorName}
+            </span>
+        </div>
       </CardHeader>
       <CardContent className="flex-grow pt-0">
         <p className="text-sm text-muted-foreground mb-3 line-clamp-3 h-[60px]">

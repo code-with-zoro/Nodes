@@ -15,8 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CommunityCard } from '@/components/community/community-card'; 
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
-import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or, and, QueryConstraint } from "firebase/firestore";
-import { mockCommunities, mockMeetups } from '@/lib/mock-data';
+import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or, and, QueryConstraint, Timestamp } from "firebase/firestore";
+import { mockMeetups } from '@/lib/mock-data';
 
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
@@ -75,12 +75,35 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
   }
 }
 
-async function getFilteredCommunities(userRadiusPreference?: number): Promise<Community[]> {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(mockCommunities);
-    }, 200);
-  });
+async function getFilteredCommunities(searchTerm?: string): Promise<Community[]> {
+  try {
+    const communitiesRef = collection(db, 'communities');
+    const q = query(communitiesRef, orderBy('createdAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+
+    let communities: Community[] = [];
+    querySnapshot.forEach(doc => {
+      const data = doc.data();
+      communities.push({
+        id: doc.id,
+        ...data,
+        createdAt: (data.createdAt as Timestamp)?.toDate() || new Date()
+      } as Community);
+    });
+
+    if (searchTerm) {
+      const lowercasedTerm = searchTerm.toLowerCase();
+      return communities.filter(community => 
+        community.name.toLowerCase().includes(lowercasedTerm) ||
+        community.tags.some(tag => tag.toLowerCase().includes(lowercasedTerm))
+      );
+    }
+
+    return communities;
+  } catch (error) {
+    console.error("Error fetching communities:", error);
+    return [];
+  }
 }
 
 async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
@@ -116,13 +139,12 @@ export default function SearchPage() {
     setIsLoadingUsers(false);
   }, [currentUser?.id, blockedUserIds]); 
 
-  const fetchCommunitiesData = useCallback(async () => {
+  const fetchCommunitiesData = useCallback(async (filtersToUse: DiscoverFiltersValues) => {
     setIsLoadingCommunities(true);
-    const userRadius = currentUser?.radiusPreference;
-    const fetchedCommunities = await getFilteredCommunities(userRadius);
+    const fetchedCommunities = await getFilteredCommunities(filtersToUse.searchTerm);
     setCommunities(fetchedCommunities);
     setIsLoadingCommunities(false);
-  }, [currentUser?.radiusPreference]);
+  }, []);
 
   const fetchMeetupsData = useCallback(async () => {
     setIsLoadingMeetups(true);
@@ -137,7 +159,7 @@ export default function SearchPage() {
     if (activeTab === "students") {
       fetchUsers(filters);
     } else if (activeTab === "communities") {
-      fetchCommunitiesData();
+      fetchCommunitiesData(filters);
     } else if (activeTab === "meetups") {
       fetchMeetupsData();
     }
@@ -148,21 +170,16 @@ export default function SearchPage() {
   }, []);
   
   useEffect(() => {
-    const handleCommunitiesUpdate = () => {
-        if(activeTab === "communities") fetchCommunitiesData();
-    }
     const handleMeetupsUpdate = () => {
         if(activeTab === "meetups") fetchMeetupsData();
     }
 
-    window.addEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
     window.addEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
 
     return () => {
-      window.removeEventListener('mockCommunitiesUpdated', handleCommunitiesUpdate);
       window.removeEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
     };
-  }, [activeTab, fetchCommunitiesData, fetchMeetupsData]);
+  }, [activeTab, fetchMeetupsData]);
 
 
   return (
@@ -217,6 +234,7 @@ export default function SearchPage() {
         </TabsContent>
 
         <TabsContent value="communities">
+           <DiscoverFilters onFilterChange={handleFilterChange} initialValues={filters} showDomainFilter={false} showRadiusFilter={false} />
           <section id="communities-section" className="mt-8">
             {isLoadingCommunities ? (
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -245,6 +263,7 @@ export default function SearchPage() {
         </TabsContent>
 
         <TabsContent value="meetups">
+           <DiscoverFilters onFilterChange={handleFilterChange} initialValues={filters} showDomainFilter={false} />
           <section id="meetups-section" className="mt-8">
            {isLoadingMeetups ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -322,5 +341,3 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
-
-    

@@ -14,8 +14,9 @@ import { Users, Image as ImageIcon, Tag, PlusCircle } from "lucide-react";
 import type { Community } from "@/types";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { addMockCommunity } from "@/lib/mock-data";
 import { useRouter } from "next/navigation";
+import { db } from "@/lib/firebase/client";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 const createCommunitySchema = z.object({
   name: z.string().min(3, "Community name must be at least 3 characters.").max(100, "Community name is too long."),
@@ -30,6 +31,8 @@ export function CreateCommunityForm() {
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
   const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
 
   const form = useForm<CreateCommunityFormValues>({
     resolver: zodResolver(createCommunitySchema),
@@ -50,31 +53,37 @@ export function CreateCommunityForm() {
       });
       return;
     }
-
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
     
-    const newCommunity: Community = {
-      id: `comm-${Date.now()}`,
-      name: values.name,
-      description: values.description,
-      tags: values.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
-      imageUrl: values.imageUrl || `https://placehold.co/400x200.png?text=${encodeURIComponent(values.name)}`,
-      memberCount: 1, // Creator is the first member
-      // requiredRadiusForDiscovery can be omitted or set to a default
-    };
+    setIsSubmitting(true);
 
-    addMockCommunity(newCommunity);
+    try {
+      const newCommunityData = {
+        creatorId: currentUser.id,
+        creatorName: currentUser.name || "A User",
+        name: values.name,
+        description: values.description,
+        tags: values.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0),
+        imageUrl: values.imageUrl || `https://placehold.co/400x200.png?text=${encodeURIComponent(values.name)}`,
+        memberCount: 1, // Creator is the first member
+        createdAt: serverTimestamp(),
+      };
 
-    toast({
-      title: "Community Created!",
-      description: `${values.name} has been successfully created.`,
-      variant: "default",
-    });
-    form.reset();
-    // Optionally redirect to the new community page or search page
-    // router.push(`/community/${newCommunity.id}`); 
-    router.push('/search?tab=communities');
+      await addDoc(collection(db, "communities"), newCommunityData);
+      
+      toast({
+        title: "Community Created!",
+        description: `${values.name} has been successfully created.`,
+        variant: "default",
+      });
+      form.reset();
+      router.push('/search?tab=communities');
+
+    } catch (error) {
+      console.error("Error creating community:", error);
+      toast({ title: "Error", description: "Could not create community.", variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -154,9 +163,9 @@ export function CreateCommunityForm() {
             />
           </CardContent>
           <CardFooter className="border-t pt-6">
-            <Button type="submit" disabled={form.formState.isSubmitting || !currentUser} className="w-full sm:w-auto">
+            <Button type="submit" disabled={isSubmitting || !currentUser} className="w-full sm:w-auto">
               <PlusCircle className="mr-2 h-4 w-4" />
-              {form.formState.isSubmitting ? "Creating..." : "Create Community"}
+              {isSubmitting ? "Creating..." : "Create Community"}
             </Button>
           </CardFooter>
         </form>

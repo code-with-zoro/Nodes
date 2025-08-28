@@ -82,26 +82,23 @@ export function CreatePostForm() {
     }
 
     try {
-      let imageUrl: string | undefined = undefined;
-
-      if (values.postType === "photo" && values.photo && values.photo.length > 0) {
-        const file = values.photo[0];
-        const storageRef = ref(storage, `posts/${currentUser.id}/${Date.now()}_${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        imageUrl = await getDownloadURL(snapshot.ref);
-      }
-
-      const postData: Omit<Post, 'id' | 'timestamp'> = {
+      const postData: Omit<Post, 'id'> = {
         userId: currentUser.id,
         authorName: currentUser.name || "Anonymous User",
         authorAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
         content: values.postType === 'idea' ? values.ideaDescription || "" : values.content || "",
         postType: values.postType,
-        imageUrl,
         likesCount: 0,
         commentsCount: 0,
-        timestamp: serverTimestamp() as any, // Let server set the timestamp
+        timestamp: serverTimestamp() as any,
       };
+
+      if (values.postType === "photo" && values.photo && values.photo.length > 0) {
+        const file = values.photo[0];
+        const storageRef = ref(storage, `posts/${currentUser.id}/${Date.now()}_${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        postData.imageUrl = await getDownloadURL(snapshot.ref);
+      }
 
       if (values.postType === 'idea' && values.ideaTitle) {
         postData.title = values.ideaTitle;

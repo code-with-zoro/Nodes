@@ -376,7 +376,15 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
     }
     const userDocRef = doc(db, 'users', user.id);
     await setDoc(userDocRef, updatedDetails, { merge: true });
-    setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
+    
+    // Fetch the updated document to ensure local state is in sync with the database
+    const updatedDoc = await getDoc(userDocRef);
+    if(updatedDoc.exists()) {
+        setUser({ id: user.id, ...updatedDoc.data() } as User);
+    } else {
+        // Fallback to local update if fetch fails, though this is unlikely
+        setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
+    }
   }, [user, toast]);
   
   const authValue = useMemo(() => ({
@@ -452,3 +460,5 @@ export const useSavedPosts = (): SavedPostsContextType => {
 export const useBlockedUsers = (): BlockedUsersContextType => {
     return useContext(BlockedUsersContext);
 }
+
+    

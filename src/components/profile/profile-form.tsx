@@ -99,7 +99,6 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
     });
 
     try {
-      // 1. Immediately update text-based data
       const updatedDetails: Partial<User> = {
         name: values.name,
         domain: values.domain,
@@ -109,35 +108,19 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
         bio: values.bio,
       };
 
-      // 2. Handle file uploads concurrently
-      let avatarUrl = currentUser.avatarUrl;
-      let backgroundUrl = currentUser.backgroundUrl;
-
-      const uploadPromises: Promise<void>[] = [];
-
       if (values.avatarFile?.[0]) {
         const file = values.avatarFile[0];
         const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
-        uploadPromises.push(uploadImage(file, storageRef).then(url => { avatarUrl = url; }));
+        updatedDetails.avatarUrl = await uploadImage(file, storageRef);
       }
 
       if (values.backgroundFile?.[0]) {
         const file = values.backgroundFile[0];
         const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
-        uploadPromises.push(uploadImage(file, storageRef).then(url => { backgroundUrl = url; }));
+        updatedDetails.backgroundUrl = await uploadImage(file, storageRef);
       }
 
-      await Promise.all(uploadPromises);
-
-      // 3. Combine all updates
-      const finalUpdate: Partial<User> = {
-          ...updatedDetails,
-          avatarUrl,
-          backgroundUrl
-      };
-
-      // 4. Perform a single update to Firestore and local state
-      await updateUserProfile(finalUpdate);
+      await updateUserProfile(updatedDetails);
       
       toast({
         title: "Profile Updated!",

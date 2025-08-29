@@ -1,4 +1,5 @@
 
+
 "use client"; 
 
 import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
@@ -78,7 +79,9 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 async function getFilteredCommunities(searchTerm?: string): Promise<Community[]> {
   try {
     const communitiesRef = collection(db, 'communities');
-    const q = query(communitiesRef, orderBy('createdAt', 'desc'));
+    // Sort by document ID in descending order. This gives us the most recent items
+    // without needing a dedicated index, as Firestore IDs are chronologically ordered.
+    const q = query(communitiesRef, orderBy(documentId(), 'desc'));
     const querySnapshot = await getDocs(q);
 
     let communities: Community[] = [];
@@ -351,5 +354,7 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
+
+    
 
     

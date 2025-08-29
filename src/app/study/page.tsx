@@ -3,19 +3,16 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { StudyQuestion as StudyQuestionType, LeaderboardEntry } from '@/types';
-import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
+import type { StudyQuestion as StudyQuestionType } from '@/types';
+import { mockStudyQuestions } from '@/lib/mock-data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BookOpen, AlertTriangle, ListChecks, Trophy } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { QuestionListItem } from '@/components/study/question-list-item';
-import dynamic from 'next/dynamic';
-
-const Leaderboard = dynamic(() => import('@/components/study/leaderboard').then(mod => mod.Leaderboard), {
-  loading: () => <LeaderboardSkeleton />,
-});
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const ALL_DOMAINS_OPTION = "all";
 
@@ -35,37 +32,16 @@ function StudyPageSkeleton() {
     );
 }
 
-function LeaderboardSkeleton() {
-  return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <Skeleton className="h-7 w-48 mb-2"/>
-        <Skeleton className="h-4 w-64"/>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {[...Array(3)].map((_,i) => (
-          <div key={i} className="flex items-center gap-3 p-3">
-            <Skeleton className="h-9 w-9 rounded-full"/>
-            <Skeleton className="h-5 flex-1"/>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  )
-}
-
 export default function StudyPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const [filteredQuestions, setFilteredQuestions] = useState<StudyQuestionType[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
   const [availableDomains, setAvailableDomains] = useState<string[]>([]);
-  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const allDomainsFromMock = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
     setAvailableDomains([ALL_DOMAINS_OPTION, ...allDomainsFromMock]);
-    setLeaderboardEntries(mockLeaderboardData);
   }, []);
 
   useEffect(() => {
@@ -105,16 +81,25 @@ export default function StudyPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div className="flex justify-between items-center gap-4">
         <h1 className="text-3xl font-bold text-foreground flex items-center">
           <BookOpen className="w-8 h-8 mr-3 text-primary" />
           Study Hub
         </h1>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" className="shadow-sm">
+                    <Trophy className="w-5 h-5 text-amber-500" />
+                    <span className="sr-only">View Leaderboard</span>
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>View Leaderboard</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       </div>
-
-      <Suspense fallback={<LeaderboardSkeleton/>}>
-          <Leaderboard entries={leaderboardEntries} />
-      </Suspense>
 
       <Card className="shadow-md">
         <CardHeader>

@@ -131,12 +131,27 @@ export interface Meetup {
   requiredRadiusForDiscovery?: number;
 }
 
+export type QuestionType = 'standard' | 'coding' | 'difference';
+
 export interface StudyQuestion {
   id: string;
   domain: string;
   questionText: string;
-  answerText: string;
+  // Standard and Coding question fields
+  answerText?: string; 
+  // Coding-specific fields
+  starterCode?: string;
+  // Difference-specific fields
+  sharedContext?: string;
+  topicA?: string;
+  topicB?: string;
+  // Metadata
+  questionType: QuestionType;
+  areCommentsEnabled: boolean;
+  isPublic: boolean;
+  authorId: string;
 }
+
 
 export interface LeaderboardEntry {
   userId: string;

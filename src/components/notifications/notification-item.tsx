@@ -1,4 +1,6 @@
 
+"use client";
+
 import Link from 'next/link';
 import type { Notification, User } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -10,7 +12,7 @@ import { useEffect, useState, memo, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
-import { doc, updateDoc, writeBatch, collection, getDoc } from 'firebase/firestore';
+import { doc, updateDoc, writeBatch, collection, getDoc, runTransaction, increment, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '../auth/auth-provider';
 
 interface NotificationItemProps {
@@ -36,6 +38,58 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
     const names = name.split(' ');
     return names.map((n) => n[0]).join('').toUpperCase();
   };
+
+  const handleCommunityRequestAction = useCallback(async (action: 'accepted' | 'declined') => {
+    if (!currentUser || !notification.communityId) {
+        toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
+        return;
+    }
+    
+    try {
+        await runTransaction(db, async (transaction) => {
+            const communityRef = doc(db, 'communities', notification.communityId!);
+            const memberRef = doc(communityRef, 'members', notification.actor.id);
+            const notifRef = doc(db, 'notifications', notification.id);
+
+            const communityDoc = await transaction.get(communityRef);
+            if (!communityDoc.exists()) throw "Community does not exist!";
+            if(communityDoc.data().creatorId !== currentUser.id) throw "Not authorized to perform this action.";
+
+            // Update the original notification
+            transaction.update(notifRef, { status: action, isRead: true, updatedAt: serverTimestamp() });
+            
+            if (action === 'accepted') {
+                // Add user to members subcollection and increment memberCount
+                transaction.set(memberRef, { joinedAt: serverTimestamp() });
+                transaction.update(communityRef, { memberCount: increment(1) });
+                
+                // (Optional) Send a notification to the user who requested to join
+                 const newNotifRef = doc(collection(db, 'notifications'));
+                 transaction.set(newNotifRef, {
+                    recipientId: notification.actor.id,
+                    actor: { id: currentUser.id, name: "Community" },
+                    type: "system",
+                    message: `Your request to join "${communityDoc.data().name}" has been accepted.`,
+                    isRead: false,
+                    targetLink: `/community/${notification.communityId}`,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                 });
+            }
+        });
+        
+        onUpdate(notification.id, { status: action, isRead: true });
+        toast({
+            title: `Request ${action}`,
+            description: `You have ${action} the request from ${notification.actor.name}.`,
+        });
+
+    } catch (error) {
+        console.error("Error handling community request:", error);
+        toast({ title: "Error", description: "Could not complete the action.", variant: "destructive" });
+    }
+  }, [notification, currentUser, toast, onUpdate]);
+
 
   const handleConnectionAction = useCallback(async (action: 'accepted' | 'declined') => {
     if (!currentUser) {
@@ -90,8 +144,10 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
   }, [notification, onUpdate, toast, currentUser]);
 
   const renderActionButtons = () => {
-    if (notification.type === 'connection_request' && notification.status === 'pending') {
-      return (
+    if (notification.status !== 'pending') return null;
+
+    if (notification.type === 'connection_request') {
+       return (
         <div className="flex gap-2 mt-2">
           <Button size="sm" onClick={() => handleConnectionAction('accepted')}>
             Accept
@@ -102,6 +158,20 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
         </div>
       );
     }
+    
+    if (notification.type === 'community_request') {
+      return (
+        <div className="flex gap-2 mt-2">
+          <Button size="sm" onClick={() => handleCommunityRequestAction('accepted')}>
+            Accept
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => handleCommunityRequestAction('declined')}>
+            Decline
+          </Button>
+        </div>
+      );
+    }
+    
     return null;
   };
 
@@ -142,7 +212,7 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
     </div>
   );
 
-  if (notification.type !== 'connection_request' && notification.targetLink) {
+  if (notification.type !== 'connection_request' && notification.type !== 'community_request' && notification.targetLink) {
     return (
       <Link href={notification.targetLink} className="block">
         {content}
@@ -154,3 +224,4 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
 }
 
 export const NotificationItem = memo(NotificationItemComponent);
+

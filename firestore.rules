@@ -1,78 +1,80 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users Collection
-    // 1. Read: Any authenticated user can read any user's profile.
-    // 2. Create: A user can only create their own user document (ID must match their UID).
-    // 3. Update: A user can only update their own user document.
-    // 4. Delete: Not allowed for safety.
+    // ---------------- USERS ----------------
     match /users/{userId} {
+      // Any logged-in user can read profiles
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && request.auth.uid == userId;
+
+      // User can only create/update their own doc
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+
+      // Prevent delete
       allow delete: if false;
 
-      // User-specific subcollections (e.g., likedPosts, savedPosts, blocked)
-      // Allow users to manage their own subcollections.
+      // Subcollections (likedPosts, savedPosts, blocked, etc.)
       match /{subcollection}/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
 
-    // Posts Collection
-    // 1. Read: Any authenticated user can read posts.
-    // 2. Create: An authenticated user can create a post if the post's userId matches their UID.
-    // 3. Update: A user can only update their own posts.
-    // 4. Delete: A user can only delete their own posts.
+    // ---------------- POSTS ----------------
     match /posts/{postId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if request.auth != null && get(/databases/$(database)/documents/posts/$(postId)).data.userId == request.auth.uid;
 
-      // Comments Subcollection
-      // 1. Read: Any authenticated user can read comments.
-      // 2. Create: Any authenticated user can create a comment.
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if request.auth != null
+        && get(/databases/$(database)/documents/posts/$(postId)).data.userId == request.auth.uid;
+
+      // Comments subcollection
       match /comments/{commentId} {
         allow read, create: if request.auth != null;
-        allow update, delete: if false; // Simplification: prevent comment editing/deletion for now
+        allow update, delete: if false;
       }
     }
 
-    // Communities Collection
-    // 1. Read: Any authenticated user can read community info.
-    // 2. Create: Any authenticated user can create a new community.
-    // 3. Update: For now, only the creator can update the community info.
+    // ---------------- COMMUNITIES ----------------
     match /communities/{communityId} {
       allow read, create: if request.auth != null;
-      allow update: if request.auth != null && get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid;
-      allow delete: if false; // Prevent accidental deletion
-    }
-    
-    // Chats Collection
-    // 1. Read/Write: A user can only read or write to a chat if they are a participant.
-    match /chats/{chatId} {
-      allow read, write: if request.auth != null && request.auth.uid in resource.data.participantIds;
 
-      // Messages Subcollection within a Chat
-      // 1. Read: A user can read messages if they are part of the parent chat.
-      // 2. Create: A user can create a message if they are the sender and part of the chat.
+      allow update: if request.auth != null
+        && get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid;
+
+      allow delete: if false;
+    }
+
+    // ---------------- CHATS ----------------
+    match /chats/{chatId} {
+      // Assuming participantIds is an ARRAY
+      allow read, write: if request.auth != null
+        && request.auth.uid in resource.data.participantIds;
+
+      // Messages subcollection
       match /messages/{messageId} {
-        allow read: if request.auth != null && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds[request.auth.uid] == true;
-        allow create: if request.auth != null && request.resource.data.senderId == request.auth.uid && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds[request.auth.uid] == true;
-        allow update, delete: if false; // Prevent editing/deleting messages
+        allow read: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+
+        allow create: if request.auth != null
+          && request.resource.data.senderId == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+
+        allow update, delete: if false;
       }
     }
-    
-    // Notifications Collection
-    // A user can only read/write notifications intended for them.
+
+    // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      allow read, update: if request.auth != null && resource.data.recipientId == request.auth.uid;
-      allow create: if request.auth != null;
+      // Only recipient can read or update
+      allow read, update: if request.auth != null
+        && resource.data.recipientId == request.auth.uid;
+
+      // Create must target self
+      allow create: if request.auth != null
+        && request.resource.data.recipientId == request.auth.uid;
     }
   }
 }
-
-    

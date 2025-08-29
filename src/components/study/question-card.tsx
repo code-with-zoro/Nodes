@@ -48,8 +48,8 @@ const QuestionCardComponent = ({ question }: QuestionCardProps) => {
       id: `comment-${question.id}-${Date.now()}`,
       postId: question.id,
       userId: currentUser.id,
-      userName: currentUser.name || currentUser.displayName || "User",
-      userAvatarUrl: currentUser.avatarUrl || currentUser.photoURL || `https://picsum.photos/seed/${currentUser.id}/40/40`,
+      userName: currentUser.name || "User",
+      userAvatarUrl: currentUser.avatarUrl || `https://picsum.photos/seed/${currentUser.id}/40/40`,
       content: commentText,
       timestamp: new Date().toISOString(),
     };

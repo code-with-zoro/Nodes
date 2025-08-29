@@ -24,16 +24,8 @@ type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const usersRef = collection(db, 'users');
-  const queryConstraints: QueryConstraint[] = [];
-
-  if (filters.domain) {
-    queryConstraints.push(where("domain", "==", filters.domain));
-  }
-
-  // Correctly construct the query based on the number of constraints.
-  const finalQuery = queryConstraints.length > 0
-    ? query(usersRef, ...queryConstraints)
-    : query(usersRef);
+  // Base query to fetch all users. Filtering will happen on the client.
+  const finalQuery = query(usersRef);
 
   try {
     const querySnapshot = await getDocs(finalQuery);
@@ -42,10 +34,15 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
     
-    // Client-side filtering for search term, self, blocked users, and radius.
-    // This is more flexible and avoids complex/costly queries for this app's scale.
+    // Client-side filtering for all conditions
     let filteredUsers = fetchedUsers;
 
+    // Filter by domain
+    if (filters.domain) {
+      filteredUsers = filteredUsers.filter(user => user.domain === filters.domain);
+    }
+    
+    // Filter by search term
     if (filters.searchTerm) {
       const searchTermLower = filters.searchTerm.toLowerCase();
       filteredUsers = filteredUsers.filter(user => 
@@ -54,25 +51,24 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       );
     }
     
+    // Filter out the current user
     if (currentUserId) {
       filteredUsers = filteredUsers.filter(u => u.id !== currentUserId);
     }
     
+    // Filter out blocked users
     if (blockedUserIds && blockedUserIds.length > 0) {
       filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
     }
 
+    // Filter by radius (placeholder logic)
     if (filters.radius) {
-      // This is a placeholder for a real geo-query. In a production app,
-      // you'd use a service like Geofire or calculate geohashes.
-      // For this prototype, we filter based on the user's own preference setting.
       filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
     }
 
     return filteredUsers;
   } catch (error) {
     console.error("Error fetching users from Firestore:", error);
-    // If there's an error (e.g., missing index for a complex query), return empty to avoid crashing.
     return [];
   }
 }
@@ -367,4 +363,6 @@ function ContentCardSkeleton() {
 
 
     
+    
+
     

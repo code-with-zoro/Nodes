@@ -170,6 +170,7 @@ export default function CommunityPage() {
 
         toast({ title: 'Success', description: `Welcome to ${community.name}!` });
         setCommunity(prev => prev ? { ...prev, memberCount: prev.memberCount + 1 } : null);
+        setMembershipStatus('member');
 
       } else { // private
         await writeBatch(db).set(doc(collection(db, 'notifications')), {
@@ -233,7 +234,7 @@ export default function CommunityPage() {
   }, [communityId, toast]);
 
   const renderActionButtons = () => {
-    if (!currentUser) return <Button disabled><LogIn className="mr-2"/> Sign in to join</Button>;
+    if (!currentUser) return <Button disabled><LogIn className="mr-2 h-4 w-4"/> Sign in to join</Button>;
     
     if (currentUser.id === community?.creatorId) {
         return (
@@ -290,11 +291,11 @@ export default function CommunityPage() {
 
     switch (membershipStatus) {
         case 'member':
-            return <Button variant="destructive" onClick={handleLeave} disabled={isActionLoading}><LogOut className="mr-2"/> Leave Community</Button>;
+            return <Button variant="destructive" onClick={handleLeave} disabled={isActionLoading}><LogOut className="mr-2 h-4 w-4"/> Leave Community</Button>;
         case 'pending':
-            return <Button disabled><Check className="mr-2"/> Request Pending</Button>;
+            return <Button disabled><Check className="mr-2 h-4 w-4"/> Request Pending</Button>;
         case 'not_member':
-            return <Button onClick={handleJoin} disabled={isActionLoading}><UserPlus className="mr-2"/> {community?.privacy === 'public' ? 'Join Community' : 'Request to Join'}</Button>;
+            return <Button onClick={handleJoin} disabled={isActionLoading}><UserPlus className="mr-2 h-4 w-4"/> {community?.privacy === 'public' ? 'Join Community' : 'Request to Join'}</Button>;
     }
   }
 
@@ -410,5 +411,3 @@ function PostCardSkeleton() {
       </div>
     )
   }
-
-    

@@ -30,17 +30,10 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     queryConstraints.push(where("domain", "==", filters.domain));
   }
 
-  // Future-proofing for more potential where clauses.
-  // const finalQuery = queryConstraints.length > 0 
-  //   ? query(usersRef, ...queryConstraints) 
-  //   : query(usersRef);
-
-  // If there's only one condition, we don't need `and`.
-  const finalQuery = queryConstraints.length === 1
-    ? query(usersRef, queryConstraints[0])
-    : queryConstraints.length > 1
-      ? query(usersRef, and(...queryConstraints))
-      : query(usersRef);
+  // Correctly construct the query based on the number of constraints.
+  const finalQuery = queryConstraints.length > 0
+    ? query(usersRef, and(...queryConstraints))
+    : query(usersRef);
 
   try {
     const querySnapshot = await getDocs(finalQuery);
@@ -57,7 +50,7 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       const searchTermLower = filters.searchTerm.toLowerCase();
       filteredUsers = filteredUsers.filter(user => 
         user.name.toLowerCase().includes(searchTermLower) ||
-        user.interests.some(interest => interest.toLowerCase().includes(searchTermLower))
+        (user.interests && user.interests.some(interest => interest.toLowerCase().includes(searchTermLower)))
       );
     }
     
@@ -371,3 +364,6 @@ function ContentCardSkeleton() {
     
 
 
+
+
+    

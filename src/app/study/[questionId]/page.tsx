@@ -46,6 +46,32 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
     setCode(question.starterCode || '');
   }, [question.id, question.starterCode]);
 
+  useEffect(() => {
+    if (!isCodeQuestion) return;
+
+    switch (selectedLanguage) {
+      case 'python':
+        setCode(question.starterCode && question.starterCode.includes('def ') ? question.starterCode : `def solve():\n  # Your Python code here\n  pass`);
+        break;
+      case 'java':
+        setCode(question.starterCode && question.starterCode.includes('class Solution') ? question.starterCode : `public class Solution {\n  public static void main(String[] args) {\n    // Your Java code here\n  }\n}`);
+        break;
+      case 'cpp':
+        setCode(question.starterCode && question.starterCode.includes('#include') ? question.starterCode : `#include <iostream>\n\nint main() {\n  // Your C++ code here\n  return 0;\n}`);
+        break;
+      case 'html':
+        setCode(question.starterCode && question.starterCode.includes('<!DOCTYPE html>') ? question.starterCode : `<!DOCTYPE html>\n<html>\n<head>\n  <title>Solution</title>\n</head>\n<body>\n  <!-- Your HTML here -->\n</body>\n</html>`);
+        break;
+      case 'css':
+        setCode(question.starterCode && question.starterCode.includes('body {') ? question.starterCode : `/* Your CSS styles here */\nbody {\n  \n}`);
+        break;
+      case 'javascript':
+      default:
+        setCode(question.starterCode || `function solve() {\n  // Your JavaScript code here\n}`);
+        break;
+    }
+  }, [selectedLanguage, question.starterCode, isCodeQuestion]);
+
   const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) return;
     setIsSubmittingComment(true);

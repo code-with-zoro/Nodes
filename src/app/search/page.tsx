@@ -87,10 +87,12 @@ async function getFilteredCommunities(searchTerm?: string): Promise<Community[]>
     let communities: Community[] = [];
     querySnapshot.forEach(doc => {
       const data = doc.data();
+      const createdAt = data.createdAt;
       communities.push({
         id: doc.id,
         ...data,
-        createdAt: (data.createdAt as Timestamp)?.toDate() || new Date()
+        // Correctly handle Firestore Timestamp object
+        createdAt: createdAt && typeof createdAt.toDate === 'function' ? createdAt.toDate() : new Date()
       } as Community);
     });
 

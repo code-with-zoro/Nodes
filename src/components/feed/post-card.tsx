@@ -80,15 +80,18 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         }
     });
 
-    if (initialPost.communityId) {
+    if (initialPost.communityId && currentUser) { // <-- FIX: Check for currentUser
       getDoc(doc(db, 'communities', initialPost.communityId)).then(docSnap => {
         if(docSnap.exists()){
             setCommunityDetails({ id: docSnap.id, ...docSnap.data() } as Community);
         }
-    });
+      }).catch(error => {
+        // This catch block can help debug silent failures if needed.
+        console.error("Error fetching community details in PostCard:", error);
+      });
     }
 
-  }, [initialPost]);
+  }, [initialPost, currentUser]); // <-- FIX: Add currentUser to dependency array
 
 
   useEffect(() => {
@@ -312,7 +315,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
                     <>
                       <span className="text-sm text-muted-foreground">&middot;</span>
                       <div className="text-xs font-medium text-muted-foreground">
-                        <Link href={`/community/${communityDetails.id}`} className="hover:underline text-primary">{communityDetails.name}</Link>
+                        Posted in <Link href={`/community/${communityDetails.id}`} className="hover:underline text-primary">{communityDetails.name}</Link>
                       </div>
                     </>
                   )}

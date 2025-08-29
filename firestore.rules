@@ -9,7 +9,7 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == userId;
       allow delete: if false;
 
-      // Subcollections (like likedPosts, savedPosts, blocked, connections)
+      // Subcollections (like friends, logs, etc.)
       match /{subcollection}/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
@@ -87,14 +87,14 @@ service cloud.firestore {
       allow read: if request.auth != null
         && resource.data.recipientId == request.auth.uid;
 
+      // Allow either the recipient OR the original actor to update/delete a notification
       allow update, delete: if request.auth != null
-        && resource.data.recipientId == request.auth.uid;
+        && (resource.data.recipientId == request.auth.uid || resource.data.actor.id == request.auth.uid);
 
-      // Allow if the creator is the actor (e.g., sending a request)
-      // OR if the creator is the recipient (e.g., handling a request for them)
-      allow create: if request.auth != null &&
-                      (request.resource.data.actor.id == request.auth.uid ||
-                       request.resource.data.recipientId == request.auth.uid);
+      // A user can create a notification if they are the actor or the recipient
+      allow create: if request.auth != null
+        && (request.resource.data.recipientId == request.auth.uid 
+            || request.resource.data.actor.id == request.auth.uid);
     }
   }
 }

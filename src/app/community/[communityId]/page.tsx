@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { PostCard } from '@/components/feed/post-card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 import { Users, Hash, Rss, ArrowLeft, Globe, Lock, LogIn, UserPlus, Settings, Check, LogOut } from 'lucide-react';
 import Link from 'next/link';
 
@@ -329,3 +330,5 @@ function PostCardSkeleton() {
       </div>
     )
   }
+
+    

@@ -16,7 +16,7 @@ import { CommunityCard } from '@/components/community/community-card';
 import { MeetupCard } from '@/components/meetup/meetup-card';
 import { db } from '@/lib/firebase/client';
 import { collection, getDocs, query, where, documentId, startAt, endAt, orderBy, or, and, QueryConstraint, Timestamp } from "firebase/firestore";
-import { mockMeetups } from '@/lib/mock-data';
+import { addMockMeetup, mockMeetups } from '@/lib/mock-data';
 
 
 type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
@@ -106,10 +106,18 @@ async function getFilteredCommunities(searchTerm?: string): Promise<Community[]>
   }
 }
 
-async function getFilteredMeetups(userRadiusPreference?: number): Promise<Meetup[]> {
+async function getFilteredMeetups(searchTerm?: string): Promise<Meetup[]> {
   return new Promise((resolve) => {
+    let filteredMeetups = [...mockMeetups];
+    if (searchTerm) {
+      const lowercasedTerm = searchTerm.toLowerCase();
+      filteredMeetups = filteredMeetups.filter(m => 
+        m.name.toLowerCase().includes(lowercasedTerm) ||
+        m.tags.some(tag => tag.toLowerCase().includes(lowercasedTerm))
+      );
+    }
     setTimeout(() => {
-      resolve(mockMeetups);
+      resolve(filteredMeetups);
     }, 200);
   });
 }
@@ -146,13 +154,12 @@ export default function SearchPage() {
     setIsLoadingCommunities(false);
   }, []);
 
-  const fetchMeetupsData = useCallback(async () => {
+  const fetchMeetupsData = useCallback(async (filtersToUse: DiscoverFiltersValues) => {
     setIsLoadingMeetups(true);
-    const userRadius = currentUser?.radiusPreference;
-    const fetchedMeetups = await getFilteredMeetups(userRadius);
+    const fetchedMeetups = await getFilteredMeetups(filtersToUse.searchTerm);
     setMeetups(fetchedMeetups);
     setIsLoadingMeetups(false);
-  }, [currentUser?.radiusPreference]);
+  }, []);
 
 
   useEffect(() => {
@@ -161,17 +168,20 @@ export default function SearchPage() {
     } else if (activeTab === "communities") {
       fetchCommunitiesData(filters);
     } else if (activeTab === "meetups") {
-      fetchMeetupsData();
+      fetchMeetupsData(filters);
     }
   }, [activeTab, filters, fetchUsers, fetchCommunitiesData, fetchMeetupsData]); 
 
   const handleFilterChange = useCallback((newFilters: DiscoverFiltersValues) => {
-    setFilters(newFilters);
+    setFilters(prev => {
+        // Prevent re-render if filters haven't actually changed
+        return JSON.stringify(prev) === JSON.stringify(newFilters) ? prev : newFilters;
+    });
   }, []);
   
   useEffect(() => {
     const handleMeetupsUpdate = () => {
-        if(activeTab === "meetups") fetchMeetupsData();
+        if(activeTab === "meetups") fetchMeetupsData(filters);
     }
 
     window.addEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
@@ -179,7 +189,7 @@ export default function SearchPage() {
     return () => {
       window.removeEventListener('mockMeetupsUpdated', handleMeetupsUpdate);
     };
-  }, [activeTab, fetchMeetupsData]);
+  }, [activeTab, filters, fetchMeetupsData]);
 
 
   return (
@@ -341,3 +351,5 @@ function ContentCardSkeleton() {
     </Card>
   );
 }
+
+    

@@ -10,8 +10,9 @@ import { Slider } from "@/components/ui/slider";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Filter, RotateCcw, Search } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { useDebounce } from 'usehooks-ts';
 
 
 export const discoverFiltersSchema = z.object({
@@ -45,33 +46,24 @@ export function DiscoverFilters({
   });
 
   const watchedValues = form.watch();
+  const debouncedFilters = useDebounce<DiscoverFiltersValues>(watchedValues, 500);
 
   useEffect(() => {
-    const handler = setTimeout(() => {
-      onFilterChange(watchedValues);
-    }, 500);
+    onFilterChange(debouncedFilters);
+  }, [debouncedFilters, onFilterChange]);
 
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [watchedValues, onFilterChange]);
-
-
-  const onSubmit = (values: DiscoverFiltersValues) => {
-    onFilterChange(values);
-  };
 
   const handleReset = () => {
     const defaultVals = { searchTerm: "", domain: "", radius: 10 };
     form.reset(defaultVals);
-    onFilterChange(defaultVals);
+    // onFilterChange will be called by the useEffect hook due to debouncedFilters change
   }
 
   return (
     <Card className="mb-8 shadow-sm">
       <CardContent className="p-4">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
             <FormField
               control={form.control}
               name="searchTerm"
@@ -138,10 +130,6 @@ export function DiscoverFilters({
               <Button type="button" variant="ghost" onClick={handleReset} size="sm">
                 <RotateCcw className="mr-2 h-4 w-4" /> Reset
               </Button>
-              {/* The submit button is less critical when filters apply on change */}
-              {/* <Button type="submit" size="sm">
-                <Filter className="mr-2 h-4 w-4" /> Apply Filters
-              </Button> */}
             </div>
           </form>
         </Form>
@@ -149,3 +137,5 @@ export function DiscoverFilters({
     </Card>
   );
 }
+
+    

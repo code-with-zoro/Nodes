@@ -30,22 +30,9 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     queryConstraints.push(where("domain", "==", filters.domain));
   }
 
-  // Firestore doesn't support case-insensitive 'contains' queries directly.
-  // A common workaround is to query for a range, which works for "starts-with" searches.
-  if (filters.searchTerm) {
-    const searchTerm = filters.searchTerm;
-    queryConstraints.push(orderBy("name"));
-    queryConstraints.push(startAt(searchTerm));
-    queryConstraints.push(endAt(searchTerm + '\uf8ff'));
-  }
-  
-  let usersQuery;
-  if(queryConstraints.length > 0) {
-      usersQuery = query(usersRef, and(...queryConstraints));
-  } else {
-      usersQuery = query(usersRef);
-  }
-
+  // The query is now simpler, only filtering by domain if provided.
+  // Search term filtering will happen on the client-side.
+  const usersQuery = query(usersRef, ...queryConstraints);
 
   try {
     const querySnapshot = await getDocs(usersQuery);
@@ -54,7 +41,7 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
     
-    // Client-side filtering for things Firestore can't do easily in one query
+    // Client-side filtering for search term and other conditions
     if (filters.searchTerm) {
       const searchTermLower = filters.searchTerm.toLowerCase();
       fetchedUsers = fetchedUsers.filter(user => 

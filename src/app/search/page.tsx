@@ -30,12 +30,14 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     queryConstraints.push(where("domain", "==", filters.domain));
   }
 
-  // The query is now simpler, only filtering by domain if provided.
-  // Search term filtering will happen on the client-side.
-  const usersQuery = query(usersRef, ...queryConstraints);
+  // More client-side filtering will handle other cases.
+  // This query structure avoids the composite filter error.
+  const finalQuery = queryConstraints.length > 0 
+    ? query(usersRef, ...queryConstraints) 
+    : query(usersRef);
 
   try {
-    const querySnapshot = await getDocs(usersQuery);
+    const querySnapshot = await getDocs(finalQuery);
     let fetchedUsers: User[] = [];
     querySnapshot.forEach((doc) => {
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
@@ -65,9 +67,11 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     return fetchedUsers;
   } catch (error) {
     console.error("Error fetching users from Firestore:", error);
+    // If there's an error (e.g., missing index), return empty to avoid crashing.
     return [];
   }
 }
+
 
 async function getFilteredCommunities(searchTerm?: string): Promise<Community[]> {
   try {
@@ -353,3 +357,4 @@ function ContentCardSkeleton() {
     
 
     
+

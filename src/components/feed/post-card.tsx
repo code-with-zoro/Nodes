@@ -258,23 +258,10 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         <CardHeader className="flex flex-row items-center gap-3 p-4">
           <Popover>
             <PopoverTrigger asChild>
-              <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity">
-                <Avatar className="h-10 w-10" data-ai-hint="profile avatar">
-                  <AvatarImage src={authorDetails?.avatarUrl} alt={authorDetails?.name} />
-                  <AvatarFallback>{getInitials(authorDetails?.name || '')}</AvatarFallback>
-                </Avatar>
-                <div>
-                  {communityDetails && (
-                    <div className="text-xs text-muted-foreground font-medium">
-                      Posted in <Link href={`/community/${communityDetails.id}`} className="hover:underline text-primary">{communityDetails.name}</Link>
-                    </div>
-                  )}
-                  <div className="font-semibold text-sm">{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
-                  </div>
-                </div>
-              </div>
+              <Avatar className="h-10 w-10 cursor-pointer" data-ai-hint="profile avatar">
+                <AvatarImage src={authorDetails?.avatarUrl} alt={authorDetails?.name} />
+                <AvatarFallback>{getInitials(authorDetails?.name || '')}</AvatarFallback>
+              </Avatar>
             </PopoverTrigger>
             <PopoverContent className="w-80 z-50">
               {authorDetails ? (
@@ -316,6 +303,24 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
               )}
             </PopoverContent>
           </Popover>
+          <div className="grid gap-0.5">
+              <div className="flex items-center gap-2">
+                  <div className="font-semibold text-sm hover:underline">
+                      <Link href={`/user/${initialPost.userId}`}>{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</Link>
+                  </div>
+                  {communityDetails && (
+                    <>
+                      <span className="text-sm text-muted-foreground">&middot;</span>
+                      <div className="text-xs font-medium text-muted-foreground">
+                        <Link href={`/community/${communityDetails.id}`} className="hover:underline text-primary">{communityDetails.name}</Link>
+                      </div>
+                    </>
+                  )}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}
+              </div>
+          </div>
         </CardHeader>
         <CardContent className="p-4 pt-0">
           {initialPost.postType === 'idea' && initialPost.title && (

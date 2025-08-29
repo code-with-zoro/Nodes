@@ -3,15 +3,18 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { User } from '@/types';
+import type { User, Notification } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users2, Lightbulb, Search, UserPlus } from 'lucide-react'; // Added UserPlus
+import { Users2, Lightbulb, Search, UserPlus, Mail, AlertTriangle } from 'lucide-react';
 import { ConnectedUserCard } from '@/components/connections/connected-user-card';
+import { IncomingRequestCard } from '@/components/connections/incoming-request-card';
+import { PendingRequestCard } from '@/components/connections/pending-request-card';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { db } from '@/lib/firebase/client';
-import { collection, doc, getDocs, getDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, query, where, writeBatch, deleteDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 
 async function getConnections(userId: string): Promise<User[]> {
@@ -26,71 +29,113 @@ async function getConnections(userId: string): Promise<User[]> {
   const friendPromises = friendIds.map(id => getDoc(doc(db, 'users', id)));
   const friendDocs = await Promise.all(friendPromises);
 
-  const friendsDetails = friendDocs
+  return friendDocs
     .filter(docSnap => docSnap.exists())
     .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as User));
-  
-  return friendsDetails;
+}
+
+async function getIncomingRequests(userId: string): Promise<Notification[]> {
+    const notificationsRef = collection(db, 'notifications');
+    const q = query(
+        notificationsRef,
+        where('recipientId', '==', userId),
+        where('type', '==', 'connection_request'),
+        where('status', '==', 'pending')
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+}
+
+async function getPendingRequests(userId: string): Promise<Notification[]> {
+    const notificationsRef = collection(db, 'notifications');
+    const q = query(
+        notificationsRef,
+        where('actor.id', '==', userId),
+        where('type', '==', 'connection_request'),
+        where('status', '==', 'pending')
+    );
+    const snapshot = await getDocs(q);
+    
+    const requests = await Promise.all(snapshot.docs.map(async (d) => {
+        const data = d.data() as Notification;
+        const userDoc = await getDoc(doc(db, 'users', data.recipientId));
+        if (userDoc.exists()) {
+           data.actor = userDoc.data() as any; // a bit of a hack, actor becomes recipient
+        }
+        return { id: d.id, ...data };
+    }));
+    return requests as Notification[];
 }
 
 
 export default function ConnectionsPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
+  const { toast } = useToast();
+  
   const [connectedFriends, setConnectedFriends] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [showLoadingUI, setShowLoadingUI] = useState(false);
+  const [incomingRequests, setIncomingRequests] = useState<Notification[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<Notification[]>([]);
 
-  const fetchConnections = useCallback(async () => {
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchData = useCallback(async () => {
     if (!currentUser) return;
     setIsLoading(true);
     try {
-        const friends = await getConnections(currentUser.id);
+        const [friends, incoming, pending] = await Promise.all([
+            getConnections(currentUser.id),
+            getIncomingRequests(currentUser.id),
+            getPendingRequests(currentUser.id)
+        ]);
         setConnectedFriends(friends);
+        setIncomingRequests(incoming);
+        setPendingRequests(pending);
     } catch (e) {
-        console.error("Failed to fetch connections:", e);
+        console.error("Failed to fetch connection data:", e);
+        toast({ title: 'Error', description: 'Could not load your connections data.', variant: 'destructive'});
     } finally {
         setIsLoading(false);
     }
-  }, [currentUser]);
+  }, [currentUser, toast]);
 
   useEffect(() => {
-    if (authLoading) {
-      return;
-    }
-    if (currentUser) {
-      fetchConnections();
-    } else {
+    if (!authLoading && currentUser) {
+      fetchData();
+    } else if (!authLoading && !currentUser) {
       setIsLoading(false);
-      setConnectedFriends([]);
     }
-  }, [currentUser, authLoading, fetchConnections]);
+  }, [currentUser, authLoading, fetchData]);
 
+  const handleUpdateRequest = (requestId: string, type: 'incoming' | 'pending') => {
+      if(type === 'incoming') {
+        setIncomingRequests(prev => prev.filter(req => req.id !== requestId));
+      } else {
+        setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      }
+      fetchData(); // Re-fetch all data to ensure consistency
+  };
 
-  useEffect(() => {
-    if (isLoading) {
-      const timer = setTimeout(() => {
-        if (isLoading) { // Check again in case loading finished quickly
-            setShowLoadingUI(true);
-        }
-      }, 300); // 300ms delay
-      return () => clearTimeout(timer);
-    } else {
-      setShowLoadingUI(false);
-    }
-  }, [isLoading]);
-
-
-  if (showLoadingUI) {
+  if (isLoading) {
     return (
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-10 w-40" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(3)].map((_, i) => (
-            <CardSkeleton key={i} />
-          ))}
+        <div className="space-y-8">
+            <div>
+                <Skeleton className="h-8 w-1/3 mb-4" />
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <CardSkeleton />
+                </div>
+            </div>
+             <div>
+                <Skeleton className="h-8 w-1/3 mb-4" />
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <CardSkeleton />
+                    <CardSkeleton />
+                </div>
+            </div>
         </div>
       </div>
     );
@@ -108,13 +153,14 @@ export default function ConnectionsPage() {
      );
   }
 
+  const hasAnyConnections = connectedFriends.length > 0 || incomingRequests.length > 0 || pendingRequests.length > 0;
 
   return (
     <div className="max-w-4xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
         <h1 className="text-3xl font-bold text-foreground flex items-center">
           <Users2 className="w-8 h-8 mr-2 text-primary" />
-          My Connections
+          My Network
         </h1>
         <Link href="/connections/suggest" passHref>
           <Button variant="outline" className="w-full sm:w-auto shadow-sm">
@@ -123,35 +169,67 @@ export default function ConnectionsPage() {
         </Link>
       </div>
 
-      {connectedFriends.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {connectedFriends.map(friend => (
-            <ConnectedUserCard key={friend.id} user={friend} />
-          ))}
-        </div>
-      ) : (
-        <Card className="shadow-md border-dashed border-muted-foreground/30">
-          <CardContent className="p-10 text-center flex flex-col items-center">
-            <UserPlus className="mx-auto h-20 w-20 text-muted-foreground/70 mb-6" />
-            <h3 className="text-2xl font-semibold mb-2 text-foreground">Find Your Peers</h3>
-            <p className="text-muted-foreground mb-8 max-w-md">
-              You haven&apos;t connected with anyone yet. Expand your network by searching for students or getting AI-powered suggestions.
-            </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-4">
-                <Button size="lg" asChild>
-                    <Link href="/search">
-                        <Search className="mr-2 h-5 w-5" /> Search Students
-                    </Link>
-                </Button>
-                <Button variant="secondary" size="lg" asChild>
-                    <Link href="/connections/suggest">
-                        <Lightbulb className="mr-2 h-5 w-5" /> AI Suggestions
-                    </Link>
-                </Button>
+        {hasAnyConnections ? (
+            <div className="space-y-12">
+                {incomingRequests.length > 0 && (
+                <section>
+                    <h2 className="text-2xl font-semibold mb-4 flex items-center">
+                        <Mail className="w-6 h-6 mr-3 text-accent" />
+                        Incoming Requests ({incomingRequests.length})
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {incomingRequests.map(req => (
+                        <IncomingRequestCard key={req.id} request={req} onUpdate={handleUpdateRequest} />
+                    ))}
+                    </div>
+                </section>
+                )}
+
+                {pendingRequests.length > 0 && (
+                <section>
+                    <h2 className="text-2xl font-semibold mb-4">Pending Requests ({pendingRequests.length})</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {pendingRequests.map(req => (
+                        <PendingRequestCard key={req.id} request={req} onUpdate={handleUpdateRequest} />
+                    ))}
+                    </div>
+                </section>
+                )}
+
+                {connectedFriends.length > 0 && (
+                <section>
+                    <h2 className="text-2xl font-semibold mb-4">My Connections ({connectedFriends.length})</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {connectedFriends.map(friend => (
+                        <ConnectedUserCard key={friend.id} user={friend} />
+                    ))}
+                    </div>
+                </section>
+                )}
             </div>
-          </CardContent>
-        </Card>
-      )}
+        ) : (
+            <Card className="shadow-md border-dashed border-muted-foreground/30">
+            <CardContent className="p-10 text-center flex flex-col items-center">
+                <UserPlus className="mx-auto h-20 w-20 text-muted-foreground/70 mb-6" />
+                <h3 className="text-2xl font-semibold mb-2 text-foreground">Find Your Peers</h3>
+                <p className="text-muted-foreground mb-8 max-w-md">
+                You haven&apos;t connected with anyone yet. Expand your network by searching for students or getting AI-powered suggestions.
+                </p>
+                <div className="flex flex-col sm:flex-row justify-center gap-4">
+                    <Button size="lg" asChild>
+                        <Link href="/search">
+                            <Search className="mr-2 h-5 w-5" /> Search Students
+                        </Link>
+                    </Button>
+                    <Button variant="secondary" size="lg" asChild>
+                        <Link href="/connections/suggest">
+                            <Lightbulb className="mr-2 h-5 w-5" /> AI Suggestions
+                        </Link>
+                    </Button>
+                </div>
+            </CardContent>
+            </Card>
+        )}
     </div>
   );
 }

@@ -101,19 +101,39 @@ export default function StudyPage() {
           <BookOpen className="w-8 h-8 mr-3 text-primary" />
           Study Hub
         </h1>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-                <Button variant="outline" size="icon" className="shadow-sm" onClick={() => setIsLeaderboardOpen(true)}>
-                    <Trophy className="w-5 h-5 text-amber-500" />
-                    <span className="sr-only">View Leaderboard</span>
-                </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>View Leaderboard</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <div className="flex items-center gap-2">
+            {availableDomains.length > 0 && (
+            <Select
+                value={selectedDomain || ALL_DOMAINS_OPTION}
+                onValueChange={handleDomainChange}
+                disabled={isLoading}
+            >
+                <SelectTrigger className="w-full sm:w-[180px] shadow-sm text-base md:text-sm">
+                <SelectValue placeholder="Select a domain..." />
+                </SelectTrigger>
+                <SelectContent>
+                {availableDomains.map(domain => (
+                    <SelectItem key={domain} value={domain}>
+                    {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
+                    </SelectItem>
+                ))}
+                </SelectContent>
+            </Select>
+            )}
+            <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button variant="outline" size="icon" className="shadow-sm" onClick={() => setIsLeaderboardOpen(true)}>
+                        <Trophy className="w-5 h-5 text-amber-500" />
+                        <span className="sr-only">View Leaderboard</span>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                <p>View Leaderboard</p>
+                </TooltipContent>
+            </Tooltip>
+            </TooltipProvider>
+        </div>
       </div>
 
       <Card className="shadow-md">
@@ -127,27 +147,6 @@ export default function StudyPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="p-4">
-            <div className="flex justify-end mb-4">
-            {availableDomains.length > 0 && (
-            <Select
-                value={selectedDomain || ALL_DOMAINS_OPTION}
-                onValueChange={handleDomainChange}
-                disabled={isLoading}
-            >
-                <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
-                <SelectValue placeholder="Select a domain..." />
-                </SelectTrigger>
-                <SelectContent>
-                {availableDomains.map(domain => (
-                    <SelectItem key={domain} value={domain}>
-                    {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
-                    </SelectItem>
-                ))}
-                </SelectContent>
-            </Select>
-            )}
-            </div>
-
             {!currentUser && !authLoading && (
             <Alert variant="default" className="mb-4 bg-secondary/50 border-primary/30">
                 <AlertTriangle className="h-4 w-4 text-primary" />

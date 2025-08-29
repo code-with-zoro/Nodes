@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Users, Hash, Rss, ArrowLeft, Globe, Lock, LogIn, UserPlus, Settings, Check, LogOut } from 'lucide-react';
 import Link from 'next/link';
+import { EditCommunityForm } from '@/components/community/edit-community-form';
 
 async function getCommunityDetails(communityId: string): Promise<Community | null> {
   const docRef = doc(db, 'communities', communityId);
@@ -37,7 +38,7 @@ async function getCommunityDetails(communityId: string): Promise<Community | nul
     return {
       id: docSnap.id,
       ...data,
-      createdAt: (data.createdAt as any)?.toDate() || new Date(),
+      createdAt: (data.createdAt as any)?.toDate ? (data.createdAt as any).toDate() : new Date(),
     } as Community;
   }
   return null;
@@ -60,7 +61,7 @@ async function getCommunityPosts(communityId: string, blockedUserIds: string[]):
       posts.push({
         id: doc.id,
         ...data,
-        timestamp: (data.timestamp as any)?.toDate().toISOString() || new Date().toISOString()
+        timestamp: (data.timestamp as any)?.toDate ? (data.timestamp as any).toDate().toISOString() : new Date().toISOString()
       } as Post);
     }
   });
@@ -80,6 +81,7 @@ export default function CommunityPage() {
   const [membershipStatus, setMembershipStatus] = useState<'member' | 'pending' | 'not_member'>('not_member');
   const [isLoading, setIsLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -203,10 +205,30 @@ export default function CommunityPage() {
     }
     setIsActionLoading(false);
   }
+  
+  const handleUpdateCommunity = (updatedCommunity: Partial<Community>) => {
+    setCommunity(prev => prev ? { ...prev, ...updatedCommunity } : null);
+  }
 
   const renderActionButtons = () => {
     if (!currentUser) return <Button disabled><LogIn className="mr-2"/> Sign in to join</Button>;
-    if (currentUser.id === community?.creatorId) return <Button variant="outline"><Settings className="mr-2"/> Community Settings</Button>;
+    if (currentUser.id === community?.creatorId) {
+        return (
+            <>
+                <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
+                    <Settings className="mr-2"/> Community Settings
+                </Button>
+                {community && (
+                    <EditCommunityForm 
+                        community={community} 
+                        isOpen={isSettingsOpen} 
+                        onOpenChange={setIsSettingsOpen}
+                        onCommunityUpdate={handleUpdateCommunity}
+                    />
+                )}
+            </>
+        )
+    }
 
     switch (membershipStatus) {
         case 'member':
@@ -282,7 +304,7 @@ export default function CommunityPage() {
             <h3 className="text-xl font-semibold text-foreground">No posts yet!</h3>
             <p>Be the first to share something in the community.</p>
             {membershipStatus === 'member' && (
-                <Button asChild className="mt-4"><Link href="/create-post">Create Post</Link></Button>
+                <Button asChild className="mt-4"><Link href={`/create-post?communityId=${community.id}`}>Create Post</Link></Button>
             )}
           </Card>
         )}
@@ -330,5 +352,3 @@ function PostCardSkeleton() {
       </div>
     )
   }
-
-    

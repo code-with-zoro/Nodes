@@ -13,9 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Send, PenSquare, Lightbulb, Image as ImageIcon } from "lucide-react";
 import type { Post, PostType } from "@/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { db, storage } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -29,6 +29,7 @@ const createPostSchema = z.object({
   ideaTitle: z.string().max(100).optional(),
   ideaDescription: z.string().max(1000).optional(),
   photo: fileSchema.optional(),
+  communityId: z.string().optional(),
 }).superRefine((data, ctx) => {
   switch (data.postType) {
     case "thought":
@@ -58,7 +59,10 @@ export function CreatePostForm() {
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<PostType>("thought");
+
+  const communityId = searchParams.get('communityId');
 
   const form = useForm<CreatePostFormValues>({
     resolver: zodResolver(createPostSchema),
@@ -68,8 +72,13 @@ export function CreatePostForm() {
       ideaTitle: "",
       ideaDescription: "",
       photo: undefined,
+      communityId: communityId || undefined,
     },
   });
+
+  useEffect(() => {
+    form.setValue('communityId', communityId || undefined);
+  }, [communityId, form]);
 
   const onSubmit = async (values: CreatePostFormValues) => {
     if (!currentUser) {
@@ -82,7 +91,7 @@ export function CreatePostForm() {
     }
 
     try {
-      const postData: Omit<Post, 'id'> = {
+      const postData: Partial<Post> = {
         userId: currentUser.id,
         authorName: currentUser.name || "Anonymous User",
         authorAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
@@ -90,8 +99,12 @@ export function CreatePostForm() {
         postType: values.postType,
         likesCount: 0,
         commentsCount: 0,
-        timestamp: serverTimestamp() as any,
+        timestamp: serverTimestamp(),
       };
+
+      if (values.communityId) {
+        postData.communityId = values.communityId;
+      }
 
       if (values.postType === "photo" && values.photo && values.photo.length > 0) {
         const file = values.photo[0];
@@ -113,7 +126,7 @@ export function CreatePostForm() {
         variant: "default",
       });
 
-      router.push('/');
+      router.push(values.communityId ? `/community/${values.communityId}` : '/');
     } catch (error) {
         console.error("Error creating post:", error);
         toast({ title: "Error", description: "Failed to create post. Please try again.", variant: "destructive" });
@@ -131,6 +144,7 @@ export function CreatePostForm() {
         ideaTitle: "",
         ideaDescription: "",
         photo: undefined,
+        communityId: communityId || undefined,
     });
     const fileInput = document.getElementById('photo-input') as HTMLInputElement | null;
     if (fileInput) fileInput.value = '';

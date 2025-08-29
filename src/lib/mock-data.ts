@@ -93,7 +93,7 @@ export function addMockMeetup(newMeetup: Meetup) {
 }
 
 
-export const mockStudyQuestions: StudyQuestion[] = [
+export let mockStudyQuestions: StudyQuestion[] = [
   {
     id: 'dsa-q1',
     domain: 'DSA',
@@ -167,6 +167,10 @@ export const mockStudyQuestions: StudyQuestion[] = [
     answerText: 'Stress is the force per unit area within a material that arises from externally applied forces. Strain is the measure of deformation representing the displacement between particles in the material body relative to a reference length.',
   },
 ];
+
+export function addMockStudyQuestion(newQuestion: StudyQuestion) {
+  mockStudyQuestions.unshift(newQuestion);
+}
 
 export const mockLeaderboardData: LeaderboardEntry[] = [
     { userId: 'user1', userName: 'Ayush Singh', avatarUrl: 'https://placehold.co/40x40.png?text=AS', score: 1250, participation: 30 },

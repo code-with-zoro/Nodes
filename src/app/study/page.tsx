@@ -6,13 +6,14 @@ import { useAuth } from '@/components/auth/auth-provider';
 import type { StudyQuestion as StudyQuestionType, LeaderboardEntry } from '@/types';
 import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BookOpen, AlertTriangle, ListChecks, Trophy } from 'lucide-react';
+import { BookOpen, AlertTriangle, ListChecks, Trophy, PlusCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { QuestionListItem } from '@/components/study/question-list-item';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import Link from 'next/link';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -102,6 +103,11 @@ export default function StudyPage() {
           Study Hub
         </h1>
         <div className="flex items-center gap-2">
+            <Button asChild>
+                <Link href="/study/create">
+                    <PlusCircle className="mr-2 h-4 w-4" /> Create Question
+                </Link>
+            </Button>
             {availableDomains.length > 0 && (
             <Select
                 value={selectedDomain || ALL_DOMAINS_OPTION}

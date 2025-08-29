@@ -32,7 +32,7 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 
   // Correctly construct the query based on the number of constraints.
   const finalQuery = queryConstraints.length > 0
-    ? query(usersRef, and(...queryConstraints))
+    ? query(usersRef, ...queryConstraints)
     : query(usersRef);
 
   try {
@@ -366,4 +366,5 @@ function ContentCardSkeleton() {
 
 
 
+    
     

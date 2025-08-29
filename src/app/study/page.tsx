@@ -1,16 +1,21 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { StudyQuestion as StudyQuestionType } from '@/types';
-import { mockStudyQuestions } from '@/lib/mock-data';
+import type { StudyQuestion as StudyQuestionType, LeaderboardEntry } from '@/types';
+import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BookOpen, AlertTriangle, ListChecks } from 'lucide-react';
+import { BookOpen, AlertTriangle, ListChecks, Trophy } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { QuestionListItem } from '@/components/study/question-list-item';
+import dynamic from 'next/dynamic';
+
+const Leaderboard = dynamic(() => import('@/components/study/leaderboard').then(mod => mod.Leaderboard), {
+  loading: () => <LeaderboardSkeleton />,
+});
 
 const ALL_DOMAINS_OPTION = "all";
 
@@ -30,16 +35,37 @@ function StudyPageSkeleton() {
     );
 }
 
+function LeaderboardSkeleton() {
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <Skeleton className="h-7 w-48 mb-2"/>
+        <Skeleton className="h-4 w-64"/>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {[...Array(3)].map((_,i) => (
+          <div key={i} className="flex items-center gap-3 p-3">
+            <Skeleton className="h-9 w-9 rounded-full"/>
+            <Skeleton className="h-5 flex-1"/>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function StudyPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const [filteredQuestions, setFilteredQuestions] = useState<StudyQuestionType[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
   const [availableDomains, setAvailableDomains] = useState<string[]>([]);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const allDomainsFromMock = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
     setAvailableDomains([ALL_DOMAINS_OPTION, ...allDomainsFromMock]);
+    setLeaderboardEntries(mockLeaderboardData);
   }, []);
 
   useEffect(() => {
@@ -78,61 +104,77 @@ export default function StudyPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+    <div className="max-w-4xl mx-auto space-y-8">
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <h1 className="text-3xl font-bold text-foreground flex items-center">
           <BookOpen className="w-8 h-8 mr-3 text-primary" />
           Study Hub
         </h1>
-        {availableDomains.length > 0 && (
-          <Select
-            value={selectedDomain || ALL_DOMAINS_OPTION}
-            onValueChange={handleDomainChange}
-            disabled={isLoading}
-          >
-            <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
-              <SelectValue placeholder="Select a domain..." />
-            </SelectTrigger>
-            <SelectContent>
-              {availableDomains.map(domain => (
-                <SelectItem key={domain} value={domain}>
-                  {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
       </div>
 
-      {!currentUser && !authLoading && (
-        <Alert variant="default" className="mb-8 bg-secondary/50 border-primary/30">
-          <AlertTriangle className="h-4 w-4 text-primary" />
-          <AlertTitle className="text-primary">Sign In for a Personalized Experience</AlertTitle>
-          <AlertDescription>
-            Sign in to automatically filter questions for your domain.
-          </AlertDescription>
-        </Alert>
-      )}
+      <Suspense fallback={<LeaderboardSkeleton/>}>
+          <Leaderboard entries={leaderboardEntries} />
+      </Suspense>
 
-        <Card className="shadow-md">
-            <CardContent className="p-4">
-                {isLoading ? (
-                    <StudyPageSkeleton />
-                ) : filteredQuestions.length > 0 ? (
-                    <div className="space-y-3">
-                        {filteredQuestions.map(question => (
-                           <QuestionListItem key={question.id} question={question} />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="text-center py-10 text-muted-foreground">
-                        <ListChecks className="mx-auto h-12 w-12 mb-4 opacity-50" />
-                        <p className="text-lg font-medium text-foreground">No Questions Found</p>
-                        <p className="text-sm">No study questions match the selected domain.</p>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+      <Card className="shadow-md">
+        <CardHeader>
+           <CardTitle className="flex items-center gap-2 text-xl">
+             <ListChecks className="w-6 h-6 text-primary" />
+             Practice Questions
+           </CardTitle>
+            <CardDescription>
+                Filter questions by domain or browse all available questions to test your knowledge.
+            </CardDescription>
+        </CardHeader>
+        <CardContent className="p-4">
+            <div className="flex justify-end mb-4">
+            {availableDomains.length > 0 && (
+            <Select
+                value={selectedDomain || ALL_DOMAINS_OPTION}
+                onValueChange={handleDomainChange}
+                disabled={isLoading}
+            >
+                <SelectTrigger className="w-full sm:w-[240px] shadow-sm text-base md:text-sm">
+                <SelectValue placeholder="Select a domain..." />
+                </SelectTrigger>
+                <SelectContent>
+                {availableDomains.map(domain => (
+                    <SelectItem key={domain} value={domain}>
+                    {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
+                    </SelectItem>
+                ))}
+                </SelectContent>
+            </Select>
+            )}
+            </div>
+
+            {!currentUser && !authLoading && (
+            <Alert variant="default" className="mb-4 bg-secondary/50 border-primary/30">
+                <AlertTriangle className="h-4 w-4 text-primary" />
+                <AlertTitle className="text-primary">Sign In for a Personalized Experience</AlertTitle>
+                <AlertDescription>
+                Sign in to automatically filter questions for your domain.
+                </AlertDescription>
+            </Alert>
+            )}
+
+            {isLoading ? (
+                <StudyPageSkeleton />
+            ) : filteredQuestions.length > 0 ? (
+                <div className="space-y-3">
+                    {filteredQuestions.map(question => (
+                        <QuestionListItem key={question.id} question={question} />
+                    ))}
+                </div>
+            ) : (
+                <div className="text-center py-10 text-muted-foreground">
+                    <ListChecks className="mx-auto h-12 w-12 mb-4 opacity-50" />
+                    <p className="text-lg font-medium text-foreground">No Questions Found</p>
+                    <p className="text-sm">No study questions match the selected domain.</p>
+                </div>
+            )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -3,7 +3,8 @@ import type { LucideIcon } from 'lucide-react';
 import { 
   Home, Users, MessageSquare, UserCircle, Settings, Search, Compass, Bell, 
   Palette, UserCog, PlusSquare, Users2, Lightbulb, PenSquare, CalendarPlus, 
-  Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut, UserPlus as UserPlusIcon // Renamed to avoid conflict with component
+  Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut, UserPlus as UserPlusIcon, // Renamed to avoid conflict with component
+  ListChecks, Group, Trophy
 } from 'lucide-react';
 
 export interface NavItem {
@@ -14,7 +15,7 @@ export interface NavItem {
   onClick?: () => void; 
   subItems?: NavItem[]; 
   requiresAuth?: boolean;
-  badgeCount?: () => number;
+  badgeCount?: number; // Changed from function to number
 }
 
 export const mainNavItems: NavItem[] = [
@@ -34,9 +35,28 @@ export const mainNavItems: NavItem[] = [
   { href: '/search', label: 'Search', icon: Search, tooltip: 'Search Students, Communities, Meetups' },
   { href: '/discover', label: 'Discover', icon: Compass, tooltip: 'Discover Posts' },
   { href: '/messages', label: 'Messages', icon: MessageSquare, tooltip: 'Direct Messages', requiresAuth: true },
-  { href: '/connections', label: 'My Connections', icon: Users2, tooltip: 'View Connections', requiresAuth: true },
-  { href: '/connections/suggest', label: 'Suggest Connections', icon: Lightbulb, tooltip: 'AI Connection Suggestions', requiresAuth: true },
-  { href: '/study', label: 'Study Hub', icon: BookOpen, tooltip: 'Study Questions & Leaderboard' },
+  {
+    href: '/connections',
+    label: 'Connections',
+    icon: Users2,
+    tooltip: 'My Network',
+    requiresAuth: true,
+    subItems: [
+      { href: '/connections', label: 'My Connections', icon: Users, tooltip: 'View your connections' },
+      { href: '/connections/suggest', label: 'AI Suggestions', icon: Lightbulb, tooltip: 'Get AI-powered suggestions' },
+    ]
+  },
+  { 
+    href: '/study', 
+    label: 'Study Hub', 
+    icon: BookOpen, 
+    tooltip: 'Study Hub',
+    subItems: [
+        { href: '/study', label: 'Practice Questions', icon: ListChecks, tooltip: 'Browse study questions' },
+        { href: '/study/groups', label: 'Study Groups', icon: Group, tooltip: 'Find or create study groups' },
+        { href: '/study/competitions', label: 'Mini Competitions', icon: Trophy, tooltip: 'Join mini-competitions' },
+    ]
+  },
   { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications', requiresAuth: true },
   { href: '/updates', label: 'Updates', icon: Megaphone, tooltip: 'App Updates & News' },
 ];

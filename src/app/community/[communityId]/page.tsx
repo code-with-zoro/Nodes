@@ -30,6 +30,14 @@ import { Users, Hash, Rss, ArrowLeft, Globe, Lock, LogIn, UserPlus, Settings, Ch
 import Link from 'next/link';
 import { EditCommunityForm } from '@/components/community/edit-community-form';
 import { InviteMembersDialog } from '@/components/community/invite-members-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 
 async function getCommunityDetails(communityId: string): Promise<Community | null> {
@@ -226,13 +234,40 @@ export default function CommunityPage() {
 
   const renderActionButtons = () => {
     if (!currentUser) return <Button disabled><LogIn className="mr-2"/> Sign in to join</Button>;
+    
     if (currentUser.id === community?.creatorId) {
         return (
-            <div className="flex flex-col sm:flex-row gap-2">
-                <Button asChild variant="outline"><Link href={`/create-post?communityId=${communityId}`}><PlusCircle className="mr-2"/> Create Post</Link></Button>
-                <Button variant="outline" onClick={() => setIsInviteOpen(true)}><Send className="mr-2"/> Invite Members</Button>
-                <Button variant="outline" onClick={handleCopyLink}><LinkIcon className="mr-2"/> Share</Button>
-                <Button onClick={() => setIsSettingsOpen(true)}><Settings className="mr-2"/> Settings</Button>
+            <>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                            <Settings className="mr-2 h-4 w-4" /> Manage Community
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuLabel>Creator Actions</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild>
+                            <Link href={`/create-post?communityId=${communityId}`}>
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                <span>Create Post</span>
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setIsInviteOpen(true)}>
+                            <Send className="mr-2 h-4 w-4" />
+                            <span>Invite Members</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={handleCopyLink}>
+                            <LinkIcon className="mr-2 h-4 w-4" />
+                            <span>Share Community</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setIsSettingsOpen(true)}>
+                            <Settings className="mr-2 h-4 w-4" />
+                            <span>Community Settings</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
                 {community && (
                   <>
                     <EditCommunityForm 
@@ -249,7 +284,7 @@ export default function CommunityPage() {
                     />
                   </>
                 )}
-            </div>
+            </>
         )
     }
 
@@ -259,7 +294,7 @@ export default function CommunityPage() {
         case 'pending':
             return <Button disabled><Check className="mr-2"/> Request Pending</Button>;
         case 'not_member':
-            return <Button onClick={handleJoin} disabled={isActionLoading}><UserPlus className="mr-2"/> {community?.privacy === 'public' ? 'Join Community' : 'Request to Join'}</Button>
+            return <Button onClick={handleJoin} disabled={isActionLoading}><UserPlus className="mr-2"/> {community?.privacy === 'public' ? 'Join Community' : 'Request to Join'}</Button>;
     }
   }
 

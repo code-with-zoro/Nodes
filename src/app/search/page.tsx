@@ -30,11 +30,17 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     queryConstraints.push(where("domain", "==", filters.domain));
   }
 
-  // More client-side filtering will handle other cases.
-  // This query structure avoids the composite filter error.
-  const finalQuery = queryConstraints.length > 0 
-    ? query(usersRef, ...queryConstraints) 
-    : query(usersRef);
+  // Future-proofing for more potential where clauses.
+  // const finalQuery = queryConstraints.length > 0 
+  //   ? query(usersRef, ...queryConstraints) 
+  //   : query(usersRef);
+
+  // If there's only one condition, we don't need `and`.
+  const finalQuery = queryConstraints.length === 1
+    ? query(usersRef, queryConstraints[0])
+    : queryConstraints.length > 1
+      ? query(usersRef, and(...queryConstraints))
+      : query(usersRef);
 
   try {
     const querySnapshot = await getDocs(finalQuery);
@@ -43,31 +49,37 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
     
-    // Client-side filtering for search term and other conditions
+    // Client-side filtering for search term, self, blocked users, and radius.
+    // This is more flexible and avoids complex/costly queries for this app's scale.
+    let filteredUsers = fetchedUsers;
+
     if (filters.searchTerm) {
       const searchTermLower = filters.searchTerm.toLowerCase();
-      fetchedUsers = fetchedUsers.filter(user => 
+      filteredUsers = filteredUsers.filter(user => 
         user.name.toLowerCase().includes(searchTermLower) ||
         user.interests.some(interest => interest.toLowerCase().includes(searchTermLower))
       );
     }
     
     if (currentUserId) {
-      fetchedUsers = fetchedUsers.filter(u => u.id !== currentUserId);
+      filteredUsers = filteredUsers.filter(u => u.id !== currentUserId);
     }
     
     if (blockedUserIds && blockedUserIds.length > 0) {
-        fetchedUsers = fetchedUsers.filter(user => !blockedUserIds.includes(user.id));
+      filteredUsers = filteredUsers.filter(user => !blockedUserIds.includes(user.id));
     }
 
     if (filters.radius) {
-        fetchedUsers = fetchedUsers.filter(user => user.radiusPreference <= filters.radius!);
+      // This is a placeholder for a real geo-query. In a production app,
+      // you'd use a service like Geofire or calculate geohashes.
+      // For this prototype, we filter based on the user's own preference setting.
+      filteredUsers = filteredUsers.filter(user => user.radiusPreference <= filters.radius!);
     }
 
-    return fetchedUsers;
+    return filteredUsers;
   } catch (error) {
     console.error("Error fetching users from Firestore:", error);
-    // If there's an error (e.g., missing index), return empty to avoid crashing.
+    // If there's an error (e.g., missing index for a complex query), return empty to avoid crashing.
     return [];
   }
 }
@@ -357,4 +369,5 @@ function ContentCardSkeleton() {
     
 
     
+
 

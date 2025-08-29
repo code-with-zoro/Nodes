@@ -1,6 +1,6 @@
 
 import Link from 'next/link';
-import type { Notification } from '@/types';
+import type { Notification, User } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -10,7 +10,8 @@ import { useEffect, useState, memo, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
-import { doc, updateDoc, writeBatch, collection } from 'firebase/firestore';
+import { doc, updateDoc, writeBatch, collection, getDoc } from 'firebase/firestore';
+import { useAuth } from '../auth/auth-provider';
 
 interface NotificationItemProps {
   notification: Notification;
@@ -20,6 +21,8 @@ interface NotificationItemProps {
 const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemProps) => {
   const [formattedTimestamp, setFormattedTimestamp] = useState<string>('');
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
+
 
   useEffect(() => {
     if (notification.createdAt) {
@@ -35,14 +38,16 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
   };
 
   const handleConnectionAction = useCallback(async (action: 'accepted' | 'declined') => {
+    if (!currentUser) {
+        toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
+        return;
+    }
     const notifRef = doc(db, 'notifications', notification.id);
-    const actorRef = doc(db, 'users', notification.actor.id);
-    const recipientRef = doc(db, 'users', notification.recipientId);
 
     try {
       const batch = writeBatch(db);
 
-      // Update the original notification
+      // Update the original notification status
       batch.update(notifRef, { status: action, isRead: true, updatedAt: new Date() });
 
       if (action === 'accepted') {
@@ -50,11 +55,10 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
         const newNotifRef = doc(collection(db, 'notifications'));
         batch.set(newNotifRef, {
             recipientId: notification.actor.id,
-            actorId: notification.recipientId,
             actor: {
-                id: notification.recipientId,
-                name: "Your Connection", // This should be the current user's name, fetch if needed
-                avatarUrl: "...", // Fetch if needed
+                id: currentUser.id,
+                name: currentUser.name || "A User",
+                avatarUrl: currentUser.avatarUrl || '',
             },
             type: "connection_accepted",
             message: "accepted your connection request.",
@@ -63,10 +67,12 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
             updatedAt: new Date(),
         });
         
-        // Here you would also update both users' friend lists
-        // For example:
-        // batch.update(actorRef, { friends: arrayUnion(notification.recipientId) });
-        // batch.update(recipientRef, { friends: arrayUnion(notification.actor.id) });
+        // Add each user to the other's connections subcollection
+        const currentUserConnectionRef = doc(db, 'users', currentUser.id, 'connections', notification.actor.id);
+        const actorConnectionRef = doc(db, 'users', notification.actor.id, 'connections', currentUser.id);
+
+        batch.set(currentUserConnectionRef, { connectedAt: new Date() });
+        batch.set(actorConnectionRef, { connectedAt: new Date() });
       }
       
       await batch.commit();
@@ -81,7 +87,7 @@ const NotificationItemComponent = ({ notification, onUpdate }: NotificationItemP
       console.error("Error handling connection action:", error);
       toast({ title: "Error", description: "Could not update the connection status.", variant: "destructive" });
     }
-  }, [notification, onUpdate, toast]);
+  }, [notification, onUpdate, toast, currentUser]);
 
   const renderActionButtons = () => {
     if (notification.type === 'connection_request' && notification.status === 'pending') {

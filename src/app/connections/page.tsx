@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,29 @@ import { Users2, Lightbulb, Search, UserPlus } from 'lucide-react'; // Added Use
 import { ConnectedUserCard } from '@/components/connections/connected-user-card';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { db } from '@/lib/firebase/client';
+import { collection, doc, getDocs, getDoc } from 'firebase/firestore';
+
+
+async function getConnections(userId: string): Promise<User[]> {
+  const connectionsRef = collection(db, 'users', userId, 'connections');
+  const connectionsSnapshot = await getDocs(connectionsRef);
+  const friendIds = connectionsSnapshot.docs.map(doc => doc.id);
+
+  if (friendIds.length === 0) {
+    return [];
+  }
+
+  const friendPromises = friendIds.map(id => getDoc(doc(db, 'users', id)));
+  const friendDocs = await Promise.all(friendPromises);
+
+  const friendsDetails = friendDocs
+    .filter(docSnap => docSnap.exists())
+    .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as User));
+  
+  return friendsDetails;
+}
+
 
 export default function ConnectionsPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
@@ -17,26 +40,26 @@ export default function ConnectionsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showLoadingUI, setShowLoadingUI] = useState(false);
 
+  const fetchConnections = useCallback(async () => {
+    if (!currentUser) return;
+    setIsLoading(true);
+    const friends = await getConnections(currentUser.id);
+    setConnectedFriends(friends);
+    setIsLoading(false);
+  }, [currentUser]);
+
   useEffect(() => {
     if (authLoading) {
-      setIsLoading(true);
       return;
     }
-    if (!currentUser) {
+    if (currentUser) {
+      fetchConnections();
+    } else {
       setIsLoading(false);
       setConnectedFriends([]);
-      return;
     }
+  }, [currentUser, authLoading, fetchConnections]);
 
-    setIsLoading(true);
-    setTimeout(() => {
-      const friendIds = new Set<string>();
-      // This logic is now a placeholder. In a real app, this would fetch connections from Firestore.
-      const friendsDetails: User[] = [];
-      setConnectedFriends(friendsDetails);
-      setIsLoading(false);
-    }, 500);
-  }, [currentUser, authLoading]);
 
   useEffect(() => {
     if (isLoading) {

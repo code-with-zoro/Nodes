@@ -38,8 +38,14 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
     queryConstraints.push(startAt(searchTerm));
     queryConstraints.push(endAt(searchTerm + '\uf8ff'));
   }
+  
+  let usersQuery;
+  if(queryConstraints.length > 0) {
+      usersQuery = query(usersRef, and(...queryConstraints));
+  } else {
+      usersQuery = query(usersRef);
+  }
 
-  const usersQuery = query(usersRef, ...queryConstraints);
 
   try {
     const querySnapshot = await getDocs(usersQuery);

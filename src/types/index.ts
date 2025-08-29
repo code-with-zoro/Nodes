@@ -90,11 +90,12 @@ export interface Notification {
   recipientId: string;
   actorId: string;
   actor: NotificationActor;
-  type: 'connection_request' | 'connection_accepted' | 'like' | 'comment' | 'system';
+  type: 'connection_request' | 'connection_accepted' | 'like' | 'comment' | 'system' | 'community_request';
   message: string;
   isRead: boolean;
   status?: 'pending' | 'accepted' | 'declined'; // For connection requests
   targetLink?: string; // e.g., link to the post that was liked
+  communityId?: string; // For community requests
   createdAt: Timestamp | Date;
   updatedAt: Timestamp | Date;
 }
@@ -110,6 +111,7 @@ export interface Community {
   tags: string[];
   imageUrl?: string;
   requiredRadiusForDiscovery?: number;
+  privacy: 'public' | 'private'; // Anyone can join vs. request to join
   createdAt: Timestamp | FieldValue | Date;
 }
 

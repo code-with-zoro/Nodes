@@ -19,6 +19,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
+
+const Editor = dynamic(() => import('@monaco-editor/react').then(mod => mod.Editor), {
+    ssr: false,
+    loading: () => <Skeleton className="h-[250px] w-full rounded-md" />,
+});
+
 
 function StudyQuestionView({ question }: { question: StudyQuestion }) {
   const [showAnswer, setShowAnswer] = useState(false);
@@ -28,7 +35,7 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(question.starterCode || '');
   const [textAnswer, setTextAnswer] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
   const isCodeQuestion = ['DSA', 'Web Development'].includes(question.domain);
@@ -36,7 +43,8 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
 
   useEffect(() => {
     setComments(mockStudyQuestionComments[question.id] || []);
-  }, [question.id]);
+    setCode(question.starterCode || '');
+  }, [question.id, question.starterCode]);
 
   const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) return;
@@ -123,15 +131,15 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
                   </Select>
                 </div>
               </div>
-              <div className="mb-4">
-                <Label htmlFor={`code-editor-${question.id}`} className="mb-1.5 block text-sm font-medium">Your Code</Label>
-                <Textarea
-                  id={`code-editor-${question.id}`}
-                  placeholder={`// Write your ${selectedLanguage} code here...`}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="min-h-[250px] font-mono text-sm bg-card border shadow-sm rounded-md p-3 focus-visible:ring-2 focus-visible:ring-ring"
-                  spellCheck="false"
+              <div className="mb-4 rounded-md overflow-hidden border">
+                <Label htmlFor={`code-editor-${question.id}`} className="sr-only">Your Code</Label>
+                 <Editor
+                    height="300px"
+                    language={selectedLanguage}
+                    value={code}
+                    onChange={(value) => setCode(value || '')}
+                    theme="vs-dark"
+                    options={{ minimap: { enabled: false } }}
                 />
               </div>
             </>
@@ -210,12 +218,17 @@ export default function StudyQuestionPage() {
     useEffect(() => {
         setIsLoading(true);
         if (questionId) {
-            const foundQuestion = mockStudyQuestions.find(q => q.id === questionId);
-            if(foundQuestion) {
-                setQuestion(foundQuestion);
-            }
+            // Simulate fetching data
+            setTimeout(() => {
+                const foundQuestion = mockStudyQuestions.find(q => q.id === questionId);
+                if(foundQuestion) {
+                    setQuestion(foundQuestion);
+                }
+                setIsLoading(false);
+            }, 300);
+        } else {
+             setIsLoading(false);
         }
-        setIsLoading(false);
     }, [questionId]);
     
     if (isLoading) {

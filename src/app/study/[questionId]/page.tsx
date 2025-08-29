@@ -4,9 +4,9 @@
 import React, { useState, useEffect, memo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import type { StudyQuestion, Comment, User } from '@/types';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, MessageSquare, Play, SendHorizontal, ArrowLeft } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageSquare, Play, SendHorizontal, ArrowLeft, Columns } from 'lucide-react';
 import { CommentInput } from '@/components/feed/comment-input';
 import { CommentListItem } from '@/components/feed/comment-list-item';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -35,42 +35,44 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
 
-  const [code, setCode] = useState(question.starterCode || '');
-  const [textAnswer, setTextAnswer] = useState('');
+  // State for user's answers
+  const [codeAnswer, setCodeAnswer] = useState(question.starterCode || '');
+  const [standardAnswer, setStandardAnswer] = useState('');
+  const [differenceAnswerA, setDifferenceAnswerA] = useState('');
+  const [differenceAnswerB, setDifferenceAnswerB] = useState('');
+  
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
-  const isCodeQuestion = ['DSA', 'Web Development'].includes(question.domain);
-
-
+  
   useEffect(() => {
     setComments(mockStudyQuestionComments[question.id] || []);
-    setCode(question.starterCode || '');
+    setCodeAnswer(question.starterCode || '');
   }, [question.id, question.starterCode]);
 
   useEffect(() => {
-    if (!isCodeQuestion) return;
+    if (question.questionType !== 'coding') return;
 
     switch (selectedLanguage) {
       case 'python':
-        setCode(question.starterCode && question.starterCode.includes('def ') ? question.starterCode : `def solve():\n  # Your Python code here\n  pass`);
+        setCodeAnswer(question.starterCode && question.starterCode.includes('def ') ? question.starterCode : `def solve():\n  # Your Python code here\n  pass`);
         break;
       case 'java':
-        setCode(question.starterCode && question.starterCode.includes('class Solution') ? question.starterCode : `public class Solution {\n  public static void main(String[] args) {\n    // Your Java code here\n  }\n}`);
+        setCodeAnswer(question.starterCode && question.starterCode.includes('class Solution') ? question.starterCode : `public class Solution {\n  public static void main(String[] args) {\n    // Your Java code here\n  }\n}`);
         break;
       case 'cpp':
-        setCode(question.starterCode && question.starterCode.includes('#include') ? question.starterCode : `#include <iostream>\n\nint main() {\n  // Your C++ code here\n  return 0;\n}`);
+        setCodeAnswer(question.starterCode && question.starterCode.includes('#include') ? question.starterCode : `#include <iostream>\n\nint main() {\n  // Your C++ code here\n  return 0;\n}`);
         break;
       case 'html':
-        setCode(question.starterCode && question.starterCode.includes('<!DOCTYPE html>') ? question.starterCode : `<!DOCTYPE html>\n<html>\n<head>\n  <title>Solution</title>\n</head>\n<body>\n  <!-- Your HTML here -->\n</body>\n</html>`);
+        setCodeAnswer(question.starterCode && question.starterCode.includes('<!DOCTYPE html>') ? question.starterCode : `<!DOCTYPE html>\n<html>\n<head>\n  <title>Solution</title>\n</head>\n<body>\n  <!-- Your HTML here -->\n</body>\n</html>`);
         break;
       case 'css':
-        setCode(question.starterCode && question.starterCode.includes('body {') ? question.starterCode : `/* Your CSS styles here */\nbody {\n  \n}`);
+        setCodeAnswer(question.starterCode && question.starterCode.includes('body {') ? question.starterCode : `/* Your CSS styles here */\nbody {\n  \n}`);
         break;
       case 'javascript':
       default:
-        setCode(question.starterCode || `function solve() {\n  // Your JavaScript code here\n}`);
+        setCodeAnswer(question.starterCode || `function solve() {\n  // Your JavaScript code here\n}`);
         break;
     }
-  }, [selectedLanguage, question.starterCode, isCodeQuestion]);
+  }, [selectedLanguage, question.starterCode, question.questionType]);
 
   const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) return;
@@ -103,41 +105,65 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
       title: "Run Code (Simulated)",
       description: `Running ${selectedLanguage} code... (This is a UI demonstration)`,
     });
-    console.log("Simulated Run Code:", { language: selectedLanguage, code });
-  }, [selectedLanguage, code, toast]);
+    console.log("Simulated Run Code:", { language: selectedLanguage, code: codeAnswer });
+  }, [selectedLanguage, codeAnswer, toast]);
 
   const handleSubmitSolution = useCallback(() => {
-     const solution = isCodeQuestion ? code : textAnswer;
+     let solution: any;
+     let solutionType = question.questionType;
+
+     switch(question.questionType) {
+        case 'coding':
+            solution = codeAnswer;
+            break;
+        case 'standard':
+            solution = standardAnswer;
+            break;
+        case 'difference':
+            solution = { topicA: differenceAnswerA, topicB: differenceAnswerB };
+            break;
+     }
+
      toast({
       title: "Submit Solution (Simulated)",
       description: `Submitting your solution... (This is a UI demonstration)`,
     });
-    console.log("Simulated Submit Solution:", { language: isCodeQuestion ? selectedLanguage : 'text', solution });
-  }, [isCodeQuestion, selectedLanguage, code, textAnswer, toast]);
+    console.log("Simulated Submit Solution:", { type: solutionType, solution });
+  }, [question.questionType, codeAnswer, standardAnswer, differenceAnswerA, differenceAnswerB, toast]);
 
+  const renderAnswerSection = () => {
+    if (!showAnswer) return null;
+    
+    switch(question.questionType) {
+        case 'standard':
+            return <p className="text-sm text-foreground/90 whitespace-pre-wrap">{question.answerText}</p>;
+        case 'coding':
+            return <p className="text-sm text-foreground/90 whitespace-pre-wrap">{question.answerText}</p>;
+        case 'difference':
+            return (
+                <div className="space-y-4">
+                    {question.sharedContext && <p className="text-sm italic text-muted-foreground">{question.sharedContext}</p>}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="p-3 border rounded-md">
+                           <h5 className="font-semibold text-sm mb-1">{question.questionText.split('vs.')[0]?.trim() || 'Topic 1'}</h5>
+                           <p className="text-sm text-foreground/90 whitespace-pre-wrap">{question.topicA}</p>
+                        </div>
+                        <div className="p-3 border rounded-md">
+                           <h5 className="font-semibold text-sm mb-1">{question.questionText.split('vs.')[1]?.trim() || 'Topic 2'}</h5>
+                           <p className="text-sm text-foreground/90 whitespace-pre-wrap">{question.topicB}</p>
+                        </div>
+                    </div>
+                </div>
+            )
+        default:
+            return null;
+    }
+  }
 
-  return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle className="text-xl font-semibold text-foreground">{question.questionText}</CardTitle>
-        <Badge variant="outline" className="w-fit">{question.domain}</Badge>
-      </CardHeader>
-      <CardContent>
-        {showAnswer && (
-          <div className="p-4 bg-muted/50 rounded-md mb-4">
-            <h4 className="font-medium text-sm text-primary mb-1">Answer Explanation:</h4>
-            <p className="text-sm text-foreground/90 whitespace-pre-wrap">{question.answerText}</p>
-          </div>
-        )}
-        <Button variant="outline" size="sm" onClick={() => setShowAnswer(!showAnswer)} className="mb-6">
-          {showAnswer ? <ChevronUp className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
-          {showAnswer ? 'Hide Answer' : 'Show Answer'}
-        </Button>
-
-        <div className="mt-6 pt-6 border-t">
-          <h4 className="font-medium text-lg text-foreground mb-4">Solve this problem:</h4>
-          
-          {isCodeQuestion ? (
+  const renderSolveSection = () => {
+     switch(question.questionType) {
+        case 'coding':
+            return (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
@@ -162,28 +188,79 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
                  <Editor
                     height="300px"
                     language={selectedLanguage}
-                    value={code}
-                    onChange={(value) => setCode(value || '')}
+                    value={codeAnswer}
+                    onChange={(value) => setCodeAnswer(value || '')}
                     theme="vs-dark"
                     options={{ minimap: { enabled: false } }}
                 />
               </div>
             </>
-          ) : (
-             <div className="mb-4">
-                <Label htmlFor={`answer-textarea-${question.id}`} className="mb-1.5 block text-sm font-medium">Your Answer</Label>
-                 <Textarea
-                  id={`answer-textarea-${question.id}`}
-                  placeholder="Type your detailed answer here..."
-                  value={textAnswer}
-                  onChange={(e) => setTextAnswer(e.target.value)}
-                  className="min-h-[200px]"
-                />
-             </div>
-          )}
+          );
+        case 'standard':
+            return (
+                <div className="mb-4">
+                    <Label htmlFor={`answer-textarea-${question.id}`} className="mb-1.5 block text-sm font-medium">Your Answer</Label>
+                    <Textarea
+                    id={`answer-textarea-${question.id}`}
+                    placeholder="Type your detailed answer here..."
+                    value={standardAnswer}
+                    onChange={(e) => setStandardAnswer(e.target.value)}
+                    className="min-h-[200px]"
+                    />
+                </div>
+            );
+        case 'difference':
+            return (
+                <div className="space-y-4">
+                    {question.sharedContext && <p className="text-sm italic text-muted-foreground">Context: {question.sharedContext}</p>}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <Label htmlFor={`diff-A-${question.id}`} className="mb-1.5 block text-sm font-medium">Your Explanation for: {question.questionText.split('vs.')[0]?.trim() || 'Topic 1'}</Label>
+                            <Textarea id={`diff-A-${question.id}`} value={differenceAnswerA} onChange={e => setDifferenceAnswerA(e.target.value)} className="min-h-[200px]" />
+                        </div>
+                         <div>
+                            <Label htmlFor={`diff-B-${question.id}`} className="mb-1.5 block text-sm font-medium">Your Explanation for: {question.questionText.split('vs.')[1]?.trim() || 'Topic 2'}</Label>
+                            <Textarea id={`diff-B-${question.id}`} value={differenceAnswerB} onChange={e => setDifferenceAnswerB(e.target.value)} className="min-h-[200px]" />
+                        </div>
+                    </div>
+                </div>
+            )
+        default: return null;
+     }
+  }
 
-          <div className="flex flex-col sm:flex-row gap-3">
-             {isCodeQuestion && (
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle className="text-xl font-semibold text-foreground">{question.questionText}</CardTitle>
+         <div className="flex items-center gap-2">
+            <Badge variant="outline" className="w-fit">{question.domain}</Badge>
+            <Badge variant="secondary" className="w-fit capitalize flex items-center gap-1">
+                <Columns className="w-3 h-3" />
+                {question.questionType}
+            </Badge>
+         </div>
+      </CardHeader>
+      <CardContent>
+        {showAnswer && (
+          <div className="p-4 bg-muted/50 rounded-md mb-4">
+            <h4 className="font-medium text-sm text-primary mb-2">Answer Explanation:</h4>
+            {renderAnswerSection()}
+          </div>
+        )}
+        <Button variant="outline" size="sm" onClick={() => setShowAnswer(!showAnswer)} className="mb-6">
+          {showAnswer ? <ChevronUp className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
+          {showAnswer ? 'Hide Answer' : 'Show Answer'}
+        </Button>
+
+        <div className="mt-6 pt-6 border-t">
+          <h4 className="font-medium text-lg text-foreground mb-4">Solve this problem:</h4>
+          
+          {renderSolveSection()}
+
+          <div className="flex flex-col sm:flex-row gap-3 mt-4">
+             {question.questionType === 'coding' && (
                  <Button variant="secondary" onClick={handleRunCode} className="w-full sm:w-auto">
                     <Play className="mr-2 h-4 w-4" /> Run Code
                 </Button>
@@ -192,7 +269,7 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
               <SendHorizontal className="mr-2 h-4 w-4" /> Submit Solution
             </Button>
           </div>
-          {isCodeQuestion && (
+          {question.questionType === 'coding' && (
             <p className="text-xs text-muted-foreground mt-3 italic">
               Note: Code execution, submission, and validation are simulated for this demo.
             </p>
@@ -218,14 +295,17 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
             ) : (
               <p className="text-xs text-muted-foreground text-center py-2">No discussions yet. Start one!</p>
             )}
-            {currentUser && (
+            {currentUser && question.areCommentsEnabled ? (
                 <CommentInput
                 postId={question.id}
                 onCommentSubmit={handleCommentSubmit}
                 isSubmitting={isSubmittingComment}
                 />
+            ) : (
+              <p className="text-xs text-muted-foreground text-center py-2">
+                {!currentUser ? 'Please sign in to join the discussion.' : 'Discussions are disabled for this question.'}
+              </p>
             )}
-            {!currentUser && <p className="text-xs text-muted-foreground text-center py-2">Please sign in to join the discussion.</p>}
           </div>
         )}
       </CardFooter>

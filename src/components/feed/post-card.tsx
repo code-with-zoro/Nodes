@@ -1,6 +1,6 @@
 
 "use client";
-import type { Post, User, Comment } from '@/types';
+import type { Post, User, Comment, Community } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
@@ -50,6 +50,7 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
   const [likesCount, setLikesCount] = useState(initialPost.likesCount);
   const [commentsCount, setCommentsCount] = useState(initialPost.commentsCount);
   const [authorDetails, setAuthorDetails] = useState<User | null>(null);
+  const [communityDetails, setCommunityDetails] = useState<Community | null>(null);
 
   const [showComments, setShowComments] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
@@ -73,12 +74,19 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
         setFormattedTimestamp(formatDistanceToNow(new Date(initialPost.timestamp), { addSuffix: true }));
     }
     
-    // Fetch author details
     getDoc(doc(db, 'users', initialPost.userId)).then(docSnap => {
         if(docSnap.exists()){
             setAuthorDetails({ id: docSnap.id, ...docSnap.data() } as User);
         }
     });
+
+    if (initialPost.communityId) {
+      getDoc(doc(db, 'communities', initialPost.communityId)).then(docSnap => {
+        if(docSnap.exists()){
+            setCommunityDetails({ id: docSnap.id, ...docSnap.data() } as Community);
+        }
+    });
+    }
 
   }, [initialPost]);
 
@@ -256,6 +264,11 @@ const PostCardComponent = ({ post: initialPost }: PostCardProps) => {
                   <AvatarFallback>{getInitials(authorDetails?.name || '')}</AvatarFallback>
                 </Avatar>
                 <div>
+                  {communityDetails && (
+                    <div className="text-xs text-muted-foreground font-medium">
+                      Posted in <Link href={`/community/${communityDetails.id}`} className="hover:underline text-primary">{communityDetails.name}</Link>
+                    </div>
+                  )}
                   <div className="font-semibold text-sm">{authorDetails?.name || <Skeleton className="h-4 w-24"/>}</div>
                   <div className="text-xs text-muted-foreground">
                     {formattedTimestamp || <Skeleton className="h-3 w-20 inline-block" />}

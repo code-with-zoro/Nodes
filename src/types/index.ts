@@ -88,7 +88,7 @@ export interface NotificationActor extends Pick<User, 'id' | 'name' | 'avatarUrl
 export interface Notification {
   id: string;
   recipientId: string;
-  actorId: string;
+  actorId?: string; // actorId is now optional
   actor: NotificationActor;
   type: 'connection_request' | 'connection_accepted' | 'like' | 'comment' | 'system' | 'community_request';
   message: string;

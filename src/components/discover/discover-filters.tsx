@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Filter, RotateCcw, Search } from "lucide-react";
 import { useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { useDebounce } from 'usehooks-ts';
+import { useDebounceValue } from 'usehooks-ts';
 
 
 export const discoverFiltersSchema = z.object({
@@ -46,7 +46,7 @@ export function DiscoverFilters({
   });
 
   const watchedValues = form.watch();
-  const debouncedFilters = useDebounce<DiscoverFiltersValues>(watchedValues, 500);
+  const [debouncedFilters] = useDebounceValue<DiscoverFiltersValues>(watchedValues, 500);
 
   useEffect(() => {
     onFilterChange(debouncedFilters);
@@ -137,5 +137,3 @@ export function DiscoverFilters({
     </Card>
   );
 }
-
-    

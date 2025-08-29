@@ -78,8 +78,9 @@ async function getCommunityPosts(communityId: string, blockedUserIds: string[]):
   return posts;
 }
 
-export default function CommunityPage({ params }: { params: { communityId: string } }) {
-  const communityId = params.communityId;
+export default function CommunityPage() {
+  const params = useParams();
+  const communityId = params.communityId as string;
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { blockedUserIds } = useBlockedUsers();
@@ -95,6 +96,7 @@ export default function CommunityPage({ params }: { params: { communityId: strin
 
 
   const fetchData = useCallback(async () => {
+    if (!communityId) return;
     setIsLoading(true);
     try {
       const communityDetails = await getCommunityDetails(communityId);

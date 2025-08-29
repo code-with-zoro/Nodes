@@ -178,9 +178,18 @@ export default function StudyPage() {
     </div>
 
     <AlertDialog open={isLeaderboardOpen} onOpenChange={setIsLeaderboardOpen}>
-        <AlertDialogContent className="max-w-lg">
-             <Leaderboard entries={leaderboardEntries} />
-             <AlertDialogFooter>
+        <AlertDialogContent className="max-w-lg p-0">
+             <AlertDialogHeader className="p-6 pb-4">
+                <AlertDialogTitle className="flex items-center gap-2 text-xl">
+                    <Trophy className="w-6 h-6 text-amber-500" />
+                    Weekly Leaderboard
+                </AlertDialogTitle>
+                <AlertDialogDescription>Top participants and scores for this week.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="px-6">
+                <Leaderboard entries={leaderboardEntries} />
+            </div>
+             <AlertDialogFooter className="p-6 pt-4 bg-muted/50 rounded-b-lg">
                 <AlertDialogCancel>Close</AlertDialogCancel>
              </AlertDialogFooter>
         </AlertDialogContent>

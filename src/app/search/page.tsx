@@ -79,9 +79,7 @@ async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: 
 async function getFilteredCommunities(searchTerm?: string): Promise<Community[]> {
   try {
     const communitiesRef = collection(db, 'communities');
-    // Sort by document ID in descending order. This gives us the most recent items
-    // without needing a dedicated index, as Firestore IDs are chronologically ordered.
-    const q = query(communitiesRef, orderBy(documentId(), 'desc'));
+    const q = query(communitiesRef); // Removed orderBy to prevent index requirement
     const querySnapshot = await getDocs(q);
 
     let communities: Community[] = [];
@@ -91,10 +89,12 @@ async function getFilteredCommunities(searchTerm?: string): Promise<Community[]>
       communities.push({
         id: doc.id,
         ...data,
-        // Correctly handle Firestore Timestamp object
         createdAt: createdAt && typeof createdAt.toDate === 'function' ? createdAt.toDate() : new Date()
       } as Community);
     });
+
+    // Sort on the client side
+    communities.sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
 
     if (searchTerm) {
       const lowercasedTerm = searchTerm.toLowerCase();

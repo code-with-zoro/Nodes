@@ -78,9 +78,8 @@ async function getCommunityPosts(communityId: string, blockedUserIds: string[]):
   return posts;
 }
 
-export default function CommunityPage() {
-  const params = useParams();
-  const communityId = params.communityId as string;
+export default function CommunityPage({ params }: { params: { communityId: string } }) {
+  const communityId = params.communityId;
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { blockedUserIds } = useBlockedUsers();
@@ -168,7 +167,6 @@ export default function CommunityPage() {
         });
 
         toast({ title: 'Success', description: `Welcome to ${community.name}!` });
-        setMembershipStatus('member');
         setCommunity(prev => prev ? { ...prev, memberCount: prev.memberCount + 1 } : null);
 
       } else { // private
@@ -410,3 +408,5 @@ function PostCardSkeleton() {
       </div>
     )
   }
+
+    

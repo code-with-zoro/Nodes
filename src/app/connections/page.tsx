@@ -13,7 +13,7 @@ import { PendingRequestCard } from '@/components/connections/pending-request-car
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { db } from '@/lib/firebase/client';
-import { collection, doc, getDocs, getDoc, query, where, writeBatch, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, getDoc, query, where, writeBatch, deleteDoc, orderBy } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -34,37 +34,51 @@ async function getConnections(userId: string): Promise<User[]> {
     .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as User));
 }
 
+// Refactored to not require a composite index
 async function getIncomingRequests(userId: string): Promise<Notification[]> {
     const notificationsRef = collection(db, 'notifications');
+    // More general query, ordering by creation time
     const q = query(
         notificationsRef,
         where('recipientId', '==', userId),
-        where('type', '==', 'connection_request'),
-        where('status', '==', 'pending')
+        orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+    // Filter on the client side
+    return snapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() } as Notification))
+      .filter(n => n.type === 'connection_request' && n.status === 'pending');
 }
 
+
+// Refactored to not require a composite index and to correctly fetch recipient data
 async function getPendingRequests(userId: string): Promise<Notification[]> {
     const notificationsRef = collection(db, 'notifications');
     const q = query(
         notificationsRef,
         where('actor.id', '==', userId),
-        where('type', '==', 'connection_request'),
-        where('status', '==', 'pending')
+        orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    
-    const requests = await Promise.all(snapshot.docs.map(async (d) => {
-        const data = d.data() as Notification;
-        const userDoc = await getDoc(doc(db, 'users', data.recipientId));
-        if (userDoc.exists()) {
-           data.actor = userDoc.data() as any; // a bit of a hack, actor becomes recipient
-        }
-        return { id: d.id, ...data };
-    }));
-    return requests as Notification[];
+
+    // Filter for pending connection requests on the client
+    const pendingRequests = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() } as Notification))
+        .filter(n => n.type === 'connection_request' && n.status === 'pending');
+
+    // Fetch the recipient's user details for each pending request
+    const requestsWithRecipientData = await Promise.all(
+        pendingRequests.map(async (request) => {
+            const userDoc = await getDoc(doc(db, 'users', request.recipientId));
+            if (userDoc.exists()) {
+                // Overload the actor field to pass recipient info to the card
+                // This is a bit of a hack, but avoids changing the card component's props
+                request.actor = userDoc.data() as any; 
+            }
+            return request;
+        })
+    );
+    return requestsWithRecipientData;
 }
 
 
@@ -257,3 +271,5 @@ function CardSkeleton() {
       </Card>
     );
   }
+
+    

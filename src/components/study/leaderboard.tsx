@@ -6,6 +6,7 @@ import type { LeaderboardEntry } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Trophy, BarChart2, Star } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface LeaderboardProps {
   entries: LeaderboardEntry[];
@@ -21,7 +22,7 @@ const LeaderboardComponent = ({ entries, title = "Weekly Leaderboard" }: Leaderb
   const sortedEntries = [...entries].sort((a, b) => b.score - a.score || b.participation - a.participation);
 
   return (
-    <Card className="shadow-lg">
+    <Card className="shadow-none border-none">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-xl">
           <Trophy className="w-6 h-6 text-amber-500" />
@@ -29,7 +30,8 @@ const LeaderboardComponent = ({ entries, title = "Weekly Leaderboard" }: Leaderb
         </CardTitle>
         <CardDescription>Top participants and scores for this week.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
+        <ScrollArea className="h-80 pr-4">
         {sortedEntries.length > 0 ? (
           <ul className="space-y-3">
             {sortedEntries.map((entry, index) => (
@@ -65,6 +67,7 @@ const LeaderboardComponent = ({ entries, title = "Weekly Leaderboard" }: Leaderb
         ) : (
           <p className="text-muted-foreground text-center py-4">Leaderboard data is not available yet.</p>
         )}
+        </ScrollArea>
       </CardContent>
     </Card>
   );

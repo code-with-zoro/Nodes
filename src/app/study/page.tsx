@@ -3,8 +3,8 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { StudyQuestion as StudyQuestionType } from '@/types';
-import { mockStudyQuestions } from '@/lib/mock-data';
+import type { StudyQuestion as StudyQuestionType, LeaderboardEntry } from '@/types';
+import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BookOpen, AlertTriangle, ListChecks, Trophy } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -13,6 +13,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { QuestionListItem } from '@/components/study/question-list-item';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogCancel,
+  AlertDialogFooter
+} from "@/components/ui/alert-dialog";
+import { Leaderboard } from '@/components/study/leaderboard';
+
 
 const ALL_DOMAINS_OPTION = "all";
 
@@ -38,10 +49,13 @@ export default function StudyPage() {
   const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
   const [availableDomains, setAvailableDomains] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
 
   useEffect(() => {
     const allDomainsFromMock = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
     setAvailableDomains([ALL_DOMAINS_OPTION, ...allDomainsFromMock]);
+    setLeaderboardEntries(mockLeaderboardData);
   }, []);
 
   useEffect(() => {
@@ -80,6 +94,7 @@ export default function StudyPage() {
   };
 
   return (
+    <>
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="flex justify-between items-center gap-4">
         <h1 className="text-3xl font-bold text-foreground flex items-center">
@@ -89,7 +104,7 @@ export default function StudyPage() {
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-                <Button variant="outline" size="icon" className="shadow-sm">
+                <Button variant="outline" size="icon" className="shadow-sm" onClick={() => setIsLeaderboardOpen(true)}>
                     <Trophy className="w-5 h-5 text-amber-500" />
                     <span className="sr-only">View Leaderboard</span>
                 </Button>
@@ -161,5 +176,15 @@ export default function StudyPage() {
         </CardContent>
       </Card>
     </div>
+
+    <AlertDialog open={isLeaderboardOpen} onOpenChange={setIsLeaderboardOpen}>
+        <AlertDialogContent className="max-w-lg">
+             <Leaderboard entries={leaderboardEntries} />
+             <AlertDialogFooter>
+                <AlertDialogCancel>Close</AlertDialogCancel>
+             </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

@@ -168,7 +168,17 @@ export const mockStudyQuestions: StudyQuestion[] = [
   },
 ];
 
-export const mockLeaderboardData: LeaderboardEntry[] = [];
+export const mockLeaderboardData: LeaderboardEntry[] = [
+    { userId: 'user1', userName: 'Ayush Singh', avatarUrl: 'https://placehold.co/40x40.png?text=AS', score: 1250, participation: 30 },
+    { userId: 'user2', userName: 'Ben Miller', avatarUrl: 'https://placehold.co/40x40.png?text=BM', score: 1100, participation: 28 },
+    { userId: 'user3', userName: 'Chloe Davis', avatarUrl: 'https://placehold.co/40x40.png?text=CD', score: 1050, participation: 32 },
+    { userId: 'user4', userName: 'David Garcia', avatarUrl: 'https://placehold.co/40x40.png?text=DG', score: 980, participation: 25 },
+    { userId: 'user5', userName: 'Emily White', avatarUrl: 'https://placehold.co/40x40.png?text=EW', score: 950, participation: 29 },
+    { userId: 'user6', userName: 'Frank Harris', avatarUrl: 'https://placehold.co/40x40.png?text=FH', score: 870, participation: 22 },
+    { userId: 'user7', userName: 'Grace Lee', avatarUrl: 'https://placehold.co/40x40.png?text=GL', score: 820, participation: 26 },
+    { userId: 'user8', userName: 'Henry Clark', avatarUrl: 'https://placehold.co/40x40.png?text=HC', score: 760, participation: 20 },
+];
+
 
 export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
   'dsa-q1': [],

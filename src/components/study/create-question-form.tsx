@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { PlusCircle, MessageSquare, Lock, Globe, Settings, Code, FileText, Columns } from "lucide-react";
-import type { StudyQuestion, QuestionType } from "@/types";
+import type { StudyQuestion } from "@/types";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
@@ -87,6 +87,11 @@ export function CreateQuestionForm() {
       questionText: "",
       areCommentsEnabled: true,
       isPublic: true,
+      answerText: "",
+      starterCode: "",
+      sharedContext: "",
+      topicA: "",
+      topicB: "",
     },
   });
 
@@ -258,7 +263,7 @@ export function CreateQuestionForm() {
                                     defaultValue="// some comment"
                                     theme="vs-dark"
                                     value={field.value}
-                                    onChange={(value) => field.onChange(value)}
+                                    onChange={(value) => field.onChange(value || '')}
                                 />
                                </div>
                             </FormControl>

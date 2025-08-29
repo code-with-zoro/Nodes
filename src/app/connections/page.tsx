@@ -43,9 +43,14 @@ export default function ConnectionsPage() {
   const fetchConnections = useCallback(async () => {
     if (!currentUser) return;
     setIsLoading(true);
-    const friends = await getConnections(currentUser.id);
-    setConnectedFriends(friends);
-    setIsLoading(false);
+    try {
+        const friends = await getConnections(currentUser.id);
+        setConnectedFriends(friends);
+    } catch (e) {
+        console.error("Failed to fetch connections:", e);
+    } finally {
+        setIsLoading(false);
+    }
   }, [currentUser]);
 
   useEffect(() => {

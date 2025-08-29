@@ -37,7 +37,8 @@ import {
   serverTimestamp,
   doc,
   setDoc,
-  deleteDoc
+  deleteDoc,
+  or,
 } from 'firebase/firestore';
 
 
@@ -80,15 +81,27 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 
     try {
         const notificationsRef = collection(db, "notifications");
+        // Check for a pending request in either direction
         const q = query(notificationsRef, 
             where("type", "==", "connection_request"),
-            where("actor.id", "==", currentUser.id),
-            where("recipientId", "==", user.id)
+            where("status", "==", "pending"),
+            or(
+                where("actor.id", "==", currentUser.id),
+                where("recipientId", "==", currentUser.id)
+            )
         );
 
-        const existingRequest = await getDocs(q);
-        if (!existingRequest.empty) {
-            toast({ title: 'Request Already Sent', description: 'You have already sent a connection request to this user.', variant: 'default' });
+        const existingRequestsSnapshot = await getDocs(q);
+        const requestAlreadyExists = existingRequestsSnapshot.docs.some(doc => {
+            const data = doc.data();
+            const recipientId = data.recipientId;
+            const actorId = data.actor.id;
+            // Check if the existing request is between the current user and the target user
+            return (actorId === currentUser.id && recipientId === user.id) || (actorId === user.id && recipientId === currentUser.id);
+        });
+
+        if (requestAlreadyExists) {
+            toast({ title: 'Request Already Pending', description: 'A connection request between you and this user is already pending.', variant: 'default' });
             return;
         }
 
@@ -427,3 +440,5 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 }
 
 export const UserProfileCard = memo(UserProfileCardComponent);
+
+    

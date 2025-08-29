@@ -17,13 +17,20 @@ import { useRouter } from "next/navigation";
 import { addMockStudyQuestion } from "@/lib/mock-data";
 import { domainOptions } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import dynamic from 'next/dynamic';
+import { Skeleton } from "@/components/ui/skeleton";
+
+const Editor = dynamic(() => import('@monaco-editor/react').then(mod => mod.Editor), {
+    ssr: false,
+    loading: () => <Skeleton className="h-[200px] w-full" />,
+});
+
 
 const createQuestionSchema = z.object({
   questionType: z.enum(['standard', 'coding', 'difference']),
-  domain: z.string({ required_error: "Please select a domain." }),
+  domain: z.string({ required_error: "Please select a domain." }).min(1, "Please select a domain."),
   questionText: z.string().min(10, "Question must be at least 10 characters.").max(1000),
   
   // Standard and Coding
@@ -244,7 +251,16 @@ export function CreateQuestionForm() {
                             <FormItem>
                             <FormLabel>Starter Code (Optional)</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Provide some boilerplate code for the user to start with." className="resize-y min-h-[120px] font-mono" {...field}/>
+                               <div className="border rounded-md overflow-hidden">
+                                 <Editor
+                                    height="200px"
+                                    defaultLanguage="javascript"
+                                    defaultValue="// some comment"
+                                    theme="vs-dark"
+                                    value={field.value}
+                                    onChange={(value) => field.onChange(value)}
+                                />
+                               </div>
                             </FormControl>
                             <FormMessage />
                             </FormItem>

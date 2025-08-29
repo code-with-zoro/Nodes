@@ -135,74 +135,59 @@ export function CreateQuestionForm() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <CardContent className="space-y-6">
-             <FormField
-              control={form.control}
-              name="questionType"
-              render={({ field }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel>Question Format</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      className="grid grid-cols-1 md:grid-cols-3 gap-4"
-                    >
-                      <FormItem>
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                control={form.control}
+                name="questionType"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Question Format</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                            <RadioGroupItem value="standard" id="q-standard" className="sr-only peer" />
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a question format" />
+                        </SelectTrigger>
                         </FormControl>
-                        <FormLabel htmlFor="q-standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
-                           <FileText className="mb-3 h-6 w-6" /> Standard Q&A
-                        </FormLabel>
-                      </FormItem>
-                       <FormItem>
+                        <SelectContent>
+                            <SelectItem value="standard">
+                                <span className="flex items-center"><FileText className="w-4 h-4 mr-2" />Standard Q&A</span>
+                            </SelectItem>
+                            <SelectItem value="coding">
+                                <span className="flex items-center"><Code className="w-4 h-4 mr-2" />Coding Challenge</span>
+                            </SelectItem>
+                            <SelectItem value="difference">
+                                <span className="flex items-center"><Columns className="w-4 h-4 mr-2" />Difference Between</span>
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="domain"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Domain</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                           <RadioGroupItem value="coding" id="q-coding" className="sr-only peer" />
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select the question's domain" />
+                        </SelectTrigger>
                         </FormControl>
-                         <FormLabel htmlFor="q-coding" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
-                           <Code className="mb-3 h-6 w-6" /> Coding Challenge
-                        </FormLabel>
-                      </FormItem>
-                       <FormItem>
-                        <FormControl>
-                           <RadioGroupItem value="difference" id="q-difference" className="sr-only peer" />
-                        </FormControl>
-                        <FormLabel htmlFor="q-difference" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer">
-                           <Columns className="mb-3 h-6 w-6" /> Difference Between
-                        </FormLabel>
-                      </FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                        <SelectContent>
+                        {domainOptions.map(option => (
+                            <SelectItem key={option} value={option}>{option}</SelectItem>
+                        ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+             </div>
             
-            <FormField
-              control={form.control}
-              name="domain"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Domain</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select the question's domain" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {domainOptions.map(option => (
-                        <SelectItem key={option} value={option}>{option}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    Categorizing helps others find relevant questions.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             <FormField
               control={form.control}
               name="questionText"

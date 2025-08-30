@@ -14,13 +14,14 @@ import type { StudyQuestion } from "@/types";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
-import { addMockStudyQuestion } from "@/lib/mock-data";
 import { domainOptions } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import dynamic from 'next/dynamic';
 import { Skeleton } from "@/components/ui/skeleton";
+import { db } from "@/lib/firebase/client";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 const Editor = dynamic(() => import('@monaco-editor/react').then(mod => mod.Editor), {
     ssr: false,
@@ -108,32 +109,39 @@ export function CreateQuestionForm() {
     }
     
     setIsSubmitting(true);
-    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    try {
+        const newQuestionData: Omit<StudyQuestion, 'id'> = {
+            authorId: currentUser.id,
+            domain: values.domain,
+            questionText: values.questionText,
+            questionType: values.questionType,
+            areCommentsEnabled: values.areCommentsEnabled,
+            isPublic: values.isPublic,
+            commentsCount: 0,
+            createdAt: serverTimestamp(),
+            // Add fields based on type
+            ...(values.questionType === 'standard' && { answerText: values.answerText }),
+            ...(values.questionType === 'coding' && { answerText: values.answerText, starterCode: values.starterCode }),
+            ...(values.questionType === 'difference' && { sharedContext: values.sharedContext, topicA: values.topicA, topicB: values.topicB }),
+        };
 
-    const newQuestion: StudyQuestion = {
-        id: `question-${Date.now()}`,
-        authorId: currentUser.id,
-        domain: values.domain,
-        questionText: values.questionText,
-        questionType: values.questionType,
-        areCommentsEnabled: values.areCommentsEnabled,
-        isPublic: values.isPublic,
-        // Add fields based on type
-        ...(values.questionType === 'standard' && { answerText: values.answerText }),
-        ...(values.questionType === 'coding' && { answerText: values.answerText, starterCode: values.starterCode }),
-        ...(values.questionType === 'difference' && { sharedContext: values.sharedContext, topicA: values.topicA, topicB: values.topicB }),
-    };
-    
-    addMockStudyQuestion(newQuestion);
-    
-    toast({
-      title: "Question Created!",
-      description: "Your question has been added to the Study Hub.",
-      variant: "default",
-    });
-    
-    form.reset();
-    router.push('/study');
+        await addDoc(collection(db, "studyQuestions"), newQuestionData);
+        
+        toast({
+          title: "Question Created!",
+          description: "Your question has been added to the Study Hub.",
+          variant: "default",
+        });
+        
+        form.reset();
+        router.push('/study');
+    } catch (error) {
+        console.error("Error creating question:", error);
+        toast({ title: 'Error', description: 'Could not create the question.', variant: 'destructive'});
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (

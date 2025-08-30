@@ -10,7 +10,6 @@ import { ChevronDown, ChevronUp, MessageSquare, Play, SendHorizontal, ArrowLeft,
 import { CommentInput } from '@/components/feed/comment-input';
 import { CommentListItem } from '@/components/feed/comment-list-item';
 import { useAuth } from '@/components/auth/auth-provider';
-import { mockStudyQuestionComments, mockStudyQuestions } from '@/lib/mock-data';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,6 +19,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { db } from '@/lib/firebase/client';
+import {
+  doc,
+  getDoc,
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  writeBatch,
+  increment,
+  Timestamp,
+} from 'firebase/firestore';
+
 
 const Editor = dynamic(() => import('@monaco-editor/react').then(mod => mod.Editor), {
     ssr: false,
@@ -31,6 +45,7 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
   const [showAnswer, setShowAnswer] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
@@ -44,7 +59,6 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
   
   useEffect(() => {
-    setComments(mockStudyQuestionComments[question.id] || []);
     setCodeAnswer(question.starterCode || '');
   }, [question.id, question.starterCode]);
 
@@ -74,31 +88,63 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
     }
   }, [selectedLanguage, question.starterCode, question.questionType]);
 
+  useEffect(() => {
+    if (!showComments) return;
+
+    setCommentsLoading(true);
+    const commentsQuery = query(collection(db, 'studyQuestions', question.id, 'comments'), orderBy('createdAt', 'asc'));
+    
+    const unsubscribe = onSnapshot(commentsQuery, (snapshot) => {
+        const fetchedComments: Comment[] = [];
+        snapshot.forEach((doc) => {
+            const data = doc.data();
+            fetchedComments.push({
+                id: doc.id,
+                ...data
+            } as Comment);
+        });
+        setComments(fetchedComments);
+        setCommentsLoading(false);
+    }, (error) => {
+        console.error("Error fetching comments:", error);
+        toast({ title: 'Error', description: 'Could not load comments.', variant: 'destructive'});
+        setCommentsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [showComments, question.id, toast]);
+
+
   const handleCommentSubmit = useCallback(async (commentText: string) => {
     if (!currentUser) return;
     setIsSubmittingComment(true);
 
-    await new Promise(resolve => setTimeout(resolve, 500));
+    try {
+        const batch = writeBatch(db);
+        const questionRef = doc(db, 'studyQuestions', question.id);
+        const commentRef = doc(collection(questionRef, 'comments'));
+        
+        batch.set(commentRef, {
+            postId: question.id, // Keep postId for consistency with other comment types if needed
+            userId: currentUser.id,
+            userName: currentUser.name || "User",
+            userAvatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
+            content: commentText,
+            createdAt: serverTimestamp(),
+        });
+        
+        batch.update(questionRef, { commentsCount: increment(1) });
+        
+        await batch.commit();
 
-    const newComment: Comment = {
-      id: `comment-${question.id}-${Date.now()}`,
-      postId: question.id,
-      userId: currentUser.id,
-      userName: currentUser.name || "User",
-      userAvatarUrl: currentUser.avatarUrl || `https://picsum.photos/seed/${currentUser.id}/40/40`,
-      content: commentText,
-      timestamp: new Date().toISOString(),
-    };
-
-    setComments(prevComments => [...prevComments, newComment]);
-
-    if (!mockStudyQuestionComments[question.id]) {
-      mockStudyQuestionComments[question.id] = [];
+    } catch (error) {
+        console.error("Error submitting comment:", error);
+        toast({ title: 'Error', description: 'Could not submit your comment.', variant: 'destructive'});
+    } finally {
+        setIsSubmittingComment(false);
     }
-    mockStudyQuestionComments[question.id].push(newComment);
 
-    setIsSubmittingComment(false);
-  }, [currentUser, question.id]);
+  }, [currentUser, question.id, toast]);
 
   const handleRunCode = useCallback(() => {
     toast({
@@ -279,14 +325,16 @@ function StudyQuestionView({ question }: { question: StudyQuestion }) {
       <CardFooter className="flex-col items-start p-4 border-t">
         <Button variant="ghost" size="sm" onClick={() => setShowComments(!showComments)} className="text-muted-foreground hover:text-primary px-0">
           <MessageSquare className="mr-2 h-4 w-4" />
-          Discuss ({comments.length})
+          Discuss ({question.commentsCount || 0})
           {showComments ? <ChevronUp className="ml-1 h-3 w-3" /> : <ChevronDown className="ml-1 h-3 w-3" />}
         </Button>
 
         {showComments && (
           <div className="w-full mt-3">
             <Separator className="mb-3"/>
-            {comments.length > 0 ? (
+            {commentsLoading ? (
+                <p className="text-xs text-muted-foreground text-center py-2">Loading comments...</p>
+            ) : comments.length > 0 ? (
               <div className="space-y-2 max-h-80 overflow-y-auto pr-1 mb-3">
                 {comments.map(comment => (
                   <CommentListItem key={comment.id} comment={comment} />
@@ -324,14 +372,25 @@ export default function StudyQuestionPage() {
     useEffect(() => {
         setIsLoading(true);
         if (questionId) {
-            // Simulate fetching data
-            setTimeout(() => {
-                const foundQuestion = mockStudyQuestions.find(q => q.id === questionId);
-                if(foundQuestion) {
-                    setQuestion(foundQuestion);
+            const questionDocRef = doc(db, 'studyQuestions', questionId);
+            const unsubscribe = onSnapshot(questionDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    setQuestion({
+                        id: docSnap.id,
+                        ...data,
+                        createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
+                    } as StudyQuestion);
+                } else {
+                    setQuestion(null);
                 }
                 setIsLoading(false);
-            }, 300);
+            }, (error) => {
+                console.error("Error fetching question:", error);
+                setQuestion(null);
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
         } else {
              setIsLoading(false);
         }

@@ -35,6 +35,7 @@ export interface Comment {
   userAvatarUrl: string;
   content: string;
   timestamp: Timestamp | Date | string;
+  createdAt?: Timestamp | FieldValue | Date;
 }
 
 export interface Post {
@@ -150,6 +151,8 @@ export interface StudyQuestion {
   areCommentsEnabled: boolean;
   isPublic: boolean;
   authorId: string;
+  commentsCount: number;
+  createdAt: Timestamp | FieldValue | Date;
 }
 
 

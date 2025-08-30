@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { StudyQuestion as StudyQuestionType, LeaderboardEntry } from '@/types';
-import { mockStudyQuestions, mockLeaderboardData } from '@/lib/mock-data';
+import { mockLeaderboardData } from '@/lib/mock-data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BookOpen, AlertTriangle, ListChecks, Trophy, PlusCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -24,9 +24,43 @@ import {
   AlertDialogFooter
 } from "@/components/ui/alert-dialog";
 import { Leaderboard } from '@/components/study/leaderboard';
+import { db } from '@/lib/firebase/client';
+import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { domainOptions } from '@/lib/constants';
 
 
 const ALL_DOMAINS_OPTION = "all";
+
+async function getStudyQuestions(domain?: string): Promise<StudyQuestionType[]> {
+    const questionsRef = collection(db, 'studyQuestions');
+    let q;
+    if (domain && domain !== ALL_DOMAINS_OPTION) {
+      q = query(questionsRef, where('domain', '==', domain), orderBy('createdAt', 'desc'));
+    } else {
+      q = query(questionsRef, orderBy('createdAt', 'desc'));
+    }
+  
+    try {
+      const querySnapshot = await getDocs(q);
+      return querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
+        } as StudyQuestionType;
+      });
+    } catch (error: any) {
+      if (error.message.includes('indexes')) {
+        console.error("Firestore index required. Please check the console for a link to create it.", error);
+      } else {
+        console.error("Error fetching study questions:", error);
+      }
+      return [];
+    }
+}
+
 
 function StudyPageSkeleton() {
     return (
@@ -46,51 +80,46 @@ function StudyPageSkeleton() {
 
 export default function StudyPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
-  const [filteredQuestions, setFilteredQuestions] = useState<StudyQuestionType[]>([]);
-  const [selectedDomain, setSelectedDomain] = useState<string | undefined>(undefined);
-  const [availableDomains, setAvailableDomains] = useState<string[]>([]);
+  const { toast } = useToast();
+
+  const [questions, setQuestions] = useState<StudyQuestionType[]>([]);
+  const [selectedDomain, setSelectedDomain] = useState<string>(ALL_DOMAINS_OPTION);
   const [isLoading, setIsLoading] = useState(true);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
 
   useEffect(() => {
-    const allDomainsFromMock = [...new Set(mockStudyQuestions.map(q => q.domain))].sort();
-    setAvailableDomains([ALL_DOMAINS_OPTION, ...allDomainsFromMock]);
     setLeaderboardEntries(mockLeaderboardData);
   }, []);
 
   useEffect(() => {
-    if (authLoading || availableDomains.length === 0) return;
+    if (authLoading) return;
     
-    setIsLoading(true);
-    let initialSelectedDomain = ALL_DOMAINS_OPTION;
-    if (currentUser?.domain && availableDomains.includes(currentUser.domain)) {
-        initialSelectedDomain = currentUser.domain;
+    if (currentUser?.domain && domainOptions.includes(currentUser.domain)) {
+        setSelectedDomain(currentUser.domain);
+    } else {
+        setSelectedDomain(ALL_DOMAINS_OPTION);
     }
-    
-    setSelectedDomain(prevSelected => {
-      if (prevSelected === undefined || !availableDomains.includes(prevSelected)) {
-        return initialSelectedDomain;
-      }
-      return prevSelected;
-    });
-    
-  }, [currentUser, authLoading, availableDomains]);
+
+  }, [currentUser, authLoading]);
+
+  const fetchQuestions = useCallback(async () => {
+    setIsLoading(true);
+    try {
+        const fetchedQuestions = await getStudyQuestions(selectedDomain);
+        setQuestions(fetchedQuestions);
+    } catch (error) {
+        console.error(error);
+        toast({ title: 'Error', description: 'Could not load study questions.', variant: 'destructive' });
+    }
+    setIsLoading(false);
+  }, [selectedDomain, toast]);
 
   useEffect(() => {
-    let questionsToSet = [];
-    if (selectedDomain === ALL_DOMAINS_OPTION || !selectedDomain) {
-        questionsToSet = mockStudyQuestions;
-    } else {
-        questionsToSet = mockStudyQuestions.filter(q => q.domain === selectedDomain);
-    }
-    setFilteredQuestions(questionsToSet);
-    setIsLoading(false); 
-  }, [selectedDomain]);
-
+    fetchQuestions();
+  }, [fetchQuestions]);
 
   const handleDomainChange = (value: string) => {
-    setIsLoading(true);
     setSelectedDomain(value);
   };
 
@@ -108,9 +137,8 @@ export default function StudyPage() {
                     <PlusCircle className="mr-2 h-4 w-4" /> Create Question
                 </Link>
             </Button>
-            {availableDomains.length > 0 && (
             <Select
-                value={selectedDomain || ALL_DOMAINS_OPTION}
+                value={selectedDomain}
                 onValueChange={handleDomainChange}
                 disabled={isLoading}
             >
@@ -118,14 +146,12 @@ export default function StudyPage() {
                 <SelectValue placeholder="Select a domain..." />
                 </SelectTrigger>
                 <SelectContent>
-                {availableDomains.map(domain => (
-                    <SelectItem key={domain} value={domain}>
-                    {domain === ALL_DOMAINS_OPTION ? "All Domains" : domain}
-                    </SelectItem>
+                <SelectItem value={ALL_DOMAINS_OPTION}>All Domains</SelectItem>
+                {domainOptions.map(domain => (
+                    <SelectItem key={domain} value={domain}>{domain}</SelectItem>
                 ))}
                 </SelectContent>
             </Select>
-            )}
             <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
@@ -165,9 +191,9 @@ export default function StudyPage() {
 
             {isLoading ? (
                 <StudyPageSkeleton />
-            ) : filteredQuestions.length > 0 ? (
+            ) : questions.length > 0 ? (
                 <div className="space-y-3">
-                    {filteredQuestions.map(question => (
+                    {questions.map(question => (
                         <QuestionListItem key={question.id} question={question} />
                     ))}
                 </div>
@@ -175,7 +201,7 @@ export default function StudyPage() {
                 <div className="text-center py-10 text-muted-foreground">
                     <ListChecks className="mx-auto h-12 w-12 mb-4 opacity-50" />
                     <p className="text-lg font-medium text-foreground">No Questions Found</p>
-                    <p className="text-sm">No study questions match the selected domain.</p>
+                    <p className="text-sm">No study questions match the selected domain. Be the first to create one!</p>
                 </div>
             )}
         </CardContent>

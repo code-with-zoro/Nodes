@@ -92,12 +92,15 @@ export function addMockMeetup(newMeetup: Meetup) {
   }
 }
 
-
-export let mockStudyQuestions: StudyQuestion[] = [];
-
+// ----- STUDY QUESTIONS ARE NOW IN FIRESTORE -----
+export const mockStudyQuestions: StudyQuestion[] = [];
+// This function is now deprecated and will be removed in a future cleanup.
 export function addMockStudyQuestion(newQuestion: StudyQuestion) {
-  mockStudyQuestions.unshift(newQuestion);
+  console.warn("addMockStudyQuestion is deprecated. Questions are now written to Firestore.");
 }
+// This object is deprecated. Comments are now a subcollection in Firestore.
+export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {};
+
 
 export const mockLeaderboardData: LeaderboardEntry[] = [
     { userId: 'user1', userName: 'Ayush Singh', avatarUrl: 'https://placehold.co/40x40.png?text=AS', score: 1250, participation: 30 },
@@ -110,12 +113,6 @@ export const mockLeaderboardData: LeaderboardEntry[] = [
     { userId: 'user8', userName: 'Henry Clark', avatarUrl: 'https://placehold.co/40x40.png?text=HC', score: 760, participation: 20 },
 ];
 
-
-export let mockStudyQuestionComments: { [questionId: string]: Comment[] } = {
-  'dsa-q1': [],
-  'webdev-q1': [],
-  'ca-q1': []
-};
 
 export const mockAppUpdates: AppUpdate[] = [
   {

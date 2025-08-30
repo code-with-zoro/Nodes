@@ -1,36 +1,12 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
-
-// Initialize Firebase Admin SDK
-function initializeFirebaseAdmin() {
-  if (getApps().length > 0) {
-    return;
-  }
-  
-  const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-  if (!serviceAccountKey) {
-    throw new Error('Firebase service account key is not set in environment variables.');
-  }
-  
-  try {
-    const serviceAccount = JSON.parse(serviceAccountKey);
-    initializeApp({
-      credential: cert(serviceAccount)
-    });
-  } catch(e) {
-    console.error("Failed to parse Firebase service account key:", e);
-    throw new Error("Firebase service account key is malformed.");
-  }
-}
-
+import { FieldValue } from 'firebase-admin/firestore';
+import { adminDb, adminAuth } from '@/lib/firebase/server';
 
 export async function POST(req: NextRequest) {
   try {
-    initializeFirebaseAdmin();
-    const db = getFirestore();
+    const db = adminDb;
+    const auth = adminAuth;
 
     const body = await req.json();
     const { classCode, token } = body;
@@ -40,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Verify user's token
-    const decodedToken = await getAuth().verifyIdToken(token);
+    const decodedToken = await auth.verifyIdToken(token);
     const userId = decodedToken.uid;
 
     // Find the classroom with the given code

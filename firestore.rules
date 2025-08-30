@@ -1,124 +1,104 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------------- USERS ----------------
+    // Helper function to check if a user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the user is the owner of a resource
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Users Collection:
+    // - Allow users to read any profile.
+    // - Allow users to create their own profile upon signup.
+    // - Allow users to update their own profile only.
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == userId;
-      allow delete: if false;
-
-      // Subcollections (like likedPosts, savedPosts, blocked, connections)
-      match /{subcollection}/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
+      allow read;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
     }
-
-    // ---------------- POSTS ----------------
+    
+    // User Subcollections (e.g., likedPosts, savedPosts, blocked, connections)
+    // - Only the owner of the user profile can interact with their own subcollections.
+    match /users/{userId}/{collection}/{docId} {
+        allow read, write: if isOwner(userId);
+    }
+    
+    // Posts Collection:
+    // - Allow anyone to read posts.
+    // - Allow authenticated users to create posts.
+    // - Allow authenticated users to like/unlike (update), but only the owner to fully edit/delete.
+    // - (Liking is handled by creating/deleting docs in a subcollection, not updating the post itself directly)
     match /posts/{postId} {
-      allow read: if request.auth != null;
-
-      allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-            'userId', 'authorName', 'authorAvatarUrl', 'content', 'postType', 'title', 
-            'imageUrl', 'communityId', 'likesCount', 'commentsCount', 'timestamp'
-          ]);
-
-      allow update: if request.auth != null && (
-        (resource.data.userId == request.auth.uid && request.resource.data.keys().hasOnly(['content', 'title'])) ||
-        (request.resource.data.keys().hasOnly(['likesCount', 'commentsCount'])) // Allow updating counts
-      );
-
-      allow delete: if request.auth != null
-        && resource.data.userId == request.auth.uid;
-
-      // Comments
-      match /comments/{commentId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.keys().hasOnly(['postId', 'userId', 'userName', 'userAvatarUrl', 'content', 'timestamp']);
-
-        allow delete: if request.auth != null &&
-          (request.auth.uid == resource.data.userId ||
-           request.auth.uid == get(/databases/$(database)/documents/posts/$(postId)).data.userId);
-
-        allow update: if false;
-      }
-    }
-
-    // ---------------- COMMUNITIES ----------------
-    match /communities/{communityId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly([
-            'creatorId', 'creatorName', 'name', 'description', 
-            'tags', 'imageUrl', 'memberCount', 'privacy', 'createdAt'
-          ]);
-      allow update: if request.auth != null
-        && resource.data.creatorId == request.auth.uid;
-      allow delete: if false;
-
-      match /members/{userId} {
-        allow read: if request.auth != null;
-
-        // Self-join OR creator adds
-        allow create: if request.auth != null &&
-          (request.auth.uid == userId ||
-           get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid);
-
-        // Self-removal OR creator kicks
-        allow delete: if request.auth != null &&
-          (request.auth.uid == userId ||
-           get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId == request.auth.uid);
-
-        // Only creator can update roles
-        allow update: if request.auth != null &&
-          request.auth.uid == get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId;
-      }
-    }
-
-    // ---------------- CHATS ----------------
-    match /chats/{chatId} {
-      // Only participants can read/update
-      allow read, update: if request.auth != null
-        && request.auth.uid in resource.data.participantIds;
-
-      // Only participants can create chat
-      allow create: if request.auth != null
-        && request.auth.uid in request.resource.data.participantIds
-        && request.resource.data.keys().hasOnly(['participantIds', 'participants', 'createdAt', 'updatedAt']);
-
-      allow delete: if false;
-
-      match /messages/{messageId} {
-        allow read: if request.auth != null
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
-
-        allow create: if request.auth != null
-          && request.resource.data.senderId == request.auth.uid
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds
-          && request.resource.data.keys().hasOnly(['senderId', 'senderName', 'senderAvatarUrl', 'content', 'timestamp']);
-
-        allow delete: if request.auth.uid == resource.data.senderId;
-        allow update: if false;
-      }
-    }
-
-    // ---------------- NOTIFICATIONS ----------------
-    match /notifications/{notificationId} {
-      // Recipient or Actor can read
-      allow read: if request.auth != null
-        && (resource.data.recipientId == request.auth.uid || resource.data.actor.id == request.auth.uid);
-
-      // Recipient or Actor can update/delete
-      allow update, delete: if request.auth != null
-        && (request.auth.uid == resource.data.recipientId || request.auth.uid == resource.data.actor.id);
+        allow read;
+        allow create: if isAuthenticated();
+        allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
         
-      allow create: if request.auth != null;
+        // Comments Subcollection
+        match /comments/{commentId} {
+          allow read;
+          allow create: if isAuthenticated();
+          allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+        }
+    }
+    
+    // Communities Collection
+    match /communities/{communityId} {
+      allow read; // Anyone can view community details
+      allow create: if isAuthenticated(); // Any authenticated user can create a community
+      allow update: if isAuthenticated() && isOwner(resource.data.creatorId); // Only creator can edit
+      
+      // Members subcollection
+      match /members/{memberId} {
+        // Public communities: anyone can join (write). Anyone can check who is a member (read).
+        // Private communities: joining would be handled by a cloud function/admin action.
+        // For now, allow authenticated users to read/write to join public communities.
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated(); // Allows joining/leaving
+      }
+    }
+
+    // Notifications Collection
+    // - Users can only read notifications intended for them.
+    // - Users can create notifications (e.g., connection requests).
+    // - Users can update their own notifications (e.g., mark as read).
+    match /notifications/{notificationId} {
+        allow read, update: if isAuthenticated() && isOwner(resource.data.recipientId);
+        allow create: if isAuthenticated();
+    }
+    
+    // StudyQuestions Collection
+    // - Anyone authenticated can read questions.
+    // - Anyone authenticated can create a question.
+    // - Only the author can update/delete their own question.
+    match /studyQuestions/{questionId} {
+        allow read, create: if isAuthenticated();
+        allow update, delete: if isAuthenticated() && isOwner(resource.data.authorId);
+
+        // Comments subcollection for study questions
+        match /comments/{commentId} {
+            allow read;
+            allow create: if isAuthenticated();
+            allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+        }
+    }
+
+    // Chats Collection:
+    // - Allow read/write only if the user is a participant in the chat.
+    match /chats/{chatId} {
+      allow read, update, delete: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow create: if isAuthenticated() && request.auth.uid in request.resource.data.participantIds;
+
+      // Messages Subcollection:
+      // - Allow read/write only if the user is a participant of the parent chat.
+      match /messages/{messageId} {
+        allow read, create: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+      }
     }
   }
 }

@@ -43,9 +43,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Already a member.', classroomId: classroomDoc.id }, { status: 200 });
     }
 
-    // Add user to the classroom
-    await classroomDoc.ref.update({
-      memberIds: FieldValue.arrayUnion(userId)
+    // Add user to the classroom and user's own classroom list
+    const userClassroomRef = db.collection('users').doc(userId).collection('classrooms').doc(classroomDoc.id);
+
+    await db.runTransaction(async (transaction) => {
+        transaction.update(classroomDoc.ref, {
+            memberIds: FieldValue.arrayUnion(userId)
+        });
+        transaction.set(userClassroomRef, {
+            classroomId: classroomDoc.id,
+            joinedAt: FieldValue.serverTimestamp()
+        });
     });
     
     return NextResponse.json({ message: 'Successfully joined classroom.', classroomId: classroomDoc.id }, { status: 200 });

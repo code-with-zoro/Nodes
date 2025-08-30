@@ -13,7 +13,7 @@ import { School, PlusCircle, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase/client";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, writeBatch, doc } from "firebase/firestore";
 import { useState } from "react";
 import type { Classroom } from "@/types";
 
@@ -50,7 +50,9 @@ export default function CreateClassroomPage() {
     setIsSubmitting(true);
     
     try {
-      const newClassroom: Omit<Classroom, 'id'> = {
+      const newClassroomRef = doc(collection(db, "classrooms"));
+
+      const newClassroomData: Omit<Classroom, 'id'> = {
         name: values.name,
         subject: values.subject,
         creatorId: currentUser.id,
@@ -59,10 +61,20 @@ export default function CreateClassroomPage() {
         memberIds: [currentUser.id],
         createdAt: serverTimestamp(),
       };
+      
+      const userClassroomRef = doc(db, "users", currentUser.id, "classrooms", newClassroomRef.id);
 
-      const docRef = await addDoc(collection(db, "classrooms"), newClassroom);
+      const batch = writeBatch(db);
+      batch.set(newClassroomRef, newClassroomData);
+      batch.set(userClassroomRef, {
+        classroomId: newClassroomRef.id,
+        joinedAt: serverTimestamp()
+      });
+
+      await batch.commit();
+
       toast({ title: "Classroom Created!", description: "Your new classroom is ready." });
-      router.push(`/study/classrooms/${docRef.id}`);
+      router.push(`/study/classrooms/${newClassroomRef.id}`);
 
     } catch (error) {
       console.error("Error creating classroom:", error);

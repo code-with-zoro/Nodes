@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -22,8 +23,21 @@ service cloud.firestore {
       allow create: if isOwnerPath(userId);
       allow update: if isOwnerPath(userId);
 
-      match /{collection}/{docId} {
+      // User subcollections (likedPosts, savedPosts, connections, etc.)
+      match /classrooms/{classroomId} {
         allow read, write: if isOwnerPath(userId);
+      }
+      match /blocked/{blockedId} {
+         allow read, write: if isOwnerPath(userId);
+      }
+       match /likedPosts/{postId} {
+         allow read, write: if isOwnerPath(userId);
+      }
+       match /savedPosts/{postId} {
+         allow read, write: if isOwnerPath(userId);
+      }
+      match /connections/{connectionId} {
+         allow read, write: if isOwnerPath(userId);
       }
     }
 
@@ -54,7 +68,7 @@ service cloud.firestore {
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.actorId);
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.actor.id);
       allow read, update: if isAuthenticated() && isOwnerField(resource.data.recipientId);
     }
 
@@ -74,8 +88,10 @@ service cloud.firestore {
 
     // ---------------- CLASSROOMS ----------------
     match /classrooms/{classroomId} {
-      // Any member can read
-      allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      // Any member can read a single classroom doc they belong to
+      allow get: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      // List query is disallowed by default to prevent collection scanning
+      allow list: if false;
 
       // Creator creates classroom and must also be in members array
       allow create: if isAuthenticated() &&

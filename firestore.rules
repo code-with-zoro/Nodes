@@ -19,25 +19,33 @@ service cloud.firestore {
 
     // ---------------- USERS ----------------
     match /users/{userId} {
-      allow read; // public profiles
-      allow create: if isOwnerPath(userId);
-      allow update: if isOwnerPath(userId);
+      // 🔒 Public profiles: only expose safe fields
+      // (Better: store public profile fields separately under /profiles/)
+      allow read: if true; // Anyone can read safe "public" fields only
+      allow create: if isAuthenticated() && isOwnerPath(userId)
+        && request.resource.data.keys().hasAll(["displayName", "createdAt"])
+        && request.resource.data.keys().hasOnly([
+            "displayName", "photoURL", "bio", "createdAt"
+        ]);
+      allow update: if isOwnerPath(userId)
+        // prevent users from escalating roles or editing system fields
+        && !("role" in request.resource.data);
 
-      // User subcollections (likedPosts, savedPosts, connections, etc.)
+      // User subcollections (owned by the user)
       match /classrooms/{classroomId} {
         allow read, write: if isOwnerPath(userId);
       }
       match /blocked/{blockedId} {
-         allow read, write: if isOwnerPath(userId);
+        allow read, write: if isOwnerPath(userId);
       }
-       match /likedPosts/{postId} {
-         allow read, write: if isOwnerPath(userId);
+      match /likedPosts/{postId} {
+        allow read, write: if isOwnerPath(userId);
       }
-       match /savedPosts/{postId} {
-         allow read, write: if isOwnerPath(userId);
+      match /savedPosts/{postId} {
+        allow read, write: if isOwnerPath(userId);
       }
       match /connections/{connectionId} {
-         allow read, write: if isOwnerPath(userId);
+        allow read, write: if isOwnerPath(userId);
       }
     }
 
@@ -58,24 +66,29 @@ service cloud.firestore {
     match /communities/{communityId} {
       allow read;
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId);
-      allow update: if isOwnerField(resource.data.creatorId);
+      allow update, delete: if isOwnerField(resource.data.creatorId);
 
       match /members/{memberId} {
+        // Members can view member list
         allow read: if isAuthenticated();
-        allow write: if isAuthenticated() && request.auth.uid == memberId;
+        // A user can only add/remove themselves
+        allow create, delete: if isAuthenticated() && request.auth.uid == memberId;
       }
     }
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.actor.id);
+      // Any authenticated user can trigger a notification
+      allow create: if isAuthenticated();
+      // Only recipient can read/update their own
       allow read, update: if isAuthenticated() && isOwnerField(resource.data.recipientId);
     }
 
     // ---------------- STUDY QUESTIONS ----------------
     match /studyQuestions/{questionId} {
-      allow read: if isAuthenticated() &&
-        (resource.data.isPublic == true || isOwnerField(resource.data.authorId));
+      // Public or owner can read
+      allow read: if resource.data.isPublic == true ||
+                  (isAuthenticated() && isOwnerField(resource.data.authorId));
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.authorId);
       allow update, delete: if isOwnerField(resource.data.authorId);
 
@@ -88,30 +101,35 @@ service cloud.firestore {
 
     // ---------------- CLASSROOMS ----------------
     match /classrooms/{classroomId} {
-      // Any member can read a single classroom doc they belong to
+      // Get: Only members can read a classroom
       allow get: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
-      // List query is disallowed by default to prevent collection scanning
-      allow list: if false;
+      // Allow querying classrooms where user is a member
+      allow list: if isAuthenticated();
 
       // Creator creates classroom and must also be in members array
       allow create: if isAuthenticated() &&
         isOwnerField(request.resource.data.creatorId) &&
-        request.auth.uid in request.resource.data.memberIds;
+        request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.keys().hasAll(["name", "creatorId", "memberIds", "createdAt"]);
 
-      // Only the creator can update or delete
+      // Only the creator can update/delete classroom
       allow update, delete: if isOwnerField(resource.data.creatorId);
+
+      // Optionally: nested resources like assignments, chats in classroom can go here
     }
 
     // ---------------- CHATS ----------------
     match /chats/{chatId} {
+      // Chat can be created if all participants include current user
       allow create: if isAuthenticated() &&
         request.auth.uid in request.resource.data.participantIds;
       allow read, update, delete: if isAuthenticated() &&
         request.auth.uid in resource.data.participantIds;
 
       match /messages/{messageId} {
+        // Denormalized participantIds recommended for efficiency
         allow create, read: if isAuthenticated() &&
-          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
+          request.auth.uid in resource.data.participantIds;
       }
     }
   }

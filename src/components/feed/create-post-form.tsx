@@ -16,9 +16,8 @@ import type { Post, PostType } from "@/types";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter, useSearchParams } from "next/navigation";
-import { db, storage } from "@/lib/firebase/client";
+import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 
 const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList) : z.any();
@@ -105,12 +104,10 @@ export function CreatePostForm() {
       if (values.communityId) {
         postData.communityId = values.communityId;
       }
-
-      if (values.postType === "photo" && values.photo && values.photo.length > 0) {
-        const file = values.photo[0];
-        const storageRef = ref(storage, `posts/${currentUser.id}/${Date.now()}_${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        postData.imageUrl = await getDownloadURL(snapshot.ref);
+      
+      if (values.postType === "photo") {
+        // Using a placeholder as Firebase Storage is deferred
+        postData.imageUrl = `https://placehold.co/600x400.png?text=${encodeURIComponent(values.content || 'Photo Post')}`
       }
 
       if (values.postType === 'idea' && values.ideaTitle) {

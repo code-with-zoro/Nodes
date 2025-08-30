@@ -17,9 +17,7 @@ import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { domainOptions, streamOptions } from "@/lib/constants";
-import { storage } from "@/lib/firebase/client";
-import { ref, uploadBytes, getDownloadURL, type StorageReference } from "firebase/storage";
-import imageCompression from 'browser-image-compression';
+
 
 const fileSchema = typeof window !== 'undefined' ? z.instanceof(FileList).optional() : z.any().optional();
 
@@ -39,25 +37,6 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 interface ProfileFormProps {
   user: User; 
   onUpdateSuccess?: () => void;
-}
-
-// Helper function for compressing and uploading an image
-async function compressAndUploadImage(file: File, storageRef: StorageReference): Promise<string> {
-  const options = {
-    maxSizeMB: 1,
-    maxWidthOrHeight: 1920,
-    useWebWorker: true,
-  }
-  try {
-    const compressedFile = await imageCompression(file, options);
-    const snapshot = await uploadBytes(storageRef, compressedFile);
-    return await getDownloadURL(snapshot.ref);
-  } catch (error) {
-    console.error('Error compressing or uploading image: ', error);
-    // Fallback to uploading original file if compression fails
-    const snapshot = await uploadBytes(storageRef, file);
-    return await getDownloadURL(snapshot.ref);
-  }
 }
 
 export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormProps) {
@@ -123,17 +102,15 @@ export function ProfileForm({ user: initialUser, onUpdateSuccess }: ProfileFormP
       };
 
       if (values.avatarFile?.[0]) {
-        const file = values.avatarFile[0];
-        const storageRef = ref(storage, `avatars/${authUser.id}/${file.name}`);
-        updatedDetails.avatarUrl = await compressAndUploadImage(file, storageRef);
+        // Placeholder for file upload logic
+        updatedDetails.avatarUrl = profilePreview; 
       }
 
       if (values.backgroundFile?.[0]) {
-        const file = values.backgroundFile[0];
-        const storageRef = ref(storage, `backgrounds/${authUser.id}/${file.name}`);
-        updatedDetails.backgroundUrl = await compressAndUploadImage(file, storageRef);
+        // Placeholder for file upload logic
+        updatedDetails.backgroundUrl = backgroundPreview;
       }
-
+      
       await updateUserProfile(updatedDetails);
       
       toast({

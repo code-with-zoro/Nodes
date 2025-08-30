@@ -4,6 +4,7 @@ import type { Timestamp, FieldValue } from 'firebase/firestore';
 
 export interface User {
   id: string; // Firebase UID
+  userId: string; // For rule checks
   name: string;
   email: string;
   avatarUrl: string;
@@ -23,6 +24,7 @@ export interface User {
   // Firebase User properties that might be on the object
   displayName?: string | null;
   photoURL?: string | null;
+  createdAt?: Timestamp | FieldValue | Date;
 }
 
 export type PostType = 'thought' | 'idea' | 'photo';

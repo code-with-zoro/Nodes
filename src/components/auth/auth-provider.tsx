@@ -15,7 +15,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup
 } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, setDoc, query, where, orderBy, onSnapshot, Timestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, query, where, orderBy, onSnapshot, Timestamp, serverTimestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { WifiOff } from "lucide-react";
@@ -145,8 +145,11 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
           setUser({ id: firebaseUser.uid, ...userData });
         } else {
           console.log("User document not found, creating a new one for:", firebaseUser.uid);
-          const newUserProfile: Omit<User, 'id'> & {email: string} = {
+          // This logic primarily handles Google Sign-in for the first time
+          const newUserProfile: Omit<User, 'id' | 'joinedDate'> = {
+            userId: firebaseUser.uid,
             name: firebaseUser.displayName || "New User",
+            displayName: firebaseUser.displayName || "New User", // For rule check
             email: firebaseUser.email || "",
             avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
             backgroundUrl: `https://placehold.co/800x300.png`,
@@ -155,12 +158,12 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
             interests: [],
             radiusPreference: 10,
             bio: "",
-            joinedDate: new Date().toISOString(),
             isVerified: false,
+            createdAt: serverTimestamp(),
           };
           try {
             await setDoc(userDocRef, newUserProfile);
-            setUser({ id: firebaseUser.uid, ...newUserProfile });
+            setUser({ id: firebaseUser.uid, joinedDate: new Date().toISOString(), ...newUserProfile });
           } catch(e: any) {
              console.error("Error creating user document in Firestore:", e);
              toast({ title: "Error", description: `Could not create user profile in database: ${e.message}`, variant: "destructive"});
@@ -328,9 +331,13 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
     const firebaseUser = userCredential.user;
 
     const userDocRef = doc(db, 'users', firebaseUser.uid);
-    const newUserProfile: Omit<User, 'id'> & {email: string} = {
-      name,
-      email,
+    // This profile object now matches the stricter security rules
+    const newUserProfile = {
+      userId: firebaseUser.uid,
+      displayName: name, // Required by rule
+      email: email, // Required by rule
+      createdAt: serverTimestamp(), // Required by rule
+      name: name,
       avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
       backgroundUrl: `https://placehold.co/800x300.png`,
       domain: 'Computer Science',
@@ -338,7 +345,6 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
       interests: ['AI', 'Web Development'],
       radiusPreference: 10,
       bio: 'New user! Excited to connect.',
-      joinedDate: new Date().toISOString(),
       isVerified: false,
     };
     await setDoc(userDocRef, newUserProfile);
@@ -460,5 +466,3 @@ export const useSavedPosts = (): SavedPostsContextType => {
 export const useBlockedUsers = (): BlockedUsersContextType => {
     return useContext(BlockedUsersContext);
 }
-
-    

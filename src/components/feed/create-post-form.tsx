@@ -15,7 +15,7 @@ import { Send, PenSquare, Lightbulb, Image as ImageIcon } from "lucide-react";
 import type { Post, PostType } from "@/types";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase/client";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
@@ -54,14 +54,15 @@ const createPostSchema = z.object({
 
 type CreatePostFormValues = z.infer<typeof createPostSchema>;
 
-export function CreatePostForm() {
+interface CreatePostFormProps {
+  communityId?: string;
+}
+
+export function CreatePostForm({ communityId }: CreatePostFormProps) {
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<PostType>("thought");
-
-  const communityId = searchParams.get('communityId');
 
   const form = useForm<CreatePostFormValues>({
     resolver: zodResolver(createPostSchema),
@@ -133,7 +134,6 @@ export function CreatePostForm() {
   const handleTabChange = (value: string) => {
     const newTab = value as PostType;
     setActiveTab(newTab);
-    form.setValue("postType", newTab);
     // Reset fields to avoid carrying over data between tabs
     form.reset({
         postType: newTab,

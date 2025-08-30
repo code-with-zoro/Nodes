@@ -9,6 +9,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isOwnerPath(userId) {
+      return request.auth.uid == userId;
+    }
+
     function isOwnerField(field) {
       return request.auth.uid == field;
     }
@@ -17,38 +21,14 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
-        request.auth.uid == userId &&
-        request.resource.data.keys().hasAll(["displayName", "email", "createdAt"]);
-      allow update: if isAuthenticated() &&
-        request.auth.uid == userId &&
+        isOwnerPath(userId) &&
+        request.resource.data.keys().hasAll(["displayName", "email", "createdAt"]) &&
         request.resource.data.userId == userId;
-      allow delete: if false; // prevent accidental deletion
-    }
 
-    // ---------------- CLASSROOMS ----------------
-    match /classrooms/{classroomId} {
-      allow read: if isAuthenticated();
+      allow update: if isOwnerPath(userId) &&
+        request.resource.data.userId == resource.data.userId;
 
-      // Teacher creates the classroom
-      allow create: if isAuthenticated() &&
-        isOwnerField(request.resource.data.teacherId) &&
-        request.resource.data.keys().hasAll(["teacherId", "name", "createdAt"]) &&
-        request.resource.data.keys().hasOnly(["teacherId", "name", "description", "createdAt"]);
-
-      // Only teacher can update or delete
-      allow update: if isOwnerField(resource.data.teacherId) &&
-        request.resource.data.teacherId == resource.data.teacherId;
-      allow delete: if isOwnerField(resource.data.teacherId);
-
-      // Classroom members
-      match /members/{memberId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() &&
-          request.auth.uid == request.resource.data.userId &&
-          request.resource.data.keys().hasAll(["userId", "role", "joinedAt"]);
-        allow delete: if isOwnerField(resource.data.userId);
-        allow update: if false; // no edits, only re-create or delete
-      }
+      allow delete: if false;
     }
 
     // ---------------- POSTS ----------------
@@ -64,9 +44,10 @@ service cloud.firestore {
 
       allow update: if isOwnerField(resource.data.userId) &&
         request.resource.data.userId == resource.data.userId;
+
       allow delete: if isOwnerField(resource.data.userId);
 
-      // Comments subcollection
+      // --- COMMENTS SUBCOLLECTION ---
       match /comments/{commentId} {
         allow read: if true;
         allow create: if isAuthenticated() &&
@@ -77,25 +58,107 @@ service cloud.firestore {
       }
     }
 
+    // ---------------- COMMUNITIES ----------------
+    match /communities/{communityId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasAll(["name", "ownerId", "createdAt"]) &&
+        isOwnerField(request.resource.data.ownerId);
+
+      allow update: if isOwnerField(resource.data.ownerId);
+      allow delete: if isOwnerField(resource.data.ownerId);
+
+      // --- MEMBERS SUBCOLLECTION ---
+      match /members/{memberId} {
+        allow read: if true;
+        allow create: if isAuthenticated() &&
+          request.resource.data.keys().hasAll(["userId", "joinedAt"]) &&
+          isOwnerField(request.resource.data.userId);
+        allow delete: if isOwnerField(resource.data.userId) || isOwnerField(resource.parent().data.ownerId);
+      }
+    }
+
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      // Actor creates notification
       allow create: if isAuthenticated() &&
         request.resource.data.keys().hasAll(["recipientId", "actorId", "type", "createdAt"]) &&
         request.auth.uid == request.resource.data.actorId;
 
-      // Only recipient can read
       allow read: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId;
 
-      // Only recipient can mark read / update status
       allow update: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId &&
         request.resource.data.keys().hasAny(["read", "status"]);
 
-      // Only recipient can delete
       allow delete: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId;
     }
+
+    // ---------------- STUDY QUESTIONS ----------------
+    match /studyQuestions/{questionId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasAll(["userId", "title", "body", "tags", "createdAt"]) &&
+        isOwnerField(request.resource.data.userId);
+
+      allow update: if isOwnerField(resource.data.userId);
+      allow delete: if isOwnerField(resource.data.userId);
+
+      // --- ANSWERS SUBCOLLECTION ---
+      match /answers/{answerId} {
+        allow read: if true;
+        allow create: if isAuthenticated() &&
+          request.resource.data.keys().hasAll(["userId", "body", "createdAt"]) &&
+          isOwnerField(request.resource.data.userId);
+        allow update: if isOwnerField(resource.data.userId);
+        allow delete: if isOwnerField(resource.data.userId);
+      }
+    }
+
+    // ---------------- CLASSROOMS ----------------
+    match /classrooms/{classroomId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasAll(["name", "ownerId", "createdAt"]) &&
+        isOwnerField(request.resource.data.ownerId);
+
+      allow update: if isOwnerField(resource.data.ownerId);
+      allow delete: if isOwnerField(resource.data.ownerId);
+
+      // --- MEMBERS SUBCOLLECTION ---
+      match /members/{memberId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() &&
+          isOwnerField(request.resource.data.userId) &&
+          request.resource.data.keys().hasAll(["userId", "joinedAt"]);
+        allow delete: if isOwnerField(resource.data.userId) || isOwnerField(resource.parent().data.ownerId);
+      }
+    }
+
+    // ---------------- CHATS ----------------
+    match /chats/{chatId} {
+      allow read, create: if isAuthenticated() &&
+        (request.resource.data.participants.hasAll([request.auth.uid]));
+
+      allow update, delete: if false; // chat metadata is immutable
+
+      // --- MESSAGES SUBCOLLECTION ---
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          resource.parent().data.participants.hasAny([request.auth.uid]);
+
+        allow create: if isAuthenticated() &&
+          request.resource.data.keys().hasAll(["senderId", "text", "createdAt"]) &&
+          request.auth.uid == request.resource.data.senderId &&
+          request.resource.data.senderId in resource.parent().data.participants;
+
+        allow update, delete: if false; // messages immutable once sent
+      }
+    }
+
   }
 }

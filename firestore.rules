@@ -21,8 +21,7 @@ service cloud.firestore {
       allow read; // public profiles
       allow create: if isOwnerPath(userId);
       allow update: if isOwnerPath(userId);
-      
-      // User subcollections (likedPosts, savedPosts, connections, etc.)
+
       match /{collection}/{docId} {
         allow read, write: if isOwnerPath(userId);
       }
@@ -34,7 +33,6 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
       allow update, delete: if isOwnerField(resource.data.userId);
 
-      // Comments on posts
       match /comments/{commentId} {
         allow read;
         allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
@@ -48,59 +46,53 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId);
       allow update: if isOwnerField(resource.data.creatorId);
 
-      // Members subcollection
       match /members/{memberId} {
         allow read: if isAuthenticated();
-        allow write: if isAuthenticated() && request.auth.uid == memberId; 
+        allow write: if isAuthenticated() && request.auth.uid == memberId;
       }
     }
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      // Note: This rule might need adjustment depending on who can send notifications.
-      // For now, allowing authenticated users to create notifications where they are the actor.
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.actor.id);
-      allow read, update: if isOwnerField(resource.data.recipientId);
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.actorId);
+      allow read, update: if isAuthenticated() && isOwnerField(resource.data.recipientId);
     }
 
     // ---------------- STUDY QUESTIONS ----------------
     match /studyQuestions/{questionId} {
-      // Public OR author can read
-      allow read: if isAuthenticated() && (resource.data.isPublic == true || isOwnerField(resource.data.authorId));
+      allow read: if isAuthenticated() &&
+        (resource.data.isPublic == true || isOwnerField(resource.data.authorId));
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.authorId);
       allow update, delete: if isOwnerField(resource.data.authorId);
 
-      // Comments on study questions
       match /comments/{commentId} {
         allow read;
         allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
         allow update, delete: if isOwnerField(resource.data.userId);
       }
     }
-    
+
     // ---------------- CLASSROOMS ----------------
     match /classrooms/{classroomId} {
-      // Allow a user to query for classrooms they are a member of
-      allow list: if isAuthenticated() && request.query.where.get('memberIds', null) != null && request.auth.uid in request.query.where.get('memberIds', []);
+      // Any member can read
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
 
-      // Only members can read individual documents
-      allow get: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
-      
       // Creator creates classroom and must also be in members array
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId) 
-                    && request.auth.uid in request.resource.data.memberIds;
-      
+      allow create: if isAuthenticated() &&
+        isOwnerField(request.resource.data.creatorId) &&
+        request.auth.uid in request.resource.data.memberIds;
+
       // Only the creator can update or delete
-      allow update: if isOwnerField(resource.data.creatorId);
-      allow delete: if isOwnerField(resource.data.creatorId);
+      allow update, delete: if isOwnerField(resource.data.creatorId);
     }
 
     // ---------------- CHATS ----------------
     match /chats/{chatId} {
-      allow create: if isAuthenticated() && request.auth.uid in request.resource.data.participantIds;
-      allow read, update, delete: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow create: if isAuthenticated() &&
+        request.auth.uid in request.resource.data.participantIds;
+      allow read, update, delete: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantIds;
 
-      // Messages inside chats
       match /messages/{messageId} {
         allow create, read: if isAuthenticated() &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;

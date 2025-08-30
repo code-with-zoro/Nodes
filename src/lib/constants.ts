@@ -4,7 +4,7 @@ import {
   Home, Users, MessageSquare, UserCircle, Settings, Search, Compass, Bell, 
   Palette, UserCog, PlusSquare, Users2, Lightbulb, PenSquare, CalendarPlus, 
   Bookmark, BookOpen, ShieldCheck, Megaphone, LogOut, UserPlus as UserPlusIcon, // Renamed to avoid conflict with component
-  ListChecks, Group, Trophy
+  ListChecks, Group, Trophy, School
 } from 'lucide-react';
 
 export interface NavItem {
@@ -53,8 +53,7 @@ export const mainNavItems: NavItem[] = [
     tooltip: 'Study Hub',
     subItems: [
         { href: '/study', label: 'Practice Questions', icon: ListChecks, tooltip: 'Browse study questions' },
-        { href: '/study/groups', label: 'Study Groups', icon: Group, tooltip: 'Find or create study groups' },
-        { href: '/study/competitions', label: 'Mini Competitions', icon: Trophy, tooltip: 'Join mini-competitions' },
+        { href: '/study/classrooms', label: 'Classrooms', icon: School, tooltip: 'Join or create a classroom' },
     ]
   },
   { href: '/notifications', label: 'Notifications', icon: Bell, tooltip: 'Notifications', requiresAuth: true },

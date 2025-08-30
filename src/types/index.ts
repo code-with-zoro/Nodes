@@ -116,6 +116,18 @@ export interface Community {
   createdAt: Timestamp | FieldValue | Date;
 }
 
+export interface Classroom {
+  id: string;
+  creatorId: string;
+  creatorName: string;
+  name: string;
+  subject: string;
+  classCode: string; // Unique code to join
+  memberIds: string[];
+  createdAt: Timestamp | FieldValue | Date;
+}
+
+
 export interface Meetup {
   id: string;
   creatorId: string;

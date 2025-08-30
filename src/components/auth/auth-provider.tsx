@@ -17,7 +17,7 @@ import {
 } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, setDoc, query, where, orderBy, onSnapshot, Timestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { WifiOff } from "lucide-react";
 import { Button } from "../ui/button";
 

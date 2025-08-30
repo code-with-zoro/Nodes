@@ -32,13 +32,13 @@ service cloud.firestore {
     // ---------------- POSTS ----------------
     match /posts/{postId} {
       allow read;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
       allow update, delete: if isOwnerField(resource.data.userId);
 
       // Comments on posts
       match /comments/{commentId} {
         allow read;
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
         allow update, delete: if isOwnerField(resource.data.userId);
       }
     }
@@ -46,48 +46,53 @@ service cloud.firestore {
     // ---------------- COMMUNITIES ----------------
     match /communities/{communityId} {
       allow read;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId);
       allow update: if isOwnerField(resource.data.creatorId);
 
       // Members subcollection
       match /members/{memberId} {
         allow read: if isAuthenticated();
-        allow write: if isAuthenticated(); // joining/leaving
+        allow write: if isAuthenticated() && request.auth.uid == memberId; 
+        // user can only create/remove themselves as member
       }
     }
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.recipientId);
       allow read, update: if isOwnerField(resource.data.recipientId);
     }
 
     // ---------------- STUDY QUESTIONS ----------------
     match /studyQuestions/{questionId} {
-      allow read: if isAuthenticated() && (resource.data.isPublic == true || request.auth.uid == resource.data.authorId);
-      allow create: if isAuthenticated();
+      // Public OR author can read
+      allow read: if isAuthenticated() && (resource.data.isPublic == true || isOwnerField(resource.data.authorId));
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.authorId);
       allow update, delete: if isOwnerField(resource.data.authorId);
 
       // Comments on study questions
       match /comments/{commentId} {
         allow read;
-        allow create: if isAuthenticated();
+        allow create: if isAuthenticated() && isOwnerField(request.resource.data.userId);
         allow update, delete: if isOwnerField(resource.data.userId);
       }
     }
     
     // ---------------- CLASSROOMS ----------------
     match /classrooms/{classroomId} {
+      // Only members can see
       allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      // Creator creates classroom
       allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId);
       
-      // Allow creator to update name/subject, allow any member to join (update memberIds)
-      allow update: if isAuthenticated() && 
-                      (isOwnerField(resource.data.creatorId) || request.auth.uid in request.resource.data.memberIds);
-                      
+      // Updates: creator can always update,
+      // members can only update if they are already in memberIds (no self-adding!)
+      allow update: if isAuthenticated() &&
+        (isOwnerField(resource.data.creatorId) || 
+         (request.auth.uid in resource.data.memberIds && request.auth.uid in request.resource.data.memberIds));
+      
       allow delete: if isOwnerField(resource.data.creatorId);
     }
-
 
     // ---------------- CHATS ----------------
     match /chats/{chatId} {

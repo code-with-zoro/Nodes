@@ -5,18 +5,33 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 
 // Initialize Firebase Admin SDK
-const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY as string);
-
-if (!getApps().length) {
-  initializeApp({
-    credential: cert(serviceAccount)
-  });
+function initializeFirebaseAdmin() {
+  if (getApps().length > 0) {
+    return;
+  }
+  
+  const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  if (!serviceAccountKey) {
+    throw new Error('Firebase service account key is not set in environment variables.');
+  }
+  
+  try {
+    const serviceAccount = JSON.parse(serviceAccountKey);
+    initializeApp({
+      credential: cert(serviceAccount)
+    });
+  } catch(e) {
+    console.error("Failed to parse Firebase service account key:", e);
+    throw new Error("Firebase service account key is malformed.");
+  }
 }
 
-const db = getFirestore();
 
 export async function POST(req: NextRequest) {
   try {
+    initializeFirebaseAdmin();
+    const db = getFirestore();
+
     const body = await req.json();
     const { classCode, token } = body;
 
@@ -63,6 +78,6 @@ export async function POST(req: NextRequest) {
     if (error.code === 'auth/id-token-expired') {
         return NextResponse.json({ error: 'Authentication token has expired. Please sign in again.' }, { status: 401 });
     }
-    return NextResponse.json({ error: 'An unexpected error occurred.' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'An unexpected error occurred.' }, { status: 500 });
   }
 }

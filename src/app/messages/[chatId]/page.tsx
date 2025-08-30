@@ -1,11 +1,13 @@
 
-"use client";
-
-import { useParams } from 'next/navigation';
 import { ChatView } from '@/components/messages/chat-view';
 
-export default function ChatPage() {
-  const params = useParams();
-  const chatId = params.chatId as string;
+interface ChatPageProps {
+  params: {
+    chatId: string;
+  };
+}
+
+export default function ChatPage({ params }: ChatPageProps) {
+  const { chatId } = params;
   return <ChatView chatId={chatId} />;
 }

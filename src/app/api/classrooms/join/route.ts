@@ -1,0 +1,60 @@
+
+import { NextRequest, NextResponse } from 'next/server';
+import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+
+// Initialize Firebase Admin SDK
+const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY as string);
+
+if (!getApps().length) {
+  initializeApp({
+    credential: cert(serviceAccount)
+  });
+}
+
+const db = getFirestore();
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { classCode, token } = body;
+
+    if (!classCode || !token) {
+      return NextResponse.json({ error: 'Missing class code or auth token.' }, { status: 400 });
+    }
+
+    // Verify user's token
+    const decodedToken = await getAuth().verifyIdToken(token);
+    const userId = decodedToken.uid;
+
+    // Find the classroom with the given code
+    const classroomsRef = db.collection('classrooms');
+    const classroomQuery = await classroomsRef.where('classCode', '==', classCode.trim()).limit(1).get();
+
+    if (classroomQuery.empty) {
+      return NextResponse.json({ error: 'Invalid class code.' }, { status: 404 });
+    }
+
+    const classroomDoc = classroomQuery.docs[0];
+    const classroomData = classroomDoc.data();
+
+    if (classroomData.memberIds.includes(userId)) {
+      return NextResponse.json({ message: 'Already a member.', classroomId: classroomDoc.id }, { status: 200 });
+    }
+
+    // Add user to the classroom
+    await classroomDoc.ref.update({
+      memberIds: FieldValue.arrayUnion(userId)
+    });
+    
+    return NextResponse.json({ message: 'Successfully joined classroom.', classroomId: classroomDoc.id }, { status: 200 });
+
+  } catch (error: any) {
+    console.error('Error joining classroom:', error);
+    if (error.code === 'auth/id-token-expired') {
+        return NextResponse.json({ error: 'Authentication token has expired. Please sign in again.' }, { status: 401 });
+    }
+    return NextResponse.json({ error: 'An unexpected error occurred.' }, { status: 500 });
+  }
+}

@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { Classroom } from '@/types';
-import { db } from '@/lib/firebase/client';
+import { db, auth } from '@/lib/firebase/client';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,37 +46,32 @@ function JoinClassroomDialog() {
     setIsJoining(true);
 
     try {
-      const classroomsRef = collection(db, 'classrooms');
-      const q = query(classroomsRef, where('classCode', '==', classCode.trim()));
-      const querySnapshot = await getDocs(q);
-
-      if (querySnapshot.empty) {
-        toast({ title: "Invalid Code", description: "No classroom found with that code.", variant: "destructive" });
-        return;
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        throw new Error("Not authenticated");
       }
 
-      const classroomDoc = querySnapshot.docs[0];
-      const classroomData = classroomDoc.data() as Classroom;
-
-      if (classroomData.memberIds.includes(currentUser.id)) {
-        toast({ title: "Already a Member", description: "You are already in this classroom.", variant: "default" });
-        setIsOpen(false);
-        router.push(`/study/classrooms/${classroomDoc.id}`);
-        return;
-      }
-
-      const classroomRef = doc(db, 'classrooms', classroomDoc.id);
-      await updateDoc(classroomRef, {
-        memberIds: arrayUnion(currentUser.id)
+      const response = await fetch('/api/classrooms/join', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ classCode, token }),
       });
-      
-      toast({ title: "Success!", description: `You have joined ${classroomData.name}.` });
-      setIsOpen(false);
-      router.push(`/study/classrooms/${classroomDoc.id}`);
 
-    } catch (error) {
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to join classroom.');
+      }
+      
+      toast({ title: "Success!", description: result.message || `You have joined the classroom.` });
+      setIsOpen(false);
+      router.push(`/study/classrooms/${result.classroomId}`);
+
+    } catch (error: any) {
       console.error("Error joining classroom:", error);
-      toast({ title: "Error", description: "Could not join the classroom.", variant: "destructive" });
+      toast({ title: "Error", description: error.message || "Could not join the classroom.", variant: "destructive" });
     } finally {
       setIsJoining(false);
     }

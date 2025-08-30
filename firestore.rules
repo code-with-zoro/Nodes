@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -59,8 +58,8 @@ service cloud.firestore {
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.recipientId);
-      allow read, update: if isOwnerField(resource.data.recipientId);
+      allow create: if isAuthenticated(); // Allow any authenticated user to create a notification (e.g. sending a request)
+      allow read, update: if isOwnerField(resource.data.recipientId); // Only the recipient can read/update it
     }
 
     // ---------------- STUDY QUESTIONS ----------------
@@ -80,16 +79,16 @@ service cloud.firestore {
     
     // ---------------- CLASSROOMS ----------------
     match /classrooms/{classroomId} {
-      // Only members can see
-      allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
-      // Creator creates classroom
-      allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId);
+      // Allow a user to read a classroom doc ONLY IF their UID is in the memberIds list.
+      allow get: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      // Allow a user to LIST classrooms ONLY IF they are querying for classrooms they are a member of.
+      allow list: if isAuthenticated() && request.query.where.path == "memberIds" && request.query.where.op == "array-contains" && request.query.where.value == request.auth.uid;
       
-      // Updates: creator can always update,
-      // members can only update if they are already in memberIds (no self-adding!)
-      allow update: if isAuthenticated() &&
-        (isOwnerField(resource.data.creatorId) || 
-         (request.auth.uid in resource.data.memberIds && request.auth.uid in request.resource.data.memberIds));
+      // Creator creates classroom and is automatically a member
+      allow create: if isAuthenticated() && isOwnerField(request.resource.data.creatorId) && request.auth.uid in request.resource.data.memberIds;
+      
+      // Only the creator can update the classroom details (name, subject, etc)
+      allow update: if isAuthenticated() && isOwnerField(resource.data.creatorId);
       
       allow delete: if isOwnerField(resource.data.creatorId);
     }

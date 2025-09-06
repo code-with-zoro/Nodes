@@ -55,68 +55,102 @@ interface BlockedUsersContextType {
   toggleBlock: (userId: string) => void;
 }
 export const BlockedUsersContext = createContext<BlockedUsersContextType>({
-  blockedUserIds: new Set(),
-  toggleBlock: () => {},
+    blockedUserIds: new Set(),
+    toggleBlock: () => {},
 });
 
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  signInWithEmail: (email: string, password?: string) => Promise<void>;
-  signUpWithEmail: (name: string, email: string, password?: string) => Promise<void>;
+  error: string | null;
+  signInWithEmail: (email: string, pass: string) => Promise<void>;
+  signUpWithEmail: (name: string, email: string, pass: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
-  updateUserProfile: (updatedDetails: Partial<User>) => Promise<void>;
+  updateUserProfile: (newDetails: Partial<User>) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthContext = createContext<AuthContextType>({
+  user: null,
+  loading: true,
+  error: null,
+  signInWithEmail: async () => {},
+  signUpWithEmail: async () => {},
+  signInWithGoogle: async () => {},
+  signOutUser: async () => {},
+  updateUserProfile: async () => {},
+});
 
-const AUTH_PAGES = ["/signin", "/signup", "/accounts"];
-const isAuthPage = (pathname: string) => AUTH_PAGES.some(page => pathname.startsWith(page));
 
 function FirebaseConnectionError() {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-muted p-4">
-      <Card className="w-full max-w-lg shadow-2xl border-destructive">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <WifiOff className="w-7 h-7" /> Firebase Connection Error
-          </CardTitle>
-          <CardDescription>
-            The application could not connect to Firebase. This is usually caused by missing or incorrect configuration.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="font-semibold">Please perform the following steps:</p>
-          <ol className="list-decimal list-inside space-y-2 text-sm">
-            <li>Ensure you have a file named <code className="bg-muted px-1.5 py-1 rounded font-mono text-xs">.env.local</code> in the root of your project.</li>
-            <li>Copy all variables from <code className="bg-muted px-1.5 py-1 rounded font-mono text-xs">.env.example</code> into <code className="bg-muted px-1.5 py-1 rounded font-mono text-xs">.env.local</code>.</li>
-            <li>Fill in the values in <code className="bg-muted px-1.5 py-1 rounded font-mono text-xs">.env.local</code> with your actual credentials from the Firebase Console.</li>
-            <li className="font-bold">After saving the file, you MUST restart your development server.</li>
-          </ol>
-           <p className="text-xs text-muted-foreground pt-2">
-            This error screen is shown because the application cannot initialize Firebase, which is essential for authentication and data storage.
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+        <Card className="w-full max-w-md text-center shadow-xl border-destructive">
+          <CardHeader>
+            <div className="mx-auto bg-destructive/10 p-3 rounded-full w-fit">
+                <WifiOff className="w-8 h-8 text-destructive" />
+            </div>
+            <CardTitle className="text-destructive">Connection Error</CardTitle>
+            <CardDescription>
+                Could not connect to Firebase services. This might be due to a network issue or an invalid Firebase configuration in your environment files.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+           <p className="text-sm text-muted-foreground">
+             Please check your internet connection and ensure your Firebase project credentials are set up correctly in the <code>.env.local</code> file.
            </p>
-        </CardContent>
-        <CardFooter>
-            <Button onClick={() => window.location.reload()}>Retry Connection</Button>
-        </CardFooter>
-      </Card>
-    </div>
-  );
+         </CardContent>
+         <CardFooter className="flex justify-center">
+             <Button onClick={() => window.location.reload()}>Retry Connection</Button>
+         </CardFooter>
+       </Card>
+      </div>
+    );
+}
+
+function AuthProviderContent({ children }: { children: React.ReactNode }) {
+    const { user, loading, error } = useContext(AuthContext);
+    const router = useRouter();
+    const pathname = usePathname();
+    const { toast } = useToast();
+
+    useEffect(() => {
+        if (!loading) {
+            const isAuthPage = pathname === '/signin' || pathname === '/signup' || pathname === '/accounts';
+            if (user && isAuthPage) {
+                router.replace('/');
+            } else if (!user && !isAuthPage && mainNavItems.find(item => item.href === pathname)?.requiresAuth) {
+                toast({ title: "Login Required", description: "Please sign in to access this page." });
+                router.replace('/signin');
+            }
+        }
+    }, [user, loading, pathname, router, toast]);
+
+    if (error) {
+        return <FirebaseConnectionError />;
+    }
+
+    if (loading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center">
+                <div className="flex flex-col items-center gap-2">
+                    <Skeleton className="h-12 w-12 rounded-full" />
+                    <Skeleton className="h-4 w-48" />
+                </div>
+            </div>
+        );
+    }
+    
+    return <>{children}</>;
 }
 
 
-function AuthProviderContent({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [initError, setInitError] = useState<Error | null>(null);
-  const router = useRouter();
-  const pathname = usePathname();
-  const { toast } = useToast();
+  const [error, setError] = useState<string | null>(null);
 
-  // States for user-specific data
   const [likedPostIds, setLikedPostIds] = useState<Set<string>>(new Set());
   const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
   const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set());
@@ -124,146 +158,167 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const [isLoadingChats, setIsLoadingChats] = useState(true);
 
-
-  useEffect(() => {
-    // Set a timeout to detect if Firebase initialization fails silently.
-    const timer = setTimeout(() => {
-      if (loading && !user) {
-        setInitError(new Error("Firebase initialization timed out. This often indicates a problem with your environment variables."));
-        setLoading(false);
-      }
-    }, 8000); // 8-second timeout
-
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      clearTimeout(timer); // Clear the timeout if onAuthStateChanged fires
-      if (firebaseUser) {
-        const userDocRef = doc(db, 'users', firebaseUser.uid);
-        const userDocSnap = await getDoc(userDocRef);
-
-        if (userDocSnap.exists()) {
-          const userData = userDocSnap.data() as Omit<User, 'id'>;
-          setUser({ id: firebaseUser.uid, ...userData });
-        } else {
-          console.log("User document not found, creating a new one for:", firebaseUser.uid);
-          // This logic primarily handles Google Sign-in for the first time
-          const newUserProfile: Omit<User, 'id' | 'joinedDate'> = {
-            userId: firebaseUser.uid,
-            name: firebaseUser.displayName || "New User",
-            displayName: firebaseUser.displayName || "New User", // For rule check
-            email: firebaseUser.email || "", // For rule check
-            avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
-            backgroundUrl: `https://placehold.co/800x300.png`,
-            domain: "Not Set",
-            stream: "Not Set",
-            interests: [],
-            radiusPreference: 10,
-            bio: "",
-            isVerified: false,
-            createdAt: serverTimestamp(),
-          };
-          try {
-            await setDoc(userDocRef, newUserProfile);
-            setUser({ id: firebaseUser.uid, joinedDate: new Date().toISOString(), ...newUserProfile });
-          } catch(e: any) {
-             console.error("Error creating user document in Firestore:", e);
-             toast({ title: "Error", description: `Could not create user profile in database: ${e.message}`, variant: "destructive"});
-             await signOut(auth);
-          }
-        }
-      } else {
-        setUser(null);
-        setLikedPostIds(new Set());
-        setSavedPostIds(new Set());
-        setBlockedUserIds(new Set());
-      }
-      setLoading(false);
-    }, (error) => {
-        // This error callback handles direct initialization failures (e.g., bad config)
-        console.error("Firebase onAuthStateChanged error:", error);
-        setInitError(error);
-        setLoading(false);
-        clearTimeout(timer);
-    });
-
-    return () => {
-      unsubscribe();
-      clearTimeout(timer);
-    }
-  }, [toast]);
-  
-  // Fetch user interaction data (likes, saves, blocks) when user logs in
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchInteractionData = async () => {
+  // Fetch user interactions (likes, saves, blocks)
+  const fetchUserInteractions = useCallback(async (userId: string) => {
       try {
-        const [likesSnapshot, savesSnapshot, blocksSnapshot] = await Promise.all([
-          getDocs(collection(db, 'users', user.id, 'likedPosts')),
-          getDocs(collection(db, 'users', user.id, 'savedPosts')),
-          getDocs(collection(db, 'users', user.id, 'blocked'))
-        ]);
+        const likesQuery = query(collection(db, 'users', userId, 'likedPosts'));
+        const likesSnapshot = await getDocs(likesQuery);
+        const newLikedPostIds = new Set(likesSnapshot.docs.map(doc => doc.id));
+        setLikedPostIds(newLikedPostIds);
 
-        setLikedPostIds(new Set(likesSnapshot.docs.map(doc => doc.id)));
-        setSavedPostIds(new Set(savesSnapshot.docs.map(doc => doc.id)));
-        setBlockedUserIds(new Set(blocksSnapshot.docs.map(doc => doc.id)));
-      } catch (error) {
-        console.error("Failed to fetch user interaction data:", error);
-        toast({ title: "Error", description: "Could not load your preferences.", variant: "destructive" });
+        const savesQuery = query(collection(db, 'users', userId, 'savedPosts'));
+        const savesSnapshot = await getDocs(savesQuery);
+        const newSavedPostIds = new Set(savesSnapshot.docs.map(doc => doc.id));
+        setSavedPostIds(newSavedPostIds);
+
+        const blocksQuery = query(collection(db, 'users', userId, 'blocked'));
+        const blocksSnapshot = await getDocs(blocksQuery);
+        const newBlockedUserIds = new Set(blocksSnapshot.docs.map(doc => doc.id));
+        setBlockedUserIds(newBlockedUserIds);
+      } catch (e) {
+          console.error("Error fetching user interactions: ", e);
       }
-    };
+  }, []);
 
-    fetchInteractionData();
-  }, [user, toast]);
-
-  // Fetch all user chats and calculate unread count
+  // Set up chat listener
   useEffect(() => {
-    if (!user?.id) {
-      setAllChats([]);
-      setTotalUnreadCount(0);
-      setIsLoadingChats(false);
-      return () => {};
+    if (!user) {
+        setAllChats([]);
+        setTotalUnreadCount(0);
+        setIsLoadingChats(false);
+        return;
     }
 
     setIsLoadingChats(true);
     const chatsQuery = query(
-      collection(db, "chats"),
-      where("participantIds", "array-contains", user.id),
-      orderBy("updatedAt", "desc")
+        collection(db, 'chats'),
+        where('participantIds', 'array-contains', user.id),
+        orderBy('updatedAt', 'desc')
     );
 
-    const unsubscribe = onSnapshot(chatsQuery, (querySnapshot) => {
-      const fetchedChats: Chat[] = [];
-      let unreadSum = 0;
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        const chatData: Chat = {
-          id: doc.id,
-          participantIds: data.participantIds,
-          participants: data.participants,
-          lastMessage: data.lastMessage ? {
-            ...data.lastMessage,
-            timestamp: (data.lastMessage.timestamp as Timestamp)?.toDate().toISOString() || new Date().toISOString(),
-          } : undefined,
-          createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
-          updatedAt: (data.updatedAt as Timestamp)?.toDate() || new Date(),
-          unreadCount: data.unreadCount,
-        };
-        fetchedChats.push(chatData);
-        if (chatData.unreadCount && chatData.unreadCount[user.id] > 0) {
-          unreadSum += chatData.unreadCount[user.id];
-        }
-      });
-      setAllChats(fetchedChats);
-      setTotalUnreadCount(unreadSum);
-      setIsLoadingChats(false);
-    }, (error) => {
-      console.error("Error fetching chats in AuthProvider: ", error);
-      setIsLoadingChats(false);
+    const unsubscribe = onSnapshot(chatsQuery, (snapshot) => {
+        const chats: Chat[] = [];
+        let unread = 0;
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            const chatItem = {
+                id: doc.id,
+                ...data,
+                createdAt: (data.createdAt as Timestamp)?.toDate(),
+                updatedAt: (data.updatedAt as Timestamp)?.toDate(),
+                lastMessage: data.lastMessage ? {
+                    ...data.lastMessage,
+                    timestamp: (data.lastMessage.timestamp as Timestamp)?.toDate(),
+                } : undefined,
+            } as Chat;
+            
+            chats.push(chatItem);
+            
+            if (chatItem.unreadCount && chatItem.unreadCount[user.id] > 0) {
+              unread += chatItem.unreadCount[user.id];
+            }
+        });
+        setAllChats(chats);
+        setTotalUnreadCount(unread);
+        setIsLoadingChats(false);
+    }, (err) => {
+        console.error("Error listening to chats:", err);
+        setIsLoadingChats(false);
     });
 
     return () => unsubscribe();
-  }, [user?.id]);
+  }, [user]);
 
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      try {
+        if (firebaseUser) {
+          const userDocRef = doc(db, 'users', firebaseUser.uid);
+          const userDoc = await getDoc(userDocRef);
+          
+          if (userDoc.exists()) {
+            const userData = { id: userDoc.id, ...userDoc.data() } as User;
+            setUser(userData);
+            fetchUserInteractions(userData.id);
+          } else {
+             // This case is for when a user signs in (e.g. with Google) for the first time
+             const { displayName, email, photoURL } = firebaseUser;
+             const newUserProfile: User = {
+                id: firebaseUser.uid,
+                userId: firebaseUser.uid,
+                name: displayName || 'New User',
+                email: email || '',
+                avatarUrl: photoURL || `https://placehold.co/200x200.png?text=${(displayName || 'U').charAt(0)}`,
+                domain: 'Not Set',
+                stream: 'Not Set',
+                interests: [],
+                radiusPreference: 10,
+                bio: 'Welcome to Nodes! Update your profile to get started.',
+                joinedDate: new Date().toISOString(),
+                createdAt: serverTimestamp(),
+             };
+             await setDoc(userDocRef, newUserProfile);
+             setUser(newUserProfile);
+          }
+        } else {
+          setUser(null);
+          setLikedPostIds(new Set());
+          setSavedPostIds(new Set());
+          setBlockedUserIds(new Set());
+        }
+      } catch (e) {
+        console.error("Firebase auth error", e);
+        setError("Could not connect to Firebase authentication.");
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [fetchUserInteractions]);
+
+
+  const signInWithEmail = async (email: string, pass: string) => {
+      await signInWithEmailAndPassword(auth, email, pass);
+  };
+  
+  const signUpWithEmail = async (name: string, email: string, pass: string) => {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+      const firebaseUser = userCredential.user;
+      
+      const newUserProfile = {
+          userId: firebaseUser.uid,
+          name: name,
+          email: email,
+          avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
+          domain: 'Not Set',
+          stream: 'Not Set',
+          interests: [],
+          radiusPreference: 10,
+          bio: 'Welcome to Nodes! Update your profile to get started.',
+          joinedDate: new Date().toISOString(),
+          createdAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, "users", firebaseUser.uid), newUserProfile);
+  };
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  };
+
+  const signOutUser = async () => {
+    await signOut(auth);
+  };
+  
+  const updateUserProfile = async (newDetails: Partial<User>) => {
+    if (!user) throw new Error("User not authenticated");
+    const userDocRef = doc(db, 'users', user.id);
+    await setDoc(userDocRef, newDetails, { merge: true });
+    // Update local state immediately for better UX
+    setUser(prev => prev ? { ...prev, ...newDetails } : null);
+  };
 
   const toggleLike = useCallback((postId: string) => {
     setLikedPostIds(prev => {
@@ -301,168 +356,42 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-
-  useEffect(() => {
-    if (loading || initError) return;
-
-    const userIsAuthenticated = !!user;
-
-    if (!userIsAuthenticated && !isAuthPage(pathname)) {
-      router.push("/signin");
-    } else if (userIsAuthenticated && isAuthPage(pathname)) {
-      router.push("/");
-    }
-  }, [user, loading, initError, pathname, router]);
-
-  const signInWithEmail = useCallback(async (email: string, password?: string) => {
-    if (!password) {
-      throw new Error("Password is required for sign in.");
-    }
-    await signInWithEmailAndPassword(auth, email, password);
-    toast({ title: "Signed In", description: `Welcome back!` });
-    router.push('/');
-  }, [toast, router]);
-
-  const signUpWithEmail = useCallback(async (name: string, email: string, password?: string) => {
-     if (!password) {
-      throw new Error("Password is required for sign up.");
-    }
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    const firebaseUser = userCredential.user;
-
-    const userDocRef = doc(db, 'users', firebaseUser.uid);
-    // This profile object now matches the stricter security rules
-    const newUserProfile = {
-      userId: firebaseUser.uid,
-      displayName: name, // Required by rule
-      email: email, // Required by rule
-      createdAt: serverTimestamp(), // Required by rule
-      name: name,
-      avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
-      backgroundUrl: `https://placehold.co/800x300.png`,
-      domain: 'Computer Science',
-      stream: 'Software Engineering',
-      interests: ['AI', 'Web Development'],
-      radiusPreference: 10,
-      bio: 'New user! Excited to connect.',
-      isVerified: false,
-    };
-    await setDoc(userDocRef, newUserProfile);
-    
-    toast({ 
-      title: "Account Created!", 
-      description: "You have been successfully signed up.",
-      variant: "default",
-    });
-    router.push('/');
-  }, [toast, router]);
-
-  const signInWithGoogle = useCallback(async () => {
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      toast({ title: "Signed In", description: "Successfully signed in with Google." });
-      router.push('/');
-    } catch (error: any) {
-      console.error("Google sign-in error", error);
-      toast({ title: "Sign-in Failed", description: error.message, variant: "destructive" });
-    }
-  }, [toast, router]);
-
-  const signOutUser = useCallback(async () => {
-    await signOut(auth);
-    toast({ title: "Signed Out", description: "You have been signed out." });
-    router.push('/signin');
-  }, [toast, router]);
-
-  const updateUserProfile = useCallback(async (updatedDetails: Partial<User>) => {
-    if (!user) {
-      toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
-      return;
-    }
-    const userDocRef = doc(db, 'users', user.id);
-    await setDoc(userDocRef, updatedDetails, { merge: true });
-    
-    // Fetch the updated document to ensure local state is in sync with the database
-    const updatedDoc = await getDoc(userDocRef);
-    if(updatedDoc.exists()) {
-        setUser({ id: user.id, ...updatedDoc.data() } as User);
-    } else {
-        // Fallback to local update if fetch fails, though this is unlikely
-        setUser(prevUser => prevUser ? { ...prevUser, ...updatedDetails } : null);
-    }
-  }, [user, toast]);
-  
-  const authValue = useMemo(() => ({
-    user, 
+  const authContextValue = useMemo(() => ({
+    user,
     loading,
-    signInWithEmail, 
-    signUpWithEmail, 
+    error,
+    signInWithEmail,
+    signUpWithEmail,
     signInWithGoogle,
-    signOutUser, 
+    signOutUser,
     updateUserProfile,
-  }), [user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signOutUser, updateUserProfile]);
+  }), [user, loading, error]);
 
-  const allChatsValue = useMemo(() => ({ allChats, totalUnreadCount, isLoadingChats }), [allChats, totalUnreadCount, isLoadingChats]);
-  const likedPostsValue = useMemo(() => ({ likedPostIds, toggleLike }), [likedPostIds, toggleLike]);
-  const savedPostsValue = useMemo(() => ({ savedPostIds, toggleSave }), [savedPostIds, toggleSave]);
-  const blockedUsersValue = useMemo(() => ({ blockedUserIds, toggleBlock }), [blockedUserIds, toggleBlock]);
-
-
-  if (initError) {
-    return <FirebaseConnectionError />;
-  }
-
-  if (loading && !isAuthPage(pathname)) {
-     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-background">
-        <Skeleton className="h-12 w-12 rounded-full mb-4" />
-        <Skeleton className="h-8 w-48 mb-2" />
-        <Skeleton className="h-6 w-32" />
-      </div>
-    );
-  }
+  const allChatsContextValue = useMemo(() => ({
+    allChats,
+    totalUnreadCount,
+    isLoadingChats
+  }), [allChats, totalUnreadCount, isLoadingChats]);
 
   return (
-    <AuthContext.Provider value={authValue}>
-      <AllChatsContext.Provider value={allChatsValue}>
-        <LikedPostsContext.Provider value={likedPostsValue}>
-          <SavedPostsContext.Provider value={savedPostsValue}>
-            <BlockedUsersContext.Provider value={blockedUsersValue}>
-              {children}
+    <AuthContext.Provider value={authContextValue}>
+      <LikedPostsContext.Provider value={{ likedPostIds, toggleLike }}>
+        <SavedPostsContext.Provider value={{ savedPostIds, toggleSave }}>
+            <BlockedUsersContext.Provider value={{ blockedUserIds, toggleBlock }}>
+                <AllChatsContext.Provider value={allChatsContextValue}>
+                    <AuthProviderContent>{children}</AuthProviderContent>
+                </AllChatsContext.Provider>
             </BlockedUsersContext.Provider>
-          </SavedPostsContext.Provider>
-        </LikedPostsContext.Provider>
-      </AllChatsContext.Provider>
+        </SavedPostsContext.Provider>
+      </LikedPostsContext.Provider>
     </AuthContext.Provider>
   );
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-    return <AuthProviderContent>{children}</AuthProviderContent>;
-}
+export const useAuth = () => useContext(AuthContext);
+export const useLikedPosts = () => useContext(LikedPostsContext);
+export const useSavedPosts = () => useContext(SavedPostsContext);
+export const useBlockedUsers = () => useContext(BlockedUsersContext);
+export const useAllChats = () => useContext(AllChatsContext);
 
-
-export const useAuth = (): AuthContextType => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
-
-export const useAllChats = (): AllChatsContextType => {
-    return useContext(AllChatsContext);
-}
-
-export const useLikedPosts = (): LikedPostsContextType => {
-    return useContext(LikedPostsContext);
-}
-
-export const useSavedPosts = (): SavedPostsContextType => {
-    return useContext(SavedPostsContext);
-}
-
-export const useBlockedUsers = (): BlockedUsersContextType => {
-    return useContext(BlockedUsersContext);
-}
+    

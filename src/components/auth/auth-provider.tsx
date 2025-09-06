@@ -101,7 +101,7 @@ function FirebaseConnectionError() {
              Please check your internet connection and ensure your Firebase project credentials are set up correctly in the <code>.env.local</code> file.
            </p>
          </CardContent>
-         <CardFooter className="flex justify-center">
+         <CardFooter>
              <Button onClick={() => window.location.reload()}>Retry Connection</Button>
          </CardFooter>
        </Card>
@@ -244,10 +244,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } else {
              // This case is for when a user signs in (e.g. with Google) for the first time
              const { displayName, email, photoURL } = firebaseUser;
-             const newUserProfile: User = {
-                id: firebaseUser.uid,
+             const newUserProfile = {
                 userId: firebaseUser.uid,
                 name: displayName || 'New User',
+                displayName: displayName || 'New User',
                 email: email || '',
                 avatarUrl: photoURL || `https://placehold.co/200x200.png?text=${(displayName || 'U').charAt(0)}`,
                 domain: 'Not Set',
@@ -259,7 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 createdAt: serverTimestamp(),
              };
              await setDoc(userDocRef, newUserProfile);
-             setUser(newUserProfile);
+             setUser({id: firebaseUser.uid, ...newUserProfile} as User);
           }
         } else {
           setUser(null);
@@ -290,6 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const newUserProfile = {
           userId: firebaseUser.uid,
           name: name,
+          displayName: name,
           email: email,
           avatarUrl: `https://placehold.co/200x200.png?text=${name.charAt(0)}`,
           domain: 'Not Set',
@@ -393,5 +394,7 @@ export const useLikedPosts = () => useContext(LikedPostsContext);
 export const useSavedPosts = () => useContext(SavedPostsContext);
 export const useBlockedUsers = () => useContext(BlockedUsersContext);
 export const useAllChats = () => useContext(AllChatsContext);
+
+    
 
     

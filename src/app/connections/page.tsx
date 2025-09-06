@@ -49,45 +49,33 @@ async function getIncomingRequests(userId: string): Promise<Notification[]> {
 }
 
 
-// Refactored to query by actor and sort on the client to avoid composite index and permission issues.
+// This query is now allowed because the rules permit reading if the user is the actor.
 async function getPendingRequests(userId: string): Promise<Notification[]> {
     const notificationsRef = collection(db, 'notifications');
     const q = query(
         notificationsRef,
         where('actor.id', '==', userId),
-        where('type', '==', 'connection_request')
-        // NOTE: Cannot order by 'createdAt' here as it requires a composite index
-        // on (actor.id, type, createdAt) which is not ideal.
-        // We will sort client-side after fetching.
+        where('type', '==', 'connection_request'),
+        where('status', '==', 'pending'),
+        orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
 
-    // Filter for pending connection requests on the client
-    const pendingRequests = snapshot.docs
-        .map(d => ({ id: d.id, ...d.data() } as Notification))
-        .filter(n => n.status === 'pending');
+    const pendingRequests = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Notification));
     
-    // Sort client-side
-    pendingRequests.sort((a, b) => {
-        const dateA = (a.createdAt as Timestamp)?.toDate ? (a.createdAt as Timestamp).toDate() : new Date();
-        const dateB = (b.createdAt as Timestamp)?.toDate ? (b.createdAt as Timestamp).toDate() : new Date();
-        return dateB.getTime() - dateA.getTime();
-    });
-
     // Fetch the recipient's user details for each pending request
     const requestsWithRecipientData = await Promise.all(
         pendingRequests.map(async (request) => {
-            if (!request.recipientId) return null; // Handle cases where recipientId might be missing
+            if (!request.recipientId) return null;
             const userDoc = await getDoc(doc(db, 'users', request.recipientId));
             if (userDoc.exists()) {
                 // Overload the actor field to pass recipient info to the card
-                // This is a bit of a hack, but avoids changing the card component's props
                 request.actor = { id: userDoc.id, ...userDoc.data() } as any; 
             }
             return request;
         })
     );
-    return requestsWithRecipientData.filter(Boolean) as Notification[]; // Filter out any nulls
+    return requestsWithRecipientData.filter(Boolean) as Notification[];
 }
 
 
@@ -115,10 +103,10 @@ export default function ConnectionsPage() {
         setPendingRequests(pending);
     } catch (e: any) {
         console.error("Failed to fetch connection data:", e);
-        if (e.message.includes('indexes')) {
+        if (e.message.includes('indexes') || e.message.includes('insufficient permissions')) {
             toast({
-                title: "Firestore Index Required",
-                description: "A query needs a composite index. Check the developer console for a link to create it in Firebase.",
+                title: e.message.includes('indexes') ? "Firestore Index Required" : "Permission Error",
+                description: "A query failed. Check the developer console and Firestore security rules for more details.",
                 variant: 'destructive',
                 duration: 10000,
             });

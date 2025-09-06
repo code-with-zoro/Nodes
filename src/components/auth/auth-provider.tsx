@@ -150,7 +150,7 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
             userId: firebaseUser.uid,
             name: firebaseUser.displayName || "New User",
             displayName: firebaseUser.displayName || "New User", // For rule check
-            email: firebaseUser.email || "",
+            email: firebaseUser.email || "", // For rule check
             avatarUrl: firebaseUser.photoURL || `https://placehold.co/200x200.png`,
             backgroundUrl: `https://placehold.co/800x300.png`,
             domain: "Not Set",

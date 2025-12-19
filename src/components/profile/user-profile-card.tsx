@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck as UserCheckIcon, ShieldAlert } from 'lucide-react';
+import { MapPin, Briefcase, Sparkles, CalendarDays, UserCircle, UserPlus, MessageSquare, ShieldBan, ShieldCheck, AlertTriangle, EyeOff, ExternalLink, UserCheck as UserCheckIcon, ShieldAlert, Clock } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { useRouter } from 'next/navigation';
@@ -39,6 +39,7 @@ import {
   setDoc,
   deleteDoc,
   or,
+  limit,
 } from 'firebase/firestore';
 
 
@@ -48,12 +49,15 @@ interface UserProfileCardProps {
   isPageContext?: boolean;
 }
 
+type ConnectionStatus = "not_connected" | "pending_from_me" | "pending_from_them" | "connected";
+
+
 const UserProfileCardComponent = ({ user, className, isPageContext = false }: UserProfileCardProps) => {
   const { user: currentUser } = useAuth();
   const { blockedUserIds, toggleBlock: toggleBlockInContext } = useBlockedUsers();
   const router = useRouter();
   const { toast } = useToast();
-  const [isConnectedWithCurrentUser, setIsConnectedWithCurrentUser] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('not_connected');
   const [formattedJoinedDate, setFormattedJoinedDate] = useState<string>('');
 
   const isBlockedByCurrentUser = blockedUserIds.has(user.id);
@@ -63,6 +67,49 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
       setFormattedJoinedDate(formatDistanceToNow(new Date(user.joinedDate), { addSuffix: true }));
     }
   }, [user.joinedDate]);
+
+  // Effect to check connection status
+   useEffect(() => {
+    if (!currentUser || currentUser.id === user.id) return;
+
+    const checkConnection = async () => {
+        // 1. Check if they are already connected
+        const connectionDoc = await getDoc(doc(db, 'users', currentUser.id, 'connections', user.id));
+        if (connectionDoc.exists()) {
+            setConnectionStatus('connected');
+            return;
+        }
+
+        // 2. Check for a pending friend request
+        const requestsRef = collection(db, 'friendRequests');
+        const q = query(requestsRef, 
+            where('status', '==', 'pending'),
+            or(
+                where('fromUserId', '==', currentUser.id),
+                where('fromUserId', '==', user.id)
+            )
+        );
+        const querySnapshot = await getDocs(q);
+        
+        let foundRequest = false;
+        querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            if (data.toUserId === user.id && data.fromUserId === currentUser.id) {
+                setConnectionStatus('pending_from_me');
+                foundRequest = true;
+            } else if (data.toUserId === currentUser.id && data.fromUserId === user.id) {
+                setConnectionStatus('pending_from_them');
+                foundRequest = true;
+            }
+        });
+
+        if (!foundRequest) {
+            setConnectionStatus('not_connected');
+        }
+    };
+
+    checkConnection();
+  }, [currentUser, user.id]);
 
 
   const getInitials = (name: string) => {
@@ -78,53 +125,25 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
         toast({ title: "Login Required", description: "Please log in to connect.", variant: "destructive" });
         return;
     }
+    if (connectionStatus !== 'not_connected') {
+        toast({ title: "Request Pending", description: "A connection request is already pending.", variant: "default" });
+        return;
+    }
 
     try {
-        const notificationsRef = collection(db, "notifications");
-        // Check for a pending request in either direction
-        const q = query(notificationsRef, 
-            where("type", "==", "connection_request"),
-            where("status", "==", "pending"),
-            or(
-                where("actor.id", "==", currentUser.id),
-                where("recipientId", "==", currentUser.id)
-            )
-        );
-
-        const existingRequestsSnapshot = await getDocs(q);
-        const requestAlreadyExists = existingRequestsSnapshot.docs.some(doc => {
-            const data = doc.data();
-            const recipientId = data.recipientId;
-            const actorId = data.actor.id;
-            // Check if the existing request is between the current user and the target user
-            return (actorId === currentUser.id && recipientId === user.id) || (actorId === user.id && recipientId === currentUser.id);
-        });
-
-        if (requestAlreadyExists) {
-            toast({ title: 'Request Already Pending', description: 'A connection request between you and this user is already pending.', variant: 'default' });
-            return;
-        }
-
-        await addDoc(notificationsRef, {
-            recipientId: user.id,
-            actor: {
-                id: currentUser.id,
-                name: currentUser.name || "A User",
-                avatarUrl: currentUser.avatarUrl || `https://placehold.co/40x40.png`,
-            },
-            type: "connection_request",
-            message: "sent you a connection request.",
-            isRead: false,
+        await addDoc(collection(db, "friendRequests"), {
+            fromUserId: currentUser.id,
+            toUserId: user.id,
             status: "pending",
             createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
         });
+        setConnectionStatus('pending_from_me');
         toast({ title: 'Connection Request Sent', description: `Your request to connect with ${user.name} has been sent.`, variant: "default" });
     } catch (error) {
         console.error("Error sending connection request:", error);
         toast({ title: 'Error', description: 'Could not send connection request. Please try again.', variant: "destructive" });
     }
-  }, [currentUser, user.id, user.name, toast]);
+  }, [currentUser, user.id, user.name, toast, connectionStatus]);
 
   const createOrGetChat = async (targetUser: User): Promise<string | null> => {
     if (!currentUser) return null;
@@ -134,10 +153,10 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     const chatId = sortedIds.join('_'); // Create a predictable chat ID
     const chatDocRef = doc(db, 'chats', chatId);
 
-    const chatDoc = await getDocs(query(chatsRef, where('participantIds', '==', sortedIds)));
+    const chatDocSnapshot = await getDoc(chatDocRef);
     
-    if (!chatDoc.empty) {
-        return chatDoc.docs[0].id;
+    if (chatDocSnapshot.exists()) {
+        return chatDocSnapshot.id;
     }
 
     try {
@@ -192,6 +211,21 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
     }
 
   }, [currentUser, user.id, user.name, toast, isBlockedByCurrentUser, toggleBlockInContext]);
+  
+   const getConnectButton = () => {
+    switch (connectionStatus) {
+      case 'connected':
+        return <Button size="sm" className="w-full sm:flex-1" disabled><UserCheckIcon className="mr-2 h-4 w-4" /> Connected</Button>;
+      case 'pending_from_me':
+        return <Button size="sm" className="w-full sm:flex-1" variant="outline" disabled><Clock className="mr-2 h-4 w-4" /> Request Sent</Button>;
+      case 'pending_from_them':
+        return <Button size="sm" className="w-full sm:flex-1" onClick={() => router.push('/connections')}><UserPlus className="mr-2 h-4 w-4" /> Respond to Request</Button>;
+      case 'not_connected':
+      default:
+        return <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isBlockedByCurrentUser}><UserPlus className="mr-2 h-4 w-4" /> Connect</Button>;
+    }
+  };
+
 
   if (!isCurrentUserProfile && isBlockedByCurrentUser && isPageContext) {
     return (
@@ -369,20 +403,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
               <ExternalLink className="mr-2 h-4 w-4" /> View Profile
             </Button>
           </Link>
-          <Button
-            size="icon"
-            variant={isConnectedWithCurrentUser ? "ghost" : "default"}
-            onClick={!isConnectedWithCurrentUser ? handleConnect : undefined}
-            disabled={isBlockedByCurrentUser || isConnectedWithCurrentUser}
-            title={isConnectedWithCurrentUser ? "Connected" : "Connect"}
-            className={cn("p-0 w-9 h-9 ml-2", isConnectedWithCurrentUser ? "cursor-default" : "")}
-          >
-            {isConnectedWithCurrentUser ?
-              <UserCheckIcon className="h-4 w-4 text-accent" /> :
-              <UserPlus className="h-4 w-4" />
-            }
-            <span className="sr-only">{isConnectedWithCurrentUser ? 'Connected' : 'Connect'}</span>
-          </Button>
+          {getConnectButton()}
         </CardFooter>
       )}
 
@@ -391,9 +412,7 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
             "gap-2 border-t bg-muted/20 mt-auto",
             "p-3 flex-col sm:flex-row"
         )}>
-          <Button size="sm" className="w-full sm:flex-1" onClick={handleConnect} disabled={isConnectedWithCurrentUser || isBlockedByCurrentUser}>
-            <UserPlus className="mr-2 h-4 w-4" /> {isConnectedWithCurrentUser ? 'Connected' : 'Connect'}
-          </Button>
+          {getConnectButton()}
           <Button size="sm" variant="outline" className="w-full sm:flex-1" onClick={handleMessage} disabled={isBlockedByCurrentUser}>
             <MessageSquare className="mr-2 h-4 w-4" /> Message
           </Button>
@@ -440,5 +459,3 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
 }
 
 export const UserProfileCard = memo(UserProfileCardComponent);
-
-    

@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // -------- Helper Functions --------
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -12,15 +12,26 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
 
+    function isOwnerField(field) {
+      return request.auth.uid == field;
+    }
+
     // ---------------- USERS ----------------
     match /users/{userId} {
       allow read: if isAuthenticated();
-      
+
       allow create: if isAuthenticated() &&
         isOwnerPath(userId) &&
+        request.resource.data.keys().hasAll([
+          "userId",
+          "displayName",
+          "email",
+          "createdAt"
+        ]) &&
         request.resource.data.userId == userId;
 
-      allow update: if isOwnerPath(userId) &&
+      allow update: if isAuthenticated() &&
+        isOwnerPath(userId) &&
         request.resource.data.userId == resource.data.userId;
 
       allow delete: if false;
@@ -48,7 +59,7 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if isAuthenticated() &&
-        request.resource.data.userId == request.auth.uid;
+        isOwnerField(request.resource.data.userId);
       
       allow update: if isAuthenticated() &&
         resource.data.userId == request.auth.uid;
@@ -102,6 +113,25 @@ service cloud.firestore {
       allow delete: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId;
     }
+    
+    // ---------------- FRIEND REQUESTS ----------------
+    match /friendRequests/{requestId} {
+      allow read: if isAuthenticated() &&
+        (request.auth.uid == resource.data.fromUserId ||
+         request.auth.uid == resource.data.toUserId);
+
+      allow create: if isAuthenticated() &&
+        request.auth.uid == request.resource.data.fromUserId &&
+        request.resource.data.status == "pending";
+
+      allow update: if isAuthenticated() &&
+        request.auth.uid == resource.data.toUserId;
+
+      allow delete: if isAuthenticated() &&
+        (request.auth.uid == resource.data.fromUserId ||
+         request.auth.uid == resource.data.toUserId);
+    }
+
 
     // ---------------- STUDY QUESTIONS ----------------
     match /studyQuestions/{questionId} {

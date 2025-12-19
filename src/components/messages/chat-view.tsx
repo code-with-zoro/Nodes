@@ -102,6 +102,7 @@ export function ChatView({ chatId }: ChatViewProps) {
             senderAvatarUrl: data.senderAvatarUrl,
             content: data.content,
             timestamp: data.timestamp as Timestamp,
+            participantIds: data.participantIds || [],
           });
         });
         setMessages(fetchedMessages);
@@ -152,6 +153,7 @@ export function ChatView({ chatId }: ChatViewProps) {
         senderAvatarUrl: senderAvatarUrl,
         content,
         timestamp: serverTimestamp(),
+        participantIds: chatDetails.participantIds, // REQUIRED for new security rule
       });
 
       // Update the parent chat document with last message details

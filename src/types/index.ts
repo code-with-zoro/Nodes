@@ -67,6 +67,7 @@ export interface Message {
   senderAvatarUrl: string; // Denormalized for display
   content: string;
   timestamp: Timestamp | Date | string; // Firestore Timestamp on read/write, Date or string for display
+  participantIds: string[]; // REQUIRED for new security rule on first message
   isRead?: boolean; // Optional: for read receipts
 }
 

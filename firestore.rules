@@ -4,278 +4,237 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // -------- Helper Functions --------
-    function isAuthenticated() {
+    /* =========================
+       🔧 Helper Functions
+    ========================== */
+
+    function isSignedIn() {
       return request.auth != null;
     }
 
-    function isOwnerPath(userId) {
-      return request.auth.uid == userId;
+    function isUser(uid) {
+      return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isOwnerField(field) {
-      return request.auth.uid == field;
+    function isOwner(field) {
+      return isSignedIn() && request.auth.uid == field;
     }
 
-    // ---------------- USERS ----------------
+    /* =========================
+       👤 USERS
+    ========================== */
+
     match /users/{userId} {
-      allow read: if isAuthenticated();
+      allow read: if isSignedIn();
 
-      allow create: if isAuthenticated() &&
-        isOwnerPath(userId) &&
-        request.resource.data.keys().hasAll([
-          "userId",
-          "displayName",
-          "email",
-          "createdAt"
-        ]) &&
-        request.resource.data.userId == userId;
+      allow create: if isUser(userId);
 
-      allow update: if isAuthenticated() &&
-        isOwnerPath(userId) &&
-        request.resource.data.userId == resource.data.userId;
+      allow update: if isUser(userId);
 
       allow delete: if false;
+
+      // Subcollections for user-specific data
+      match /likedPosts/{postId} {
+        allow read, write: if isUser(userId);
+      }
+      match /savedPosts/{postId} {
+        allow read, write: if isUser(userId);
+      }
+      match /blocked/{blockedId} {
+        allow read, write: if isUser(userId);
+      }
+       match /connections/{connectionId} {
+        allow read, write: if isUser(userId);
+      }
+      match /classrooms/{classroomId} {
+        allow read, write: if isUser(userId);
+      }
     }
 
-    // ---------------- POSTS ----------------
+    /* =========================
+       📝 POSTS
+    ========================== */
+
     match /posts/{postId} {
       allow read: if true;
 
-      allow create: if isAuthenticated() &&
-        isOwnerField(request.resource.data.userId) &&
-        request.resource.data.keys().hasAll([
-          "userId",
-          "content",
-          "createdAt"
-        ]) &&
-        request.resource.data.keys().hasOnly([
-          "userId",
-          "content",
-          "mediaURL",
-          "tags",
-          "createdAt"
-        ]);
+      allow create: if isSignedIn() &&
+        isOwner(request.resource.data.userId);
 
-      allow update: if isAuthenticated() &&
-        isOwnerField(resource.data.userId) &&
-        request.resource.data.userId == resource.data.userId;
+      allow update: if isSignedIn() &&
+        isOwner(resource.data.userId);
 
-      allow delete: if isAuthenticated() &&
-        isOwnerField(resource.data.userId);
+      allow delete: if isSignedIn() &&
+        isOwner(resource.data.userId);
 
-      // -------- COMMENTS SUBCOLLECTION --------
+      /* ---- COMMENTS ---- */
       match /comments/{commentId} {
         allow read: if true;
 
-        allow create: if isAuthenticated() &&
-          isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll([
-            "userId",
-            "text",
-            "createdAt"
-          ]);
+        allow create: if isSignedIn() &&
+          isOwner(request.resource.data.userId);
 
-        allow update: if isAuthenticated() &&
-          isOwnerField(resource.data.userId);
+        allow update: if isSignedIn() &&
+          isOwner(resource.data.userId);
 
-        allow delete: if isAuthenticated() &&
-          isOwnerField(resource.data.userId);
+        allow delete: if isSignedIn() &&
+          isOwner(resource.data.userId);
       }
     }
 
-    // ---------------- COMMUNITIES ----------------
+    /* =========================
+       👥 COMMUNITIES
+    ========================== */
+
     match /communities/{communityId} {
       allow read: if true;
 
-      allow create: if isAuthenticated() &&
-        isOwnerField(request.resource.data.ownerId) &&
-        request.resource.data.keys().hasAll([
-          "name",
-          "ownerId",
-          "createdAt"
-        ]);
+      allow create: if isSignedIn() &&
+        isOwner(request.resource.data.creatorId);
 
-      allow update: if isAuthenticated() &&
-        isOwnerField(resource.data.ownerId);
+      allow update: if isSignedIn() &&
+        isOwner(resource.data.creatorId);
 
-      allow delete: if isAuthenticated() &&
-        isOwnerField(resource.data.ownerId);
+      allow delete: if isSignedIn() &&
+        isOwner(resource.data.creatorId);
 
-      // -------- MEMBERS SUBCOLLECTION --------
+      /* ---- MEMBERS ---- */
       match /members/{memberId} {
         allow read: if true;
 
-        allow create: if isAuthenticated() &&
-          isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll([
-            "userId",
-            "joinedAt"
-          ]);
-
-        allow delete: if isAuthenticated() &&
-          (isOwnerField(resource.data.userId) ||
-           isOwnerField(resource.parent().data.ownerId));
+        // Allow user to add themselves, or creator to add anyone
+        allow create: if isSignedIn() && 
+            (isUser(memberId) || isOwner(get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId));
+        // Allow user to remove themselves, or creator to remove anyone
+        allow delete: if isSignedIn() && 
+            (isUser(memberId) || isOwner(get(/databases/$(database)/documents/communities/$(communityId)).data.creatorId));
       }
     }
 
-    // ---------------- NOTIFICATIONS ----------------
-    match /notifications/{notificationId} {
-      allow create: if isAuthenticated() &&
-        request.resource.data.keys().hasAll([
-          "recipientId",
-          "actorId",
-          "type",
-          "createdAt"
-        ]) &&
-        request.auth.uid == request.resource.data.actorId;
+    /* =========================
+       🔔 NOTIFICATIONS
+    ========================== */
 
-      allow read: if isAuthenticated() &&
+    match /notifications/{notificationId} {
+
+      // Recipient OR Actor can read their notifications
+      allow read: if isSignedIn() &&
+        (request.auth.uid == resource.data.recipientId || request.auth.uid == resource.data.actor.id);
+
+      // Actor creates notification
+      allow create: if isSignedIn() &&
+        request.auth.uid == request.resource.data.actor.id;
+
+      // Recipient can mark read / update status
+      allow update: if isSignedIn() &&
         request.auth.uid == resource.data.recipientId;
 
-      allow update: if isAuthenticated() &&
-        request.auth.uid == resource.data.recipientId &&
-        request.resource.data.keys().hasAny([
-          "read",
-          "status"
-        ]);
-
-      allow delete: if isAuthenticated() &&
+      // Recipient can delete
+      allow delete: if isSignedIn() &&
         request.auth.uid == resource.data.recipientId;
     }
 
-    // ---------------- FRIEND REQUESTS ----------------
+    /* =========================
+       🤝 FRIEND REQUESTS
+    ========================== */
+
     match /friendRequests/{requestId} {
 
-      // Sender OR receiver can read
-      allow read: if isAuthenticated() &&
-        (request.auth.uid == resource.data.fromUserId ||
-         request.auth.uid == resource.data.toUserId);
+      // Sender or receiver can read
+      allow read: if isSignedIn() &&
+        (
+          request.auth.uid == resource.data.fromUserId ||
+          request.auth.uid == resource.data.toUserId
+        );
 
       // Send request
-      allow create: if isAuthenticated() &&
+      allow create: if isSignedIn() &&
         request.auth.uid == request.resource.data.fromUserId &&
-        request.resource.data.keys().hasAll([
-          "fromUserId",
-          "toUserId",
-          "status",
-          "createdAt"
-        ]) &&
         request.resource.data.status == "pending";
 
-      // Accept / reject (ONLY receiver)
-      allow update: if isAuthenticated() &&
-        request.auth.uid == resource.data.toUserId &&
-        request.resource.data.fromUserId == resource.data.fromUserId &&
-        request.resource.data.toUserId == resource.data.toUserId;
+      // Receiver accepts / rejects
+      allow update: if isSignedIn() &&
+        request.auth.uid == resource.data.toUserId;
 
-      // Cancel / delete (sender or receiver)
-      allow delete: if isAuthenticated() &&
-        (request.auth.uid == resource.data.fromUserId ||
-         request.auth.uid == resource.data.toUserId);
+      // Sender cancels OR receiver rejects
+      allow delete: if isSignedIn() &&
+        (
+          request.auth.uid == resource.data.fromUserId ||
+          request.auth.uid == resource.data.toUserId
+        );
     }
 
-    // ---------------- STUDY QUESTIONS ----------------
+    /* =========================
+       📚 STUDY QUESTIONS
+    ========================== */
+
     match /studyQuestions/{questionId} {
       allow read: if true;
 
-      allow create: if isAuthenticated() &&
-        isOwnerField(request.resource.data.userId) &&
-        request.resource.data.keys().hasAll([
-          "userId",
-          "title",
-          "body",
-          "tags",
-          "createdAt"
-        ]);
+      allow create: if isSignedIn() &&
+        isOwner(request.resource.data.authorId);
 
-      allow update: if isAuthenticated() &&
-        isOwnerField(resource.data.userId);
+      allow update: if isSignedIn() &&
+        isOwner(resource.data.authorId);
 
-      allow delete: if isAuthenticated() &&
-        isOwnerField(resource.data.userId);
+      allow delete: if isSignedIn() &&
+        isOwner(resource.data.authorId);
 
-      // -------- ANSWERS SUBCOLLECTION --------
-      match /answers/{answerId} {
+      /* ---- COMMENTS ---- */
+      match /comments/{commentId} {
         allow read: if true;
 
-        allow create: if isAuthenticated() &&
-          isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll([
-            "userId",
-            "body",
-            "createdAt"
-          ]);
+        allow create: if isSignedIn() &&
+          isOwner(request.resource.data.userId);
 
-        allow update: if isAuthenticated() &&
-          isOwnerField(resource.data.userId);
+        allow update: if isSignedIn() &&
+          isOwner(resource.data.userId);
 
-        allow delete: if isAuthenticated() &&
-          isOwnerField(resource.data.userId);
+        allow delete: if isSignedIn() &&
+          isOwner(resource.data.userId);
       }
     }
 
-    // ---------------- CLASSROOMS ----------------
+    /* =========================
+       🏫 CLASSROOMS
+    ========================== */
+
     match /classrooms/{classroomId} {
-      allow read: if isAuthenticated();
+      allow read: if isSignedIn() && resource.data.memberIds.hasAny([request.auth.uid]);
 
-      allow create: if isAuthenticated() &&
-        isOwnerField(request.resource.data.ownerId) &&
-        request.resource.data.keys().hasAll([
-          "name",
-          "ownerId",
-          "createdAt"
-        ]);
+      allow create: if isSignedIn() &&
+        isOwner(request.resource.data.creatorId);
 
-      allow update: if isAuthenticated() &&
-        isOwnerField(resource.data.ownerId);
+      allow update: if isSignedIn() &&
+        isOwner(resource.data.creatorId);
 
-      allow delete: if isAuthenticated() &&
-        isOwnerField(resource.data.ownerId);
-
-      // -------- MEMBERS SUBCOLLECTION --------
-      match /members/{memberId} {
-        allow read: if isAuthenticated();
-
-        allow create: if isAuthenticated() &&
-          isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll([
-            "userId",
-            "joinedAt"
-          ]);
-
-        allow delete: if isAuthenticated() &&
-          (isOwnerField(resource.data.userId) ||
-           isOwnerField(resource.parent().data.ownerId));
-      }
+      allow delete: if isSignedIn() &&
+        isOwner(resource.data.creatorId);
     }
 
-    // ---------------- CHATS ----------------
+    /* =========================
+       💬 CHATS
+    ========================== */
+
     match /chats/{chatId} {
-      allow read, create: if isAuthenticated() &&
-        request.resource.data.participants.hasAll([request.auth.uid]);
 
-      allow update, delete: if false;
+      allow read, update: if isSignedIn() &&
+        request.auth.uid in resource.data.participantIds;
+      
+      allow create: if isSignedIn() &&
+        request.auth.uid in request.resource.data.participantIds;
 
-      // -------- MESSAGES SUBCOLLECTION --------
+      allow delete: if false;
+
+      /* ---- MESSAGES ---- */
       match /messages/{messageId} {
-        allow read: if isAuthenticated() &&
-          resource.parent().data.participants.hasAny([
-            request.auth.uid
-          ]);
 
-        allow create: if isAuthenticated() &&
-          request.auth.uid == request.resource.data.senderId &&
-          request.resource.data.senderId in
-            resource.parent().data.participants &&
-          request.resource.data.keys().hasAll([
-            "senderId",
-            "text",
-            "createdAt"
-          ]);
+        allow read, create: if isSignedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds;
 
         allow update, delete: if false;
       }
     }
+
   }
 }

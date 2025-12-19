@@ -24,25 +24,34 @@ type DiscoverFiltersValues = z.infer<typeof discoverFiltersSchema>;
 
 async function getSearchedUsers(filters: DiscoverFiltersValues, currentUserId?: string | null, blockedUserIds?: string[]): Promise<User[]> {
   const usersRef = collection(db, 'users');
-  // Base query to fetch all users. Filtering will happen on the client.
-  const finalQuery = query(usersRef);
+  const constraints: QueryConstraint[] = [];
+
+  if (filters.domain) {
+    constraints.push(where('domain', '==', filters.domain));
+  }
+  
+  // This is a simplified search. For full-text search, a dedicated service like Algolia would be better.
+  if (filters.searchTerm) {
+    const searchTermLower = filters.searchTerm.toLowerCase();
+    // Firestore doesn't support case-insensitive `contains` or logical OR on different fields in this manner.
+    // We will query by name prefix and then filter interests client-side.
+     constraints.push(where("name", ">=", filters.searchTerm));
+     constraints.push(where("name", "<=", filters.searchTerm + "\uf8ff"));
+  }
 
   try {
+    const finalQuery = query(usersRef, ...constraints);
     const querySnapshot = await getDocs(finalQuery);
+
     let fetchedUsers: User[] = [];
     querySnapshot.forEach((doc) => {
       fetchedUsers.push({ id: doc.id, ...doc.data() } as User);
     });
     
-    // Client-side filtering for all conditions
+    // Perform remaining client-side filtering
     let filteredUsers = fetchedUsers;
 
-    // Filter by domain
-    if (filters.domain) {
-      filteredUsers = filteredUsers.filter(user => user.domain === filters.domain);
-    }
-    
-    // Filter by search term
+    // Additional client-side filtering for interests if a search term is present
     if (filters.searchTerm) {
       const searchTermLower = filters.searchTerm.toLowerCase();
       filteredUsers = filteredUsers.filter(user => 

@@ -41,6 +41,7 @@ import {
   or,
   limit,
   getDoc,
+  and,
 } from 'firebase/firestore';
 
 
@@ -81,32 +82,36 @@ const UserProfileCardComponent = ({ user, className, isPageContext = false }: Us
             return;
         }
 
-        // 2. Check for a pending friend request
-        const requestsRef = collection(db, 'friendRequests');
-        const q = query(requestsRef, 
-            where('status', '==', 'pending'),
-            or(
-                where('fromUserId', '==', currentUser.id),
-                where('fromUserId', '==', user.id)
-            )
-        );
-        const querySnapshot = await getDocs(q);
-        
-        let foundRequest = false;
-        querySnapshot.forEach((doc) => {
-            const data = doc.data();
-            if (data.toUserId === user.id && data.fromUserId === currentUser.id) {
-                setConnectionStatus('pending_from_me');
-                foundRequest = true;
-            } else if (data.toUserId === currentUser.id && data.fromUserId === user.id) {
-                setConnectionStatus('pending_from_them');
-                foundRequest = true;
-            }
-        });
+        // 2. Check for a pending friend request (using two separate queries)
+        const requestsRef = collection(db, "friendRequests");
 
-        if (!foundRequest) {
-            setConnectionStatus('not_connected');
+        // Query for requests sent BY ME TO THEM
+        const q1 = query(requestsRef, and(
+            where("fromUserId", "==", currentUser.id),
+            where("toUserId", "==", user.id),
+            where("status", "==", "pending")
+        ));
+        const sentRequests = await getDocs(q1);
+
+        if (!sentRequests.empty) {
+            setConnectionStatus('pending_from_me');
+            return;
         }
+
+        // Query for requests sent FROM THEM TO ME
+        const q2 = query(requestsRef, and(
+            where("fromUserId", "==", user.id),
+            where("toUserId", "==", currentUser.id),
+            where("status", "==", "pending")
+        ));
+        const receivedRequests = await getDocs(q2);
+
+        if (!receivedRequests.empty) {
+            setConnectionStatus('pending_from_them');
+            return;
+        }
+
+        setConnectionStatus('not_connected');
     };
 
     checkConnection();

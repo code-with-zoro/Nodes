@@ -11,7 +11,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { memo, useCallback } from 'react';
 import { db } from '@/lib/firebase/client';
-import { doc, writeBatch, collection, serverTimestamp, getDoc, runTransaction } from 'firebase/firestore';
+import { doc, writeBatch, collection, serverTimestamp, getDoc, runTransaction, deleteDoc, addDoc } from 'firebase/firestore';
 
 interface IncomingRequestCardProps {
   request: Notification;
@@ -46,27 +46,27 @@ const IncomingRequestCardComponent = ({ request, onUpdate }: IncomingRequestCard
                 // 1. Add connection to current user's subcollection
                 const currentUserConnectionRef = doc(db, 'users', currentUser.id, 'connections', request.actor.id);
                 transaction.set(currentUserConnectionRef, { connectedAt: serverTimestamp() });
-
-                // 2. Create a notification for the other user that it was accepted
-                const newNotifRef = doc(collection(db, 'notifications'));
-                transaction.set(newNotifRef, {
-                    recipientId: request.actor.id,
-                    actor: {
-                        id: currentUser.id,
-                        name: currentUser.name || "A User",
-                        avatarUrl: currentUser.avatarUrl || '',
-                    },
-                    type: "connection_accepted",
-                    message: "accepted your connection request.",
-                    isRead: false,
-                    status: 'accepted',
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                });
-
-                // 3. Delete the original friend request
+                
+                // 2. Delete the original friend request
                 transaction.delete(requestRef);
             });
+
+             // 3. Create a notification for the other user that it was accepted (outside transaction)
+            await addDoc(collection(db, 'notifications'), {
+                recipientId: request.actor.id,
+                actor: {
+                    id: currentUser.id,
+                    name: currentUser.name || "A User",
+                    avatarUrl: currentUser.avatarUrl || '',
+                },
+                type: "connection_accepted",
+                message: "accepted your connection request.",
+                isRead: false,
+                status: 'accepted',
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            });
+
         } else { // 'declined'
              // Just delete the request
             await deleteDoc(requestRef);

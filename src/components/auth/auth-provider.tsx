@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { WifiOff } from "lucide-react";
 import { Button } from "../ui/button";
+import { mainNavItems } from "@/lib/constants";
 
 interface AllChatsContextType {
   allChats: Chat[];

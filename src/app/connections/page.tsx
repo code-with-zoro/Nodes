@@ -3,10 +3,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { User, Notification } from '@/types';
+import type { User, Notification as NotificationType } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users2, Lightbulb, Search, UserPlus, Mail, AlertTriangle } from 'lucide-react';
+import { Users2, Lightbulb, Search, UserPlus, Mail, AlertTriangle, Clock } from 'lucide-react';
 import { ConnectedUserCard } from '@/components/connections/connected-user-card';
 import { IncomingRequestCard } from '@/components/connections/incoming-request-card';
 import { PendingRequestCard } from '@/components/connections/pending-request-card';
@@ -34,48 +34,79 @@ async function getConnections(userId: string): Promise<User[]> {
     .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as User));
 }
 
-// This query is fine, as it queries based on the recipientId which the rules allow.
-async function getIncomingRequests(userId: string): Promise<Notification[]> {
-    const notificationsRef = collection(db, 'notifications');
+// Fetches friend requests where the current user is the recipient.
+async function getIncomingRequests(userId: string): Promise<NotificationType[]> {
+    const requestsRef = collection(db, 'friendRequests');
     const q = query(
-        notificationsRef,
-        where('recipientId', '==', userId),
-        where('type', '==', 'connection_request'),
+        requestsRef,
+        where('toUserId', '==', userId),
         where('status', '==', 'pending'),
         orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+
+    const requests: NotificationType[] = [];
+    for (const requestDoc of snapshot.docs) {
+        const data = requestDoc.data();
+        const userDoc = await getDoc(doc(db, 'users', data.fromUserId));
+        if (userDoc.exists()) {
+            const userData = userDoc.data();
+            requests.push({
+                id: requestDoc.id,
+                recipientId: data.toUserId,
+                actor: {
+                    id: data.fromUserId,
+                    name: userData.name,
+                    avatarUrl: userData.avatarUrl,
+                },
+                type: 'connection_request',
+                message: 'wants to connect with you.',
+                isRead: false,
+                status: 'pending',
+                createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
+                updatedAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
+            });
+        }
+    }
+    return requests;
 }
 
 
-// This query is now allowed because the rules permit reading if the user is the actor.
-async function getPendingRequests(userId: string): Promise<Notification[]> {
-    const notificationsRef = collection(db, 'notifications');
+// Fetches friend requests where the current user is the sender.
+async function getPendingRequests(userId: string): Promise<NotificationType[]> {
+    const requestsRef = collection(db, 'friendRequests');
     const q = query(
-        notificationsRef,
-        where('actor.id', '==', userId),
-        where('type', '==', 'connection_request'),
+        requestsRef,
+        where('fromUserId', '==', userId),
         where('status', '==', 'pending'),
         orderBy('createdAt', 'desc')
     );
     const snapshot = await getDocs(q);
 
-    const pendingRequests = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Notification));
-    
-    // Fetch the recipient's user details for each pending request
-    const requestsWithRecipientData = await Promise.all(
-        pendingRequests.map(async (request) => {
-            if (!request.recipientId) return null;
-            const userDoc = await getDoc(doc(db, 'users', request.recipientId));
-            if (userDoc.exists()) {
-                // Overload the actor field to pass recipient info to the card
-                request.actor = { id: userDoc.id, ...userDoc.data() } as any; 
-            }
-            return request;
-        })
-    );
-    return requestsWithRecipientData.filter(Boolean) as Notification[];
+    const requests: NotificationType[] = [];
+    for (const requestDoc of snapshot.docs) {
+        const data = requestDoc.data();
+        const userDoc = await getDoc(doc(db, 'users', data.toUserId));
+        if (userDoc.exists()) {
+             const userData = userDoc.data();
+             requests.push({
+                id: requestDoc.id,
+                recipientId: data.toUserId,
+                actor: { // Overloading actor to pass recipient info
+                    id: data.toUserId,
+                    name: userData.name,
+                    avatarUrl: userData.avatarUrl,
+                },
+                type: 'connection_request',
+                message: 'Request sent to',
+                isRead: true, // Not relevant for pending
+                status: 'pending',
+                createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
+                updatedAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
+            });
+        }
+    }
+    return requests;
 }
 
 
@@ -84,8 +115,8 @@ export default function ConnectionsPage() {
   const { toast } = useToast();
   
   const [connectedFriends, setConnectedFriends] = useState<User[]>([]);
-  const [incomingRequests, setIncomingRequests] = useState<Notification[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<Notification[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<NotificationType[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<NotificationType[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -207,7 +238,10 @@ export default function ConnectionsPage() {
 
                 {pendingRequests.length > 0 && (
                 <section>
-                    <h2 className="text-2xl font-semibold mb-4">Pending Requests ({pendingRequests.length})</h2>
+                    <h2 className="text-2xl font-semibold mb-4 flex items-center">
+                      <Clock className="w-6 h-6 mr-3 text-muted-foreground" />
+                      Pending Requests ({pendingRequests.length})
+                    </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {pendingRequests.map(req => (
                         <PendingRequestCard key={req.id} request={req} onUpdate={handleUpdateRequest} />
@@ -277,5 +311,3 @@ function CardSkeleton() {
       </Card>
     );
   }
-
-    

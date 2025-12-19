@@ -10,7 +10,7 @@ import { NotificationItem } from '@/components/notifications/notification-item';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
-import { collection, query, where, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, Timestamp, doc, writeBatch, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 export default function NotificationsPage() {
@@ -18,6 +18,31 @@ export default function NotificationsPage() {
   const { toast } = useToast();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Function to handle connection acceptance logic
+  const handleAcceptedConnection = useCallback(async (notification: Notification) => {
+    if (!currentUser || !notification.actor.id) return;
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const currentUserConnectionRef = doc(db, 'users', currentUser.id, 'connections', notification.actor.id);
+            const connectionDoc = await transaction.get(currentUserConnectionRef);
+
+            // Only proceed if the connection doesn't already exist
+            if (!connectionDoc.exists()) {
+                transaction.set(currentUserConnectionRef, { connectedAt: serverTimestamp() });
+            }
+
+            // Mark the notification as read
+            const notifRef = doc(db, 'notifications', notification.id);
+            transaction.update(notifRef, { isRead: true, updatedAt: serverTimestamp() });
+        });
+
+    } catch (error) {
+        console.error("Error finalizing connection from notification:", error);
+    }
+  }, [currentUser]);
+
 
   useEffect(() => {
     if (!currentUser?.id) {
@@ -36,13 +61,20 @@ export default function NotificationsPage() {
     const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
       const fetchedNotifications: Notification[] = [];
       snapshot.forEach(doc => {
-        const data = doc.data();
-        fetchedNotifications.push({ 
+        const data = doc.data() as Omit<Notification, 'id'>;
+        const notification: Notification = { 
           id: doc.id, 
           ...data,
           createdAt: (data.createdAt as Timestamp)?.toDate ? (data.createdAt as Timestamp).toDate() : new Date(),
           updatedAt: (data.updatedAt as Timestamp)?.toDate ? (data.updatedAt as Timestamp).toDate() : new Date(),
-        } as Notification);
+        };
+
+        fetchedNotifications.push(notification);
+
+        // If this is a connection acceptance, handle it
+        if (notification.type === 'connection_accepted' && !notification.isRead) {
+            handleAcceptedConnection(notification);
+        }
       });
       setNotifications(fetchedNotifications);
       setIsLoading(false);
@@ -62,7 +94,8 @@ export default function NotificationsPage() {
     });
 
     return () => unsubscribe();
-  }, [currentUser?.id, toast]);
+  }, [currentUser?.id, toast, handleAcceptedConnection]);
+
 
   const handleUpdateNotification = useCallback((notificationId: string, updates: Partial<Notification>) => {
     setNotifications(prev => 

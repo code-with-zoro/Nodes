@@ -11,7 +11,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { memo, useCallback } from 'react';
 import { db } from '@/lib/firebase/client';
-import { doc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, writeBatch, collection, serverTimestamp, getDoc, runTransaction } from 'firebase/firestore';
 
 interface IncomingRequestCardProps {
   request: Notification;
@@ -33,36 +33,45 @@ const IncomingRequestCardComponent = ({ request, onUpdate }: IncomingRequestCard
         return;
     }
 
-    const notifRef = doc(db, 'notifications', request.id);
+    const requestRef = doc(db, 'friendRequests', request.id);
 
     try {
-      const batch = writeBatch(db);
-      batch.update(notifRef, { status: action, isRead: true, updatedAt: new Date() });
+        if (action === 'accepted') {
+            await runTransaction(db, async (transaction) => {
+                const reqDoc = await transaction.get(requestRef);
+                if (!reqDoc.exists()) {
+                    throw "Request does not exist anymore.";
+                }
 
-      if (action === 'accepted') {
-        const newNotifRef = doc(collection(db, 'notifications'));
-        batch.set(newNotifRef, {
-            recipientId: request.actor.id,
-            actor: {
-                id: currentUser.id,
-                name: currentUser.name || "A User",
-                avatarUrl: currentUser.avatarUrl || '',
-            },
-            type: "connection_accepted",
-            message: "accepted your connection request.",
-            isRead: false,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        });
-        
-        const currentUserConnectionRef = doc(db, 'users', currentUser.id, 'connections', request.actor.id);
-        const actorConnectionRef = doc(db, 'users', request.actor.id, 'connections', currentUser.id);
+                // 1. Add connection to current user's subcollection
+                const currentUserConnectionRef = doc(db, 'users', currentUser.id, 'connections', request.actor.id);
+                transaction.set(currentUserConnectionRef, { connectedAt: serverTimestamp() });
 
-        batch.set(currentUserConnectionRef, { connectedAt: serverTimestamp() });
-        batch.set(actorConnectionRef, { connectedAt: serverTimestamp() });
-      }
+                // 2. Create a notification for the other user that it was accepted
+                const newNotifRef = doc(collection(db, 'notifications'));
+                transaction.set(newNotifRef, {
+                    recipientId: request.actor.id,
+                    actor: {
+                        id: currentUser.id,
+                        name: currentUser.name || "A User",
+                        avatarUrl: currentUser.avatarUrl || '',
+                    },
+                    type: "connection_accepted",
+                    message: "accepted your connection request.",
+                    isRead: false,
+                    status: 'accepted',
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                });
+
+                // 3. Delete the original friend request
+                transaction.delete(requestRef);
+            });
+        } else { // 'declined'
+             // Just delete the request
+            await deleteDoc(requestRef);
+        }
       
-      await batch.commit();
       onUpdate(request.id, 'incoming');
       toast({
         title: `Request ${action}`,

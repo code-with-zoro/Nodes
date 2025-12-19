@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { memo, useCallback, useState, useEffect } from 'react';
 import { db } from '@/lib/firebase/client';
-import { doc, deleteDoc, getDoc } from 'firebase/firestore';
+import { doc, deleteDoc } from 'firebase/firestore';
 
 interface PendingRequestCardProps {
   request: Notification;
@@ -19,8 +19,8 @@ interface PendingRequestCardProps {
 
 const PendingRequestCardComponent = ({ request, onUpdate }: PendingRequestCardProps) => {
   const { toast } = useToast();
-  const [recipientName, setRecipientName] = useState('...');
-  const [recipientAvatar, setRecipientAvatar] = useState('');
+  const recipientName = (request.actor as any).name || 'User';
+  const recipientAvatar = (request.actor as any).avatarUrl || '';
 
   const getInitials = (name: string) => {
     if (!name) return '?';
@@ -28,18 +28,9 @@ const PendingRequestCardComponent = ({ request, onUpdate }: PendingRequestCardPr
     return names.map((n) => n[0]).join('').toUpperCase();
   };
 
-  useEffect(() => {
-    // The actor field is overloaded to carry recipient details in the page component
-    if(request.actor) {
-        setRecipientName((request.actor as any).name || 'User');
-        setRecipientAvatar((request.actor as any).avatarUrl || '');
-    }
-  }, [request.actor]);
-
-
   const handleWithdraw = useCallback(async () => {
     try {
-      await deleteDoc(doc(db, 'notifications', request.id));
+      await deleteDoc(doc(db, 'friendRequests', request.id));
       onUpdate(request.id, 'pending');
       toast({
         title: 'Request Withdrawn',
@@ -78,3 +69,5 @@ const PendingRequestCardComponent = ({ request, onUpdate }: PendingRequestCardPr
 }
 
 export const PendingRequestCard = memo(PendingRequestCardComponent);
+
+    

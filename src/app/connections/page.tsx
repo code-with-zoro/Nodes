@@ -61,7 +61,7 @@ async function getIncomingRequests(userId: string): Promise<NotificationType[]> 
                 },
                 type: 'connection_request',
                 message: 'wants to connect with you.',
-                isRead: false,
+                isRead: false, // Not relevant for raw request, but maintains type
                 status: 'pending',
                 createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
                 updatedAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
@@ -92,7 +92,7 @@ async function getPendingRequests(userId: string): Promise<NotificationType[]> {
              requests.push({
                 id: requestDoc.id,
                 recipientId: data.toUserId,
-                actor: { // Overloading actor to pass recipient info
+                actor: { // Overloading actor to pass recipient info for the card
                     id: data.toUserId,
                     name: userData.name,
                     avatarUrl: userData.avatarUrl,
@@ -311,3 +311,5 @@ function CardSkeleton() {
       </Card>
     );
   }
+
+    

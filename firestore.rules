@@ -4,7 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // -------- Helper Functions --------
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -20,12 +20,19 @@ service cloud.firestore {
     // ---------------- USERS ----------------
     match /users/{userId} {
       allow read: if isAuthenticated();
+
       allow create: if isAuthenticated() &&
         isOwnerPath(userId) &&
-        request.resource.data.keys().hasAll(["displayName", "email", "createdAt"]) &&
+        request.resource.data.keys().hasAll([
+          "userId",
+          "displayName",
+          "email",
+          "createdAt"
+        ]) &&
         request.resource.data.userId == userId;
 
-      allow update: if isOwnerPath(userId) &&
+      allow update: if isAuthenticated() &&
+        isOwnerPath(userId) &&
         request.resource.data.userId == resource.data.userId;
 
       allow delete: if false;
@@ -37,24 +44,43 @@ service cloud.firestore {
 
       allow create: if isAuthenticated() &&
         isOwnerField(request.resource.data.userId) &&
-        request.resource.data.keys().hasAll(["userId", "content", "createdAt"]) &&
+        request.resource.data.keys().hasAll([
+          "userId",
+          "content",
+          "createdAt"
+        ]) &&
         request.resource.data.keys().hasOnly([
-          "userId", "content", "mediaURL", "tags", "createdAt"
+          "userId",
+          "content",
+          "mediaURL",
+          "tags",
+          "createdAt"
         ]);
 
-      allow update: if isOwnerField(resource.data.userId) &&
+      allow update: if isAuthenticated() &&
+        isOwnerField(resource.data.userId) &&
         request.resource.data.userId == resource.data.userId;
 
-      allow delete: if isOwnerField(resource.data.userId);
+      allow delete: if isAuthenticated() &&
+        isOwnerField(resource.data.userId);
 
-      // --- COMMENTS SUBCOLLECTION ---
+      // -------- COMMENTS SUBCOLLECTION --------
       match /comments/{commentId} {
         allow read: if true;
+
         allow create: if isAuthenticated() &&
           isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll(["userId", "text", "createdAt"]);
-        allow update: if isOwnerField(resource.data.userId);
-        allow delete: if isOwnerField(resource.data.userId);
+          request.resource.data.keys().hasAll([
+            "userId",
+            "text",
+            "createdAt"
+          ]);
+
+        allow update: if isAuthenticated() &&
+          isOwnerField(resource.data.userId);
+
+        allow delete: if isAuthenticated() &&
+          isOwnerField(resource.data.userId);
       }
     }
 
@@ -63,26 +89,45 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if isAuthenticated() &&
-        request.resource.data.keys().hasAll(["name", "ownerId", "createdAt"]) &&
-        isOwnerField(request.resource.data.ownerId);
+        isOwnerField(request.resource.data.ownerId) &&
+        request.resource.data.keys().hasAll([
+          "name",
+          "ownerId",
+          "createdAt"
+        ]);
 
-      allow update: if isOwnerField(resource.data.ownerId);
-      allow delete: if isOwnerField(resource.data.ownerId);
+      allow update: if isAuthenticated() &&
+        isOwnerField(resource.data.ownerId);
 
-      // --- MEMBERS SUBCOLLECTION ---
+      allow delete: if isAuthenticated() &&
+        isOwnerField(resource.data.ownerId);
+
+      // -------- MEMBERS SUBCOLLECTION --------
       match /members/{memberId} {
         allow read: if true;
+
         allow create: if isAuthenticated() &&
-          request.resource.data.keys().hasAll(["userId", "joinedAt"]) &&
-          isOwnerField(request.resource.data.userId);
-        allow delete: if isOwnerField(resource.data.userId) || isOwnerField(resource.parent().data.ownerId);
+          isOwnerField(request.resource.data.userId) &&
+          request.resource.data.keys().hasAll([
+            "userId",
+            "joinedAt"
+          ]);
+
+        allow delete: if isAuthenticated() &&
+          (isOwnerField(resource.data.userId) ||
+           isOwnerField(resource.parent().data.ownerId));
       }
     }
 
     // ---------------- NOTIFICATIONS ----------------
     match /notifications/{notificationId} {
       allow create: if isAuthenticated() &&
-        request.resource.data.keys().hasAll(["recipientId", "actorId", "type", "createdAt"]) &&
+        request.resource.data.keys().hasAll([
+          "recipientId",
+          "actorId",
+          "type",
+          "createdAt"
+        ]) &&
         request.auth.uid == request.resource.data.actorId;
 
       allow read: if isAuthenticated() &&
@@ -90,10 +135,44 @@ service cloud.firestore {
 
       allow update: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId &&
-        request.resource.data.keys().hasAny(["read", "status"]);
+        request.resource.data.keys().hasAny([
+          "read",
+          "status"
+        ]);
 
       allow delete: if isAuthenticated() &&
         request.auth.uid == resource.data.recipientId;
+    }
+
+    // ---------------- FRIEND REQUESTS ----------------
+    match /friendRequests/{requestId} {
+
+      // Sender OR receiver can read
+      allow read: if isAuthenticated() &&
+        (request.auth.uid == resource.data.fromUserId ||
+         request.auth.uid == resource.data.toUserId);
+
+      // Send request
+      allow create: if isAuthenticated() &&
+        request.auth.uid == request.resource.data.fromUserId &&
+        request.resource.data.keys().hasAll([
+          "fromUserId",
+          "toUserId",
+          "status",
+          "createdAt"
+        ]) &&
+        request.resource.data.status == "pending";
+
+      // Accept / reject (ONLY receiver)
+      allow update: if isAuthenticated() &&
+        request.auth.uid == resource.data.toUserId &&
+        request.resource.data.fromUserId == resource.data.fromUserId &&
+        request.resource.data.toUserId == resource.data.toUserId;
+
+      // Cancel / delete (sender or receiver)
+      allow delete: if isAuthenticated() &&
+        (request.auth.uid == resource.data.fromUserId ||
+         request.auth.uid == resource.data.toUserId);
     }
 
     // ---------------- STUDY QUESTIONS ----------------
@@ -101,20 +180,38 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if isAuthenticated() &&
-        request.resource.data.keys().hasAll(["userId", "title", "body", "tags", "createdAt"]) &&
-        isOwnerField(request.resource.data.userId);
+        isOwnerField(request.resource.data.userId) &&
+        request.resource.data.keys().hasAll([
+          "userId",
+          "title",
+          "body",
+          "tags",
+          "createdAt"
+        ]);
 
-      allow update: if isOwnerField(resource.data.userId);
-      allow delete: if isOwnerField(resource.data.userId);
+      allow update: if isAuthenticated() &&
+        isOwnerField(resource.data.userId);
 
-      // --- ANSWERS SUBCOLLECTION ---
+      allow delete: if isAuthenticated() &&
+        isOwnerField(resource.data.userId);
+
+      // -------- ANSWERS SUBCOLLECTION --------
       match /answers/{answerId} {
         allow read: if true;
+
         allow create: if isAuthenticated() &&
-          request.resource.data.keys().hasAll(["userId", "body", "createdAt"]) &&
-          isOwnerField(request.resource.data.userId);
-        allow update: if isOwnerField(resource.data.userId);
-        allow delete: if isOwnerField(resource.data.userId);
+          isOwnerField(request.resource.data.userId) &&
+          request.resource.data.keys().hasAll([
+            "userId",
+            "body",
+            "createdAt"
+          ]);
+
+        allow update: if isAuthenticated() &&
+          isOwnerField(resource.data.userId);
+
+        allow delete: if isAuthenticated() &&
+          isOwnerField(resource.data.userId);
       }
     }
 
@@ -123,42 +220,62 @@ service cloud.firestore {
       allow read: if isAuthenticated();
 
       allow create: if isAuthenticated() &&
-        request.resource.data.keys().hasAll(["name", "ownerId", "createdAt"]) &&
-        isOwnerField(request.resource.data.ownerId);
+        isOwnerField(request.resource.data.ownerId) &&
+        request.resource.data.keys().hasAll([
+          "name",
+          "ownerId",
+          "createdAt"
+        ]);
 
-      allow update: if isOwnerField(resource.data.ownerId);
-      allow delete: if isOwnerField(resource.data.ownerId);
+      allow update: if isAuthenticated() &&
+        isOwnerField(resource.data.ownerId);
 
-      // --- MEMBERS SUBCOLLECTION ---
+      allow delete: if isAuthenticated() &&
+        isOwnerField(resource.data.ownerId);
+
+      // -------- MEMBERS SUBCOLLECTION --------
       match /members/{memberId} {
         allow read: if isAuthenticated();
+
         allow create: if isAuthenticated() &&
           isOwnerField(request.resource.data.userId) &&
-          request.resource.data.keys().hasAll(["userId", "joinedAt"]);
-        allow delete: if isOwnerField(resource.data.userId) || isOwnerField(resource.parent().data.ownerId);
+          request.resource.data.keys().hasAll([
+            "userId",
+            "joinedAt"
+          ]);
+
+        allow delete: if isAuthenticated() &&
+          (isOwnerField(resource.data.userId) ||
+           isOwnerField(resource.parent().data.ownerId));
       }
     }
 
     // ---------------- CHATS ----------------
     match /chats/{chatId} {
       allow read, create: if isAuthenticated() &&
-        (request.resource.data.participants.hasAll([request.auth.uid]));
+        request.resource.data.participants.hasAll([request.auth.uid]);
 
-      allow update, delete: if false; // chat metadata is immutable
+      allow update, delete: if false;
 
-      // --- MESSAGES SUBCOLLECTION ---
+      // -------- MESSAGES SUBCOLLECTION --------
       match /messages/{messageId} {
         allow read: if isAuthenticated() &&
-          resource.parent().data.participants.hasAny([request.auth.uid]);
+          resource.parent().data.participants.hasAny([
+            request.auth.uid
+          ]);
 
         allow create: if isAuthenticated() &&
-          request.resource.data.keys().hasAll(["senderId", "text", "createdAt"]) &&
           request.auth.uid == request.resource.data.senderId &&
-          request.resource.data.senderId in resource.parent().data.participants;
+          request.resource.data.senderId in
+            resource.parent().data.participants &&
+          request.resource.data.keys().hasAll([
+            "senderId",
+            "text",
+            "createdAt"
+          ]);
 
-        allow update, delete: if false; // messages immutable once sent
+        allow update, delete: if false;
       }
     }
-
   }
 }

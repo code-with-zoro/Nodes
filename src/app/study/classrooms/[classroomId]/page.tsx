@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { Classroom } from '@/types';
 import { db } from '@/lib/firebase/client';
@@ -20,9 +20,8 @@ async function getClassroomDetails(classroomId: string): Promise<Classroom | nul
   return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as Classroom : null;
 }
 
-export default function ClassroomPage() {
-  const params = useParams();
-  const classroomId = params.classroomId as string;
+export default function ClassroomPage({ params }: { params: { classroomId: string } }) {
+  const classroomId = params.classroomId;
   const router = useRouter();
   const { user: currentUser, loading: authLoading } = useAuth();
   const { toast } = useToast();
@@ -139,4 +138,3 @@ export default function ClassroomPage() {
     </div>
   );
 }
-

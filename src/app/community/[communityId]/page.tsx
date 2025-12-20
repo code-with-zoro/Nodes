@@ -1,9 +1,9 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, 'react';
 import { useParams, useRouter } from 'next/navigation';
-import type { Community, Post, User } from '@/types';
+import type { Community, Post } from '@/types';
 import { useAuth, useBlockedUsers } from '@/components/auth/auth-provider';
 import { db } from '@/lib/firebase/client';
 import {
@@ -86,16 +86,16 @@ export default function CommunityPage() {
   const { blockedUserIds } = useBlockedUsers();
   const { toast } = useToast();
 
-  const [community, setCommunity] = useState<Community | null>(null);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [membershipStatus, setMembershipStatus] = useState<'member' | 'pending' | 'not_member'>('not_member');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [community, setCommunity] = React.useState<Community | null>(null);
+  const [posts, setPosts] = React.useState<Post[]>([]);
+  const [membershipStatus, setMembershipStatus] = React.useState<'member' | 'pending' | 'not_member'>('not_member');
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isActionLoading, setIsActionLoading] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isInviteOpen, setIsInviteOpen] = React.useState(false);
 
 
-  const fetchData = useCallback(async () => {
+  const fetchData = React.useCallback(async () => {
     if (!communityId) return;
     setIsLoading(true);
     try {
@@ -114,12 +114,12 @@ export default function CommunityPage() {
     }
   }, [communityId, blockedUserIds, toast]);
 
-  useEffect(() => {
+  React.useEffect(() => {
     fetchData();
   }, [fetchData]);
 
   // Check membership status
-  useEffect(() => {
+  React.useEffect(() => {
     if (!currentUser || !community) return;
 
     const checkStatus = async () => {
@@ -223,7 +223,7 @@ export default function CommunityPage() {
     setCommunity(prev => prev ? { ...prev, ...updatedCommunity } : null);
   }
   
-  const handleCopyLink = useCallback(() => {
+  const handleCopyLink = React.useCallback(() => {
     const communityUrl = `${window.location.origin}/community/${communityId}`; 
     navigator.clipboard.writeText(communityUrl)
       .then(() => toast({ description: "Community link copied to clipboard!" }))
@@ -411,3 +411,6 @@ function PostCardSkeleton() {
       </div>
     )
   }
+
+
+    

@@ -8,6 +8,5 @@ interface ChatPageProps {
 }
 
 export default function ChatPage({ params }: ChatPageProps) {
-  const { chatId } = params;
-  return <ChatView chatId={chatId} />;
+  return <ChatView chatId={params.chatId} />;
 }

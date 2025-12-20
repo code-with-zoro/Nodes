@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { UserProfileCard } from '@/components/profile/user-profile-card';
 import { PostCard } from '@/components/feed/post-card';
 import type { User, Post } from '@/types';
@@ -47,9 +47,8 @@ async function getUserPosts(userId: string): Promise<Post[]> {
   return posts;
 }
 
-export default function UserProfilePage() {
-  const params = useParams();
-  const userId = params.userId as string;
+export default function UserProfilePage({ params }: { params: { userId: string } }) {
+  const userId = params.userId;
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { blockedUserIds } = useBlockedUsers();

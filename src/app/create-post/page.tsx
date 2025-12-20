@@ -1,4 +1,7 @@
 
+"use client";
+
+import React from 'react';
 import { CreatePostForm } from '@/components/feed/create-post-form';
 import { PlusSquare } from 'lucide-react';
 
@@ -7,7 +10,8 @@ export default function CreatePostPage({
 }: {
   searchParams: { [key: string]: string | string[] | undefined };
 }) {
-  const communityId = searchParams.communityId as string | undefined;
+  const resolvedSearchParams = React.use(searchParams);
+  const communityId = resolvedSearchParams?.communityId as string | undefined;
 
   return (
     <div className="max-w-2xl mx-auto">

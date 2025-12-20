@@ -5,9 +5,9 @@ import { PlusSquare } from 'lucide-react';
 export default function CreatePostPage({
   searchParams,
 }: {
-  searchParams?: { [key: string]: string | string[] | undefined };
+  searchParams: { [key: string]: string | string[] | undefined };
 }) {
-  const communityId = typeof searchParams?.communityId === 'string' ? searchParams.communityId : undefined;
+  const communityId = searchParams.communityId as string | undefined;
 
   return (
     <div className="max-w-2xl mx-auto">
